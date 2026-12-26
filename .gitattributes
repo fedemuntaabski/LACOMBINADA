@@ -1,0 +1,20 @@
+# Normalizar finales de línea a LF (Godot usa LF)
+* text=auto eol=lf
+
+# Binarios: nunca tocar ni intentar diff/merge
+*.blend binary
+*.glb   binary
+*.gltf  text eol=lf
+*.png   binary
+*.ico   binary
+*.zip   binary
+*.jpg   binary
+*.webp  binary
+*.ogg   binary
+*.wav   binary
+*.mp3   binary
+*.ttf   binary
+*.otf   binary
+*.res   binary
+*.scn   binary
+*.glb binary

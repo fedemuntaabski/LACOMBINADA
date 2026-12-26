@@ -1,0 +1,24 @@
+extends Node
+## Corre todas las pruebas: Godot --headless --path . res://tests/tests.tscn
+
+
+func _ready() -> void:
+	var count := 0
+	var failed := 0
+	for file in DirAccess.get_files_at("res://tests"):
+		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd":
+			continue
+		var script: GDScript = load("res://tests/" + file)
+		for method in script.get_script_method_list():
+			if not method.name.begins_with("test_"):
+				continue
+			var test: TestCase = script.new()
+			add_child(test)
+			await test.call(method.name)
+			count += 1
+			if not test.failures.is_empty():
+				failed += 1
+				print("FALLA %s · %s\n    %s" % [file, method.name, "\n    ".join(test.failures)])
+			test.free()
+	print("%d pruebas, %d con fallas" % [count, failed])
+	get_tree().quit(1 if failed > 0 or count == 0 else 0)

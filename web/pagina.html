@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="description" content="Sobreviví con tu camioneta a las oleadas de zombis.">
+<title>$GODOT_PROJECT_NAME</title>
+<link rel="preload" href="index.wasm.gz?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
+<link rel="preload" href="index.pck?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0a14; color: #dcdcc8; font: 18px Arial, sans-serif; touch-action: none; }
+canvas { display: block; outline: none; }
+#carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #0f0a14; }
+#carga h1 { margin: 0; color: #b41e1e; font: 64px Impact, sans-serif; text-shadow: 4px 4px #3c0a0a; }
+#carga progress { width: 300px; accent-color: #b41e1e; }
+#carga p { max-width: 80vw; margin: 0; text-align: center; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="carga">
+	<h1>LA COMBINADA</h1>
+	<progress id="barra" aria-label="Cargando"></progress>
+	<p id="aviso" role="status">Cargando…</p>
+</div>
+<script>
+// El motor viaja comprimido y se descomprime acá: así pesa poco aunque el hosting no comprima.
+const fetchOriginal = window.fetch;
+window.fetch = async (recurso, opciones) => {
+	const url = String(recurso.url ?? recurso);
+	if (url.endsWith('.pck')) return fetchOriginal(url + '?v=VERSION_DEL_JUEGO', opciones);
+	if (!url.endsWith('.wasm')) return fetchOriginal(recurso, opciones);
+	const respuesta = await fetchOriginal(url + '.gz?v=VERSION_DEL_JUEGO', opciones);
+	if (!respuesta.ok) return respuesta;
+	return new Response(respuesta.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+};
+</script>
+<script src="$GODOT_URL?v=VERSION_DEL_JUEGO"></script>
+<script>
+const carga = document.getElementById('carga');
+const barra = document.getElementById('barra');
+const aviso = document.getElementById('aviso');
+const fallo = (texto) => { barra.hidden = true; aviso.textContent = texto; };
+const configuracion = $GODOT_CONFIG;
+const faltan = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (faltan.length || !window.DecompressionStream) {
+	fallo('Este navegador no puede correr el juego. Probá con una versión actual de Chrome, Edge, Firefox o Safari.');
+} else {
+	const total = Object.values(configuracion.fileSizes).reduce((suma, peso) => suma + peso, 0);
+	new Engine(configuracion).startGame({
+		onProgress: (actual) => { barra.max = total; barra.value = Math.min(actual, total); },
+	}).then(() => {
+		carga.remove();
+		document.getElementById('canvas').focus();
+	}, (error) => {
+		console.error(error);
+		fallo('No se pudo cargar el juego. Recargá la página para probar de nuevo.');
+	});
+}
+</script>
+</body>
+</html>

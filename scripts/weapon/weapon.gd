@@ -1,0 +1,136 @@
+class_name Weapon
+extends RefCounted
+## Base de las armas: apuntan y disparan solas.
+
+enum Type { PISTOL, LIGHT_MACHINE_GUN, GRENADE_LAUNCHER, FLAMETHROWER, SHOTGUN, SNIPER_RAILGUN }
+
+const NAMES: Array[String] = [
+	"Pistola", "Ametralladora Ligera", "Lanzagranadas", "Lanzallamas", "Escopeta", "Rifle de Francotirador",
+]
+const DESCRIPTIONS: Array[String] = [
+	"Arma básica con disparo preciso",
+	"Alta cadencia de fuego, daño bajo",
+	"Explosión sobre el enemigo más cercano",
+	"Daño continuo en área cercana",
+	"Alto daño, rango corto, %d proyectiles" % GameConfig.SHOTGUN_PROJECTILE_COUNT,
+	"Daño extremo, atraviesa %d enemigos" % GameConfig.SNIPER_PENETRATION,
+]
+const MIN_FIRE_DELAY := 0.05
+
+var type: Type
+var damage: float
+var attack_range: float
+## Segundos entre disparos.
+var fire_delay: float
+## Radio de la explosión, si la tiene.
+var impact_area := 0.0
+var target_count := 1
+var multi_target_upgrades := 0
+var level := 1
+
+var _cooldown := 0.0
+
+
+static func create(weapon_type: Type) -> Weapon:
+	match weapon_type:
+		Type.LIGHT_MACHINE_GUN:
+			return LightMachineGun.new()
+		Type.GRENADE_LAUNCHER:
+			return GrenadeLauncher.new()
+		Type.FLAMETHROWER:
+			return Flamethrower.new()
+		Type.SHOTGUN:
+			return Shotgun.new()
+		Type.SNIPER_RAILGUN:
+			return SniperRailgun.new()
+		_:
+			return Pistol.new()
+
+
+func _setup(weapon_type: Type, base_damage: float, base_range: float, delay: float) -> void:
+	type = weapon_type
+	damage = base_damage
+	attack_range = base_range
+	fire_delay = delay
+
+
+func get_name() -> String:
+	return NAMES[type]
+
+
+## Avanza el arma y devuelve lo que disparó en este cuadro.
+func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> Array[Projectile]:
+	_cooldown -= delta
+	var shots: Array[Projectile] = []
+	if _cooldown > 0.0:
+		return shots
+	var targets := _find_targets(origin, enemies)
+	if targets.is_empty():
+		return shots
+	shots = _shoot(origin, targets)
+	_play_shot()
+	_cooldown = fire_delay
+	return shots
+
+
+func upgrade_damage(factor: float) -> void:
+	damage *= factor
+
+
+func upgrade_fire_rate(factor: float) -> void:
+	fire_delay = maxf(fire_delay * factor, MIN_FIRE_DELAY)
+
+
+func upgrade_impact_area(factor: float) -> void:
+	impact_area *= factor
+
+
+func can_upgrade_multi_target() -> bool:
+	return multi_target_upgrades < GameConfig.MAX_MULTI_TARGET_UPGRADES
+
+
+func upgrade_target_count(amount: int) -> bool:
+	if not can_upgrade_multi_target():
+		return false
+	target_count += amount
+	multi_target_upgrades += 1
+	return true
+
+
+func upgrade_cone_angle(_amount: float) -> bool:
+	return false
+
+
+func _shoot(origin: Vector2, targets: Array[Enemy]) -> Array[Projectile]:
+	var shots: Array[Projectile] = []
+	for target in targets:
+		shots.append(_create_shot(origin, target.position))
+	return shots
+
+
+func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
+	return Projectile.new(origin, target, damage, attack_range)
+
+
+func _play_shot() -> void:
+	Sound.play_weapon(type)
+
+
+## Los más cercanos al alcance, hasta `target_count`.
+func _find_targets(origin: Vector2, enemies: Array[Enemy]) -> Array[Enemy]:
+	var targets: Array[Enemy] = []
+	var distances: Array[float] = []
+	for enemy in enemies:
+		if not enemy.alive:
+			continue
+		var distance := origin.distance_squared_to(enemy.position)
+		if distance > attack_range * attack_range:
+			continue
+		var place := distances.bsearch(distance, false)
+		if place < target_count:
+			distances.insert(place, distance)
+			targets.insert(place, enemy)
+			if targets.size() > target_count:
+				distances.pop_back()
+				targets.pop_back()
+	return targets

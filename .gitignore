@@ -1,0 +1,12 @@
+# Caché e importaciones de Godot
+.godot/
+
+# Juego exportado y capturas de prueba
+/build/
+/.capturas/
+
+__pycache__/
+*.tmp
+Thumbs.db
+desktop.ini
+.claude/settings.local.json

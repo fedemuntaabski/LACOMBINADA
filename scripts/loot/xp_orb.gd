@@ -1,0 +1,41 @@
+class_name XPOrb
+extends RefCounted
+## Orbe de experiencia: vuela hacia la camioneta cuando está cerca.
+
+enum Rarity { NORMAL, SPECIAL, UNIQUE }
+
+const MULTIPLIERS: Array[float] = [1.0, 1.5, 3.0]
+const SPRITES: Array[Rect2] = [Atlas.ORB_NORMAL, Atlas.ORB_SPECIAL, Atlas.ORB_UNIQUE]
+const GLOW_COLORS: Array[Color] = [Color(0.588, 0.784, 1.0), Color(1.0, 0.863, 0.588), Color(1.0, 0.588, 1.0)]
+const RADIUS := GameConfig.XP_ORB_SIZE / 2.0
+
+## Centro del orbe.
+var position: Vector2
+var value: int
+var rarity: Rarity
+
+var _attracted := false
+var _glow_phase := randf() * TAU
+
+
+func _init(center: Vector2, base_value: int, orb_rarity: Rarity) -> void:
+	position = center
+	rarity = orb_rarity
+	value = roundi(base_value * MULTIPLIERS[rarity])
+
+
+func step(delta: float, player_position: Vector2) -> void:
+	_glow_phase += delta * 3.0
+	var distance := position.distance_to(player_position)
+	_attracted = distance <= GameConfig.XP_ORB_MAGNET_DISTANCE
+	if _attracted:
+		var pull := 1.0 + (1.0 - distance / GameConfig.XP_ORB_MAGNET_DISTANCE) * 2.0
+		position += position.direction_to(player_position) * GameConfig.XP_ORB_MAGNET_SPEED * pull * delta
+
+
+func draw_on(item: CanvasItem) -> void:
+	var glow := 0.7 + 0.3 * sin(_glow_phase)
+	if _attracted:
+		DrawUtil.disc(item, position, RADIUS + 4.0, Color(GLOW_COLORS[rarity], 80 / 255.0 * glow))
+	DrawUtil.disc(item, position, RADIUS + 0.7, Color(GLOW_COLORS[rarity], 100 / 255.0 * glow))
+	DrawUtil.sprite(item, SPRITES[rarity], Rect2(position - Vector2(RADIUS, RADIUS), Vector2(RADIUS, RADIUS) * 2.0))
