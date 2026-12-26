@@ -2,7 +2,7 @@
 
 Juego de supervivencia contra oleadas de zombis. Manejás una camioneta en un estacionamiento, las armas disparan solas y en cada nivel elegís una mejora.
 
-**[Jugar en el navegador](https://fedemuntaabski.github.io/LACOMBINADA/)**, sin instalar nada. Hace falta un teclado.
+Funciona en Windows y en el navegador. Hace falta un teclado.
 
 Está hecho en Godot 4.8. Es la continuación de [Atropellalo](https://github.com/fedemuntaabski/ATROPELLALO), la versión original en Java.
 
@@ -19,10 +19,6 @@ Está hecho en Godot 4.8. Es la continuación de [Atropellalo](https://github.co
 
 La camioneta gasta combustible al moverse; sin combustible va a la mitad de la velocidad. En el piso aparecen bidones y chatarra, que la repara.
 
-## Publicar una versión nueva
-
-Alcanza con subir los cambios a `main`. GitHub corre las pruebas, exporta el juego y actualiza la página en unos minutos. Si una prueba falla, queda publicada la versión anterior. El avance se ve en la pestaña **Actions**.
-
 ## Trabajar en el juego
 
 Se abre con Godot 4.8 importando `project.godot`.
@@ -35,6 +31,10 @@ godot --headless --path . res://tests/tests.tscn
 python herramientas/exportar.py web
 python herramientas/exportar.py windows
 ```
+
+El juego no está publicado en ninguna página. Para publicarlo, `build/web` se puede subir tal cual a cualquier hosting de archivos.
+
+Cada vez que se sube algo a `main`, GitHub corre las pruebas y revisa que el juego se pueda exportar.
 
 Para exportar a Windows hace falta la plantilla oficial de Godot; su ubicación está en `export_presets.cfg`.
 

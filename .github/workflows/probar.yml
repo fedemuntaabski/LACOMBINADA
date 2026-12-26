@@ -1,5 +1,5 @@
-# Cada vez que se sube algo a main: prueba el juego, lo exporta y actualiza la página.
-name: Publicar
+# Cada vez que se sube algo a main: prueba el juego y revisa que se pueda exportar. No lo publica.
+name: Probar
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: publicar-${{ github.ref }}
+  group: probar-${{ github.ref }}
 
 env:
   GODOT_VERSION: 4.8-stable
@@ -36,21 +36,3 @@ jobs:
         run: '"$GODOT" --headless res://tests/tests.tscn'
       - name: Exportar
         run: python3 herramientas/exportar.py web
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: build/web
-
-  publicar:
-    if: github.event_name != 'pull_request'
-    needs: exportar
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.pagina.outputs.page_url }}
-    steps:
-      - id: pagina
-        uses: actions/deploy-pages@v5
