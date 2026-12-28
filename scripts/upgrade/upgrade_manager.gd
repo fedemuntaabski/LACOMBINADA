@@ -5,11 +5,15 @@ const OPTION_COUNT := 3
 
 
 ## Al menos dos de las tres son de las armas, y una es un arma nueva o la especial de un arma mientras quede alguna.
+## Si un arma puede evolucionar, una de las tres es seguro esa.
 ## Las especiales de la camioneta aparecen de vez en cuando.
 static func generate_options(player: Player, weapons: WeaponManager) -> Array[UpgradeOption]:
 	var unique := _unique_weapon_options(weapons)
 	unique.shuffle()
 	var options := unique.slice(0, 1)
+	var evolutions := _evolution_options(weapons)
+	if not evolutions.is_empty():
+		options.append(evolutions.pick_random())
 	var specials := _vehicle_specials(player)
 	var has_vehicle := not specials.is_empty() and randf() < GameConfig.VEHICLE_SPECIAL_CHANCE
 	if has_vehicle:
@@ -50,6 +54,15 @@ static func _unique_weapon_options(weapons: WeaponManager) -> Array[UpgradeOptio
 		if weapon.level >= GameConfig.SPECIAL_WEAPON_LEVEL and not weapon.special:
 			var texts: Array = UpgradeOption.WEAPON_SPECIALS[weapon.type]
 			options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_SPECIAL, texts[0], texts[1]))
+	return options
+
+
+static func _evolution_options(weapons: WeaponManager) -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
+	for weapon in weapons.weapons:
+		if weapon.can_evolve():
+			var texts: Array = UpgradeOption.WEAPON_EVOLUTIONS[weapon.type]
+			options.append(UpgradeOption.new(UpgradeOption.Type.WEAPON_EVOLUTION, texts[0], texts[1], weapon.type))
 	return options
 
 
@@ -103,6 +116,8 @@ static func _upgrade_weapon(type: UpgradeOption.Type, weapon: Weapon) -> bool:
 			if weapon.special:
 				return false
 			weapon.special = true
+		UpgradeOption.Type.WEAPON_EVOLUTION:
+			return weapon.can_evolve() and weapon.evolve()
 	return true
 
 
@@ -113,7 +128,7 @@ static func _weapon_options(weapon: Weapon) -> Array[UpgradeOption]:
 	if not is_flamethrower:
 		options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_FIRE_RATE, "Cadencia +",
 				"+%d%% Cadencia" % _percentage(1.0 / GameConfig.UPGRADE_WEAPON_FIRE_RATE_FACTOR)))
-	if weapon.type == Weapon.Type.GRENADE_LAUNCHER:
+	if weapon.type == Weapon.Type.GRENADE_LAUNCHER or weapon.type == Weapon.Type.SCRAP_MINES:
 		options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_IMPACT_AREA, "Área +",
 				"+%d%% Radio" % _percentage(_area_factor(weapon))))
 	elif is_flamethrower:
@@ -122,7 +137,7 @@ static func _weapon_options(weapon: Weapon) -> Array[UpgradeOption]:
 		if weapon.can_upgrade_cone_angle():
 			options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_CONE_ANGLE, "Ángulo +",
 					"+%d° de cono" % GameConfig.UPGRADE_FLAMETHROWER_CONE_ANGLE))
-	if not is_flamethrower and weapon.type != Weapon.Type.SHOTGUN and weapon.can_upgrade_multi_target():
+	if not is_flamethrower and weapon.type != Weapon.Type.SHOTGUN and weapon.type != Weapon.Type.SCRAP_MINES and weapon.can_upgrade_multi_target():
 		options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_MULTI_TARGET, "Multi-Objetivo",
 				"+%d Objetivo Simultáneo" % GameConfig.UPGRADE_WEAPON_TARGET_COUNT))
 	return options

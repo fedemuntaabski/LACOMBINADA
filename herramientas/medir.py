@@ -25,7 +25,7 @@ MEDIDAS = RAIZ / ".medidas"
 FILAS = (("carga", "Hasta ver el menú", "ms"), ("arranque", "Tirón al apretar Jugar", "ms"), ("procesador", "Procesador por cuadro", "ms"),
          ("p99", "El 99 % tarda menos de", "ms"), ("peor", "Peor cuadro", "ms"), ("placa", "Placa por cuadro", "ms"), ("dibujos", "Llamadas de dibujo", ""),
          ("motor", "Memoria del motor", "MB"), ("video", "Memoria de la placa", "MB"), ("proceso", "RAM de la pestaña", "MB"), ("descarga", "Descarga", "MB"))
-JUGAR = (640, 300)  # dónde está el botón
+JUGAR, SALIR = (640, 300), (640, 615)  # dónde están los botones
 TECLAS = "dsaw"
 
 
@@ -54,8 +54,10 @@ def partida(navegador, direccion, segundos):
     pagina, errores = abrir(navegador, direccion)
     carga = pagina.evaluate("sonda.carga")
     pagina.wait_for_timeout(1500)
-    desde = pagina.evaluate("performance.now()")
     pagina.mouse.click(*JUGAR)
+    pagina.wait_for_timeout(1000)
+    desde = pagina.evaluate("performance.now()")
+    pagina.mouse.click(*SALIR)
     pagina.wait_for_timeout(1000)
     arranque = pagina.evaluate("(d) => sonda.resumen(d).peor", desde)
     desde = pagina.evaluate("performance.now()")

@@ -4,6 +4,65 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Vehículos, surtidores, misiones y evoluciones (28 de diciembre de 2026)
+
+Fede pidió vehículos para elegir, otro sistema de combustible, misiones, armas que evolucionan, zombis y jefes nuevos, y un mapa un poco más grande en equipo. La meta fue que la dificultad quedara donde estaba.
+
+### Combustible
+
+Ya no hay bidones. Hay surtidores que se arman quedándose cerca 2,5 segundos; entregan 90 de combustible y tardan 25 segundos en volver a llenarse. Son tres jugando solo, y uno más por compañero. Se gasta 1,6 por segundo en vez de 2,5. Con esto el conductor automático no se queda sin combustible casi nunca: 0 % del tiempo, contra 8 % de a dos y 15 % de a cuatro que daba antes.
+
+### Vehículos
+
+| | Blindaje | Velocidad | Gasto | Arma | Propio |
+|---|---:|---:|---:|---|---|
+| Camioneta | 100 | 200 | 1 | Pistola | Nada: es la pareja |
+| Auto | 85 | 230 | × 1,1 | Ametralladora | Motor al límite |
+| Moto | 82 | 260 | × 0,7 | Escopeta | Electroimán |
+| Blindado | 150 | 168 | × 1,35 | Lanzagranadas | Paragolpes con púas |
+
+Oleada promedio con cada uno, 45 partidas por conductor (60 la moto, 120 la camioneta):
+
+| | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Camioneta | 5,7 | 14,0 | 14,8 |
+| Auto | 5,7 | 15,6 | 14,6 |
+| Moto | 4,0 | 11,6 | 12,8 |
+| Blindado | 6,1 | 13,0 | 11,2 |
+
+La moto es la difícil: el 57 % de los novatos pierde antes del primer jefe. Con 65 de blindaje, lo primero que se probó, era el 69 %, y el normal llegaba a la oleada 8,3.
+
+### Zombis, jefes y armas
+
+- Desde la oleada 3 aparece el saltador, y desde la 5 el blindado, que descuenta 8 a cada golpe hasta que se le rompe la coraza.
+- Los jefes son cuatro: Aplastador (oleada 5), Acechador (8), Infectador (10) y Chatarrero (13). Cada uno vuelve diez oleadas después. En su oleada aparecen tres veces más de los suyos.
+- Un arma con su especial y en nivel 6 puede evolucionar.
+
+| Le ganan, solo y en camioneta | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Oleada 5, Aplastador | 27 % | 72 % | 87 % |
+| Oleada 8, Acechador | 80 % | 92 % | 88 % |
+| Oleada 10, Infectador | 46 % | 84 % | 69 % |
+| Oleada 13, Chatarrero | – | 73 % | 84 % |
+
+Lo que se probó y no quedó:
+
+- El Chatarrero con 7000 de vida y chatarra de 13 de daño: solo le ganaba el 20 a 33 %. Quedó en 4200 y 8.
+- El Lanzasierras y las Minas con el daño inicial llegaban a la oleada 9 a 10, contra 14 de la Ametralladora. Se subieron a 33 y 95.
+
+### En equipo
+
+| | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|
+| Arena | 1792 × 1008 | 2584 × 1416 | 2584 × 1824 | 3376 × 1824 |
+
+| Conductor normal | Antes | Ahora |
+|---|---:|---:|
+| Dos: oleada promedio | 20,7 | 21,0 |
+| Cuatro: oleada promedio | 18,2 | 19,9 |
+
+Son 24 partidas de a dos y 7 de a cuatro. Las otras 5 de a cuatro se cortaron por tiempo, así que ese número es una pista y nada más.
+
 ## Menos difícil, y en equipo (28 de diciembre de 2026)
 
 Fede encontró el juego demasiado difícil, y pidió poder jugar en equipo con una dificultad pensada para eso.
@@ -38,7 +97,7 @@ Los porcentajes de cada jefe son sobre los que llegaron a pelearlo. Si ahora que
 
 ### En equipo
 
-Todo está en la sección "En equipo" de `game_config.gd`, y el tamaño de la arena en `scripts/world/arena.gd`.
+Todo está en la sección "En equipo" de `game_config.gd`, y el tamaño de la arena en `scripts/world/arena.gd`. Después la arena se agrandó otra vez: los tamaños de ahora están arriba.
 
 | | 1 | 2 | 3 | 4 |
 |---|---:|---:|---:|---:|
@@ -50,7 +109,7 @@ Todo está en la sección "En equipo" de `game_config.gd`, y el tamaño de la ar
 | Zombis a la vez, como máximo | 140 | 170 | 170 | 170 |
 
 - **La experiencia es de todos.** Lo que junta uno suma para el equipo entero, y suben de nivel juntos. Como hay más zombis, cada nivel pide más en la misma proporción: se sube al mismo ritmo que jugando solo.
-- Con más camionetas aparecen más bidones y chatarra.
+- Con más camionetas hay más surtidores y aparece más chatarra.
 - A una caída se la levanta quedándose cerca 4 segundos, y vuelve con el 40 % del blindaje.
 
 Partidas de hasta 12 minutos, 24 por conductor con dos camionetas y 12 con tres y con cuatro. Son pocas: sirven para ver que no haya nada roto, no para diferencias chicas.

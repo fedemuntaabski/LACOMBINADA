@@ -14,7 +14,10 @@ from comun import IMG, RAIZ, acomodar, con_alfa, distancia_al_centro, escribir_l
 from figuras import CELDAS, CUADROS, DIRECCIONES
 
 ANCHO, ALTO = 2048, 1024  # con un píxel más, Godot le reserva el doble de memoria al abrirla
-MARGEN = 2  # separación, para que al achicar no se mezclen los vecinos
+ACHICAR = .93  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
+ACHICAR_JEFES = .83  # así van casi al mismo tamaño que en pantalla
+VEHICULOS = ("player", "car", "motorcycle", "armored")
+MARGEN = 1  # de cada lado: entre dos vecinas quedan dos píxeles, para que no se mezclen
 
 
 def blanco(ancho, alto, dibujar):
@@ -138,6 +141,15 @@ def orbe(base, oscuro):
     return imagen
 
 
+def ajustado(imagen):
+    """Le saca lo vacío de los costados sin moverle el centro."""
+    izquierda, arriba, derecha, abajo = imagen.getbbox()
+    ancho, alto = imagen.size
+    x = max(0, min(izquierda, ancho - derecha))
+    y = max(0, min(arriba, alto - abajo))
+    return imagen.crop((x, y, ancho - x, alto - y))
+
+
 def caminata(hoja, celda):
     """Recorta cada cuadro. Devuelve los recortes y dónde va cada uno respecto del centro de la celda."""
     recortes, esquinas = [], []
@@ -150,11 +162,13 @@ def caminata(hoja, celda):
     return recortes, esquinas
 
 
-def armar(archivo, clase, comentario, imagenes, caminatas):
+def armar(archivo, clase, comentario, imagenes, caminatas, achicar=1):
     """Junta las imágenes en una hoja y anota los lugares. De las caminatas van todos los cuadros."""
     esquinas = {}
     for nombre, imagen in caminatas.items():
-        recortes, esquinas[nombre] = caminata(imagen, CELDAS[nombre])
+        celda = round(CELDAS[nombre] * achicar)
+        imagen = imagen.resize((celda * CUADROS, celda * DIRECCIONES), Image.LANCZOS)
+        recortes, esquinas[nombre] = caminata(imagen, celda)
         imagenes |= {f"{nombre} {i}": recorte for i, recorte in enumerate(recortes)}
     hoja, lugares, usado = acomodar(imagenes, ANCHO, ALTO, MARGEN)
     if "white" in lugares:
@@ -167,7 +181,7 @@ def armar(archivo, clase, comentario, imagenes, caminatas):
         cuadros = [f"Rect2({', '.join(map(str, lugares.pop(f'{nombre} {i}')))})" for i in range(len(puntos))]
         lineas += [f"const {nombre.upper()}: Array[Rect2] = [{', '.join(cuadros)}]",
                    f"const {nombre.upper()}_AT: Array[Vector2] = [{', '.join(f'Vector2({x:g}, {y:g})' for x, y in puntos)}]",
-                   f"const {nombre.upper()}_CELL := {CELDAS[nombre]}.0"]
+                   f"const {nombre.upper()}_CELL := {round(CELDAS[nombre] * achicar)}.0"]
     script = re.sub(r"(?<!^)(?=[A-Z][a-z])", "_", clase).lower()
     escribir_lugares(RAIZ / f"scripts/{script}.gd", clase, f"{comentario} Lo escribe herramientas/arte.\n"
                      f"## De los que caminan están los {CUADROS} cuadros de cada dirección, y en _AT dónde van respecto del centro.",
@@ -177,6 +191,7 @@ def armar(archivo, clase, comentario, imagenes, caminatas):
 
 def main():
     sueltas = {a.stem: Image.open(a).convert("RGBA") for a in sorted((RAIZ / "arte").glob("*.png"))}
+    sueltas |= {nombre: ajustado(sueltas[nombre]) for nombre in (*VEHICULOS, "station")}
     caminatas = {nombre: sueltas.pop(nombre) for nombre in CELDAS}
     # Los jefes van aparte: juntos, descomprimir la imagen al empezar le pediría casi el doble de memoria al navegador
     jefes = {nombre: caminatas.pop(nombre) for nombre in list(caminatas) if nombre.endswith("_boss")}
@@ -191,5 +206,5 @@ def main():
         "orb_normal": orbe((100, 180, 255), (50, 100, 200)),
         "orb_special": orbe((255, 180, 100), (200, 100, 50)),
         "orb_unique": orbe((255, 100, 255), (200, 50, 200)),
-    }, caminatas)
-    armar("jefes.png", "BossAtlas", "Dónde está cada cuadro de los jefes dentro de jefes.png.", {"cracks": quebrado()}, jefes)
+    }, caminatas, ACHICAR)
+    armar("jefes.png", "BossAtlas", "Dónde está cada cuadro de los jefes dentro de jefes.png.", {"cracks": quebrado()}, jefes, ACHICAR_JEFES)

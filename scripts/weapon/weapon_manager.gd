@@ -23,6 +23,12 @@ var _projectiles: Array[Projectile] = []
 var _fragments: Array[Projectile] = []
 
 
+## El arma con la que sale el vehículo.
+func start_with(type: Weapon.Type) -> void:
+	weapons = [Weapon.create(type)]
+	weapons[0].quiet = quiet
+
+
 func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 	for weapon in weapons:
 		var shots := weapon.step(delta * fire_rate, origin, enemies)
@@ -42,8 +48,10 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 		if not projectile.active:
 			if projectile.finish(enemies):
 				_count_hit(projectile)
+			if projectile is ScrapMine and projectile.chains and projectile.has_burst():
+				_chain_mines(projectile)
 			if projectile is Grenade and projectile.is_cluster:
-				for i in GameConfig.GRENADE_CLUSTER_COUNT:
+				for i in projectile.cluster_count:
 					_fragments.append(projectile.fragment(i))
 	for fragment in _fragments:
 		_add_projectile(fragment)
@@ -57,9 +65,16 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 
 
 func _add_projectile(projectile: Projectile) -> void:
-	if projectile is Grenade or projectile is SniperShot:
+	if projectile is Grenade or projectile is SniperShot or projectile is ScrapMine:
 		projectile.exploded.connect(_on_exploded)
 	_projectiles.append(projectile)
+
+
+## La mina que reventó enciende la mecha de las que alcanza.
+func _chain_mines(mine: ScrapMine) -> void:
+	for other in _projectiles:
+		if other is ScrapMine:
+			other.chain_from(mine.position, mine.reach())
 
 
 ## Una bala que atraviesa o rebota cuenta como un solo acierto.
@@ -112,7 +127,9 @@ func _show_shots(weapon: Weapon, origin: Vector2, shots: Array[Projectile], delt
 		effects.flame(weapon, delta)
 	elif weapon is Shotgun and not shots.is_empty():
 		effects.shot(weapon.type, _muzzle(origin, weapon.aim_angle), weapon.aim_angle)
-	else:
+		if weapon.evolved:
+			effects.shot(weapon.type, _muzzle(origin, weapon.aim_angle + PI), weapon.aim_angle + PI)
+	elif not weapon is ScrapMines:
 		for shot in shots:
 			var angle := shot.velocity.angle()
 			effects.shot(weapon.type, _muzzle(origin, angle), angle)

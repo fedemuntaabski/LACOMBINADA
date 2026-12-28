@@ -118,11 +118,25 @@ def sala_privada(navegador, direccion, cuantos):
         esperar([invitado], "unido:")
         todos.append(invitado)
     print(f"Sala privada {codigo}: entraron los {cuantos}")
-    anfitrion.wait_for_timeout(500)
+    # Cada uno cambia de vehículo tantas veces como su lugar, y el último saluda
+    for i, pagina in enumerate(todos):
+        for _ in range(i):
+            pagina.keyboard.press("ArrowRight")
+            pagina.wait_for_timeout(150)
+    todos[-1].keyboard.press("t")
+    todos[-1].wait_for_timeout(200)
+    todos[-1].keyboard.type("Hola, ¿vamos?", delay=30)
+    todos[-1].keyboard.press("Enter")
+    anfitrion.wait_for_timeout(700)
     anfitrion.screenshot(path=FOTOS / "equipo_privada.png")
     tocar(anfitrion, EMPEZAR)
     anfitrion.wait_for_timeout(2000)
     sale, llega = medir_red(todos, 8)
+    todos[1].keyboard.press("g")
+    todos[1].wait_for_timeout(300)
+    todos[1].screenshot(path=FOTOS / "equipo_gestos.png")
+    todos[1].keyboard.press("1")
+    todos[1].wait_for_timeout(500)
     print(f"El anfitrión manda {sale:.1f} KB/s en total, y a cada invitado le llegan {llega:.1f} KB/s")
     for i, pagina in enumerate(todos):
         pagina.screenshot(path=FOTOS / f"equipo_{i}.png")

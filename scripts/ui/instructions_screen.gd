@@ -3,18 +3,18 @@ extends Screen
 ## Controles y objetivo del juego.
 
 const CONTROLS: Array[String] = [
-	"WASD o flechas: manejar la camioneta",
-	"ESC: pausar el juego",
+	"WASD o flechas: manejar     ·     ESC: pausar     ·     G: gestos",
 	"Las armas apuntan y disparan solas",
 ]
 const GOALS: Array[String] = [
 	"Aguantá la mayor cantidad de oleadas",
-	"Eliminá zombis para ganar experiencia",
-	"Subí de nivel para mejorar la camioneta y las armas",
-	"Juntá combustible para seguir andando y chatarra para reparar el blindaje",
+	"Eliminá zombis para ganar experiencia y subir de nivel",
+	"Un arma con su mejora especial evoluciona en el nivel %d" % GameConfig.EVOLUTION_WEAPON_LEVEL,
+	"Quedate al lado de un surtidor: primero se arma y después te llena el tanque",
+	"Cumplí las misiones para ganar premios, y juntá chatarra para reparar",
 ]
 const TEAM: Array[String] = [
-	"Hasta cuatro camionetas: suben de nivel juntas y ESC no frena la partida",
+	"Hasta cuatro vehículos: suben de nivel juntos y ESC no frena la partida",
 	"Si cae un compañero, quedate cerca unos segundos para levantarlo",
 ]
 

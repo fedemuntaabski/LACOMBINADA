@@ -129,6 +129,10 @@ COLORES = {
     "L": (150, 156, 150), "G": (104, 110, 108), "g": (62, 67, 67), "k": (34, 36, 36), "M": (138, 88, 48), "m": (92, 56, 32),
     "R": (184, 52, 36), "r": (116, 34, 26), "O": (232, 132, 40), "Y": (250, 214, 110), "V": (96, 116, 66), "v": (60, 76, 44),
     "B": (104, 168, 212), "W": HUESO,
+    # Dorados de las evoluciones y colores de los gestos
+    "D": (246, 190, 58), "d": (178, 112, 30), "o": (104, 60, 22), "H": (255, 244, 190),
+    "A": (255, 208, 64), "a": (222, 150, 36), "n": (24, 18, 18), "w": (250, 248, 238), "C": (92, 190, 250), "c": (44, 122, 206),
+    "E": (240, 66, 50), "e": (168, 30, 34), "P": (246, 150, 164), "p": (206, 92, 118), "S": (224, 220, 204), "s": (168, 162, 146),
 }
 
 # De costado, apuntando a la derecha. En el orden de Weapon.Type
@@ -145,6 +149,9 @@ ARMAS = (
      "MMm  mmgk              ", "mm                     "),
     ("       kLLLLLLk         ", "       BGGGGGGB         ", "         g  g           ", "MM   LLLLLLLLLLLL       ", "MMMMMGGGGGGGGGGGGLLLLLLk",
      "MMMMMMGGGGGGMMMMMgggggg ", "MMmm MMgkggg     k k    ", "mm   MMk ggg    k   k   ", "    MMm                 "),
+    ("               L  L   ", "              LLLLLL  ", "ggg  LLLLLLL LLGGGGLL ", "gGGGGGGGGGGG  LGMMGL  ", "gGGGGGGGGGGGkLLGMMGLL ", "ggg MMggggggk LGGGGL  ", "    MMk  gk   LLLLLL  ",
+     "   MMm         L  L   "),
+    ("        RR        ", "       RYYR       ", "       kRRk       ", "    LLMMMMMMLL    ", "  LMMMMMMMMMMMML  ", " gMMmMMMMMMMMmMMg ", " gMMMMmmmmmmMMMMg ", "  gmmmmmmmmmmmmg  ", "   kk  kkkk  kk   "),
 )
 # En el orden de UpgradeOption.Type, sin el arma nueva
 MEJORAS = (
@@ -170,6 +177,9 @@ MEJORAS = (
     ("  LL      LL  ", " gggggggggggg ", " gGGGGYYGGGGg ", " gGGGYYGGGGGg ", " gGGYYYYYGGGg ", " gGGGGYYGGGGg ", " gGGGYYGGGGGg ", " gGGGYGGGGGGg ", " kkkkkkkkkkkk "),
     ("    kkkkkk    ", "  kkWWWWRRkk  ", " kWWWWWWWRRRk ", " kWWWWWWWRRRk ", "kWWWWWWWrRRRRk", "kWWWWWWrWWRRRk", "kWWWWkkrWWWRRk", "kWWWWkkWWWWRRk", " kkkkkkkkkkkk "),
     ("     gggg     ", "      LL      ", "   VVVVVVVV   ", "  VWVVVVVVVv  ", "  VWVVVVVVVv  ", "  VWVVYYVVVv  ", "  VVVYYYYVVv  ", "  VVVYYYYVVv  ", "  VVVVYYVVvv  ", "  VVVVVVVvvv  ", "   vvvvvvvv   "),
+)
+# En el orden de Weapon.Type
+ESPECIALES = (
     # Una por arma: rebote, nitrógeno, racimo, napalm, postas y bala explosiva
     ("          YY  ", "         YOOY ", " WW     B YY  ", "   WW  B B    ", "     WB   B   ", "     BB    BYY", "   WW       OO", " WW         YY"),
     ("      B       ", "  B   B   B  ", "   B WBW B   ", "    BBWBB    ", " BBBBWWWBBBB ", "    BBWBB    ", "   B WBW B   ", "  B   B   B  ", "      B       "),
@@ -177,6 +187,8 @@ MEJORAS = (
     ("  R     R     ", "  RR   RR  R  ", " ROR  ROR RR  ", " ROOR ROORROR ", "ROYORROYOROYOR", "ROYYOOYYOOYYOR", "mmmmmmmmmmmmmm", " mMMmMMMmMMMm ", "  mmmmmmmmmm  "),
     ("         GG   ", " W W    GLLG  ", "        GGGG  ", " W W W   GG   ", "           GG ", " W W W    GLLG", "          GGGG", " W W    GG GG ", "       GLLG   ", "       GGGG   ", "        GG    "),
     ("          O   ", "       Y  O  Y", "        O O O ", "MMMMGGL  OYO  ", "MMMMGGLLOYWYOO", "mmmmggL  OYO  ", "        O O O ", "       Y  O  Y", "          O   "),
+    ("    L    L    ", "  L LLLLLL L  ", "   LGGGGGGL   ", " LLGGGGGGGGLL ", "  LGGGRRGGGL  ", "  LGGRYYRGGL  ", "  LGGGRRGGGL  ", " LLGGGGGGGGLL ", "   LGGGGGGL   ", "  L LLLLLL L  ", "    L    L    "),
+    ("  LLL     LLL ", "   G   O   G  ", "   G  OYO  G  ", "   g OYWYO g  ", "      OYO     ", " LLL   O  LLL ", "  G  LLL   G  ", "  G   G    G  ", "  g   G    g  ", "      g       "),
 )
 
 
@@ -196,6 +208,121 @@ def tira(dibujos):
     for i, filas in enumerate(dibujos):
         imagen.paste(dibujo(filas), (24 * i, 0))
     return imagen
+
+
+# Centro de cada destello que rodea al arma evolucionada
+DESTELLOS = ((2, 3), (21, 2), (20, 15), (4, 15))
+ORO = {"L": "H", "G": "D", "g": "d", "k": "o", "M": "R", "m": "r", "V": "E", "v": "e", "B": "C", "R": "E", "r": "e"}
+
+
+def evolucion(filas):
+    """El arma en oro, con contorno oscuro, resplandor de fuego y destellos."""
+    arma = dibujo(["".join(ORO.get(c, c) for c in fila) for fila in filas])
+    lleno = np.zeros((22, 28), bool)
+    lleno[2:20, 2:26] = np.array(arma)[..., 3] > 0
+    cerca = lleno.copy()
+    capas = []
+    for _ in range(2):
+        cerca = cerca | np.roll(cerca, 1, 0) | np.roll(cerca, -1, 0) | np.roll(cerca, 1, 1) | np.roll(cerca, -1, 1)
+        capas.append(cerca[2:20, 2:26])
+    datos = np.zeros((18, 24, 4), np.uint8)
+    datos[capas[1]] = COLORES["O"] + (255,)
+    datos[capas[0]] = COLORES["n"] + (255,)
+    imagen = Image.fromarray(datos, "RGBA")
+    imagen.alpha_composite(arma)
+    for x, y in DESTELLOS:
+        for dx, dy, letra in ((0, 0, "w"), (1, 0, "Y"), (-1, 0, "Y"), (0, 1, "Y"), (0, -1, "Y")):
+            imagen.putpixel((x + dx, y + dy), COLORES[letra] + (255,))
+    return imagen
+
+
+def cara(luz, sombra):
+    imagen = Image.new("RGBA", (20, 20))
+    d = ImageDraw.Draw(imagen)
+    d.ellipse([1, 1, 18, 18], COLORES["n"])
+    d.ellipse([2, 2, 17, 17], COLORES[sombra])
+    d.ellipse([2, 2, 16, 15], COLORES[luz])
+    return imagen, d
+
+
+def con_contorno(filas):
+    """Gesto dibujado letra por letra, con el contorno oscuro puesto solo."""
+    dentro = dibujo(filas, 20, 20)
+    lleno = np.array(dentro)[..., 3] > 0
+    borde = lleno.copy()
+    borde[1:] |= lleno[:-1]
+    borde[:-1] |= lleno[1:]
+    borde[:, 1:] |= lleno[:, :-1]
+    borde[:, :-1] |= lleno[:, 1:]
+    datos = np.zeros((20, 20, 4), np.uint8)
+    datos[borde] = COLORES["n"] + (255,)
+    imagen = Image.fromarray(datos, "RGBA")
+    imagen.alpha_composite(dentro)
+    return imagen
+
+
+def gestos():
+    """Los ocho gestos de la rueda, en el orden de EmoteWheel.Emote."""
+    c = COLORES
+    risa, d = cara("A", "a")
+    d.line([4, 8, 6, 6, 8, 8], c["n"])
+    d.line([11, 8, 13, 6, 15, 8], c["n"])
+    d.chord([4, 5, 15, 16], 0, 180, c["n"])
+    d.line([6, 11, 13, 11], c["w"])
+    d.rectangle([7, 14, 12, 15], c["E"])
+    for x in (1, 16):
+        d.rectangle([x, 9, x + 2, 12], c["C"])
+        d.line([x, 13, x + 2, 13], c["c"])
+        d.point([(x + 1, 8), (x, 9)], c["w"])
+    enojo, d = cara("E", "e")
+    d.line([4, 6, 8, 9], c["n"], 2)
+    d.line([15, 6, 11, 9], c["n"], 2)
+    d.rectangle([5, 9, 7, 10], c["w"])
+    d.rectangle([12, 9, 14, 10], c["w"])
+    d.point([(7, 10), (12, 10)], c["n"])
+    d.rectangle([6, 13, 13, 15], c["n"])
+    d.line([7, 14, 12, 14], c["w"])
+    d.point([(9, 14), (11, 14)], c["n"])
+    for x in (0, 15):  # humo que sale de las orejas
+        d.ellipse([x, 1, x + 4, 5], c["w"], c["n"])
+        d.point([(x + 2, 4)], c["s"])
+    llanto, d = cara("A", "a")
+    d.line([4, 6, 7, 5], c["n"])
+    d.line([12, 5, 15, 6], c["n"])
+    d.line([4, 8, 7, 8], c["n"])
+    d.line([12, 8, 15, 8], c["n"])
+    d.arc([6, 12, 13, 18], 180, 360, c["n"])
+    d.line([7, 13, 12, 13], c["n"])
+    for x in (4, 13):
+        d.rectangle([x, 9, x + 2, 17], c["C"])
+        d.line([x + 2, 9, x + 2, 17], c["c"])
+        d.point([(x, 10), (x, 13), (x, 16)], c["w"])
+    return [
+        risa,
+        con_contorno(("    SSSSSSSS    ", "  SSwwwwSSSSSS  ", " SwwwwSSSSSSSSs ", " SwwSSSSSSSSSSs ", "SwwSSSSSSSSSSSss", "SSnnnnSSSSnnnnss", "SnnnnnnSSnnnnnns",
+                      "SnnEEnnSSnnEEnns", "SnnnnnnSSnnnnnns", "SSnnnnSnnSnnnnss", " sSSSSSnnSSSSss ", "  ssSSSSSSSSss  ", "   SSSSSSSSss   ", "   SnSSnSSnSs   ",
+                      "   SnSSnSSnSs   ", "    ssssssss    ")),
+        con_contorno(("       AA       ", "      AAAa      ", "      AAAa      ", "     AAAAa      ", "     AAAa       ", "    AAAAa       ", "cc AAAAAAAAAAA  ",
+                      "Cc AAAAAAAAAAAa ", "Cc AAAAAAnnnnnn ", "Cc AAAAAAAAAAAa ", "Cc AAAAAAnnnnn  ", "Cc AAAAAAAAAAa  ", "Cc AAAAAAnnnn   ", "Cc aAAAAAAAAa   ",
+                      "cc  aaaaaaaa    ")),
+        enojo, llanto,
+        con_contorno(("  EEEE    EEEE  ", " EPPEEE  EEEEEe ", "EPwwEEEEEEEEEEEe", "EPwEEEEEEEEEEEEe", "EPEEEEEEEEEEEEEe", "EEEEEEEEEEEEEEee", "EEEEEEEEEEEEEEee",
+                      " EEEEEEEEEEEEee ", "  EEEEEEEEEEee  ", "   EEEEEEEEee   ", "    EEEEEEee    ", "     EEEEee     ", "      EEee      ", "       ee       ")),
+        con_contorno(("  EEEEEE  ", " EPPEEEEe ", " EPwEEEEe ", " EPwEEEEe ", " EPEEEEEe ", " EPEEEEEe ", "  EEEEEe  ", "  EEEEEe  ", "  EEEEEe  ", "   EEEe   ",
+                      "   eeee   ", "          ", "          ", "   EEEE   ", "  EPwEEe  ", "  EPEEEe  ", "  EEEEEe  ", "   eeee   ")),
+        con_contorno(("     PPPP PPP     ", "   PPwPPPpPPPPP   ", "  PwPPpPPpPPpPPp  ", " PPPppPPPpPPPppPp ", " PPpPPPPppPPPPpPp ", "PPPPPppPPpPppPPPPp", "PwPPpPPPPpPPPpPPPp",
+                      "PPPpPPPpPpPpPPPpPp", "PPPPPppPPpPPppPPpp", " PppPPPPppPPPPppp ", " PPPppPPPpPPppPpp ", "  pPPPPppppPPPpp  ", "   pppppPPppppp   ", "       pPPp       ",
+                      "        pp        ")),
+    ]
+
+
+def pegar(imagenes):
+    """Imágenes del mismo tamaño, una al lado de la otra."""
+    ancho, alto = imagenes[0].size
+    hoja = Image.new("RGBA", (ancho * len(imagenes), alto))
+    for i, imagen in enumerate(imagenes):
+        hoja.paste(imagen, (ancho * i, 0))
+    return hoja
 
 
 def vineta():
@@ -223,6 +350,9 @@ def main():
         "window": ventana(),
         "weapons": tira(ARMAS),
         "upgrades": tira(MEJORAS),
+        "specials": tira(ESPECIALES),
+        "evolutions": pegar([evolucion(filas) for filas in ARMAS]),
+        "emotes": pegar(gestos()),
     }
     hoja, lugares, usado = acomodar(piezas, 512, 256, 2)
     hoja.save(IMG / "hud.png", optimize=True)

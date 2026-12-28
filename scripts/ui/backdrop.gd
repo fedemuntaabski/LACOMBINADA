@@ -48,4 +48,4 @@ func _draw_actors() -> void:
 		figure.draw(_actors, Figure.direction_of(-place, 0), i % Figure.FRAMES, TRUCK + place)
 	_actors.draw_set_transform(TRUCK, TRUCK_ROTATION)
 	DrawUtil.sprite(_actors, Atlas.SHADOW, Rect2(-46, -74, 92, 152))
-	DrawUtil.sprite(_actors, Atlas.PLAYER, Rect2(-Vector2.ONE * Player.SPRITE_SIZE / 2.0, Vector2.ONE * Player.SPRITE_SIZE))
+	Vehicle.of(Vehicle.Type.PICKUP).draw_on(_actors, Vector2.ZERO)

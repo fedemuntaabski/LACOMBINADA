@@ -4,7 +4,7 @@
     python herramientas/balance informe                  armas, zombis y oleadas en números
     python herramientas/balance revisar                  busca valores rotos o sospechosos
     python herramientas/balance cambiar NOMBRE=valor ... guarda valores en game_config.gd
-    python herramientas/balance simular [N] [novato|normal|experto|todos] [equipo=2] [NOMBRE=valor ...]
+    python herramientas/balance simular [N] [novato|normal|experto|todos] [equipo=2] [vehiculo=moto] [NOMBRE=valor ...]
                                                          juega N partidas solo; con valores, compara sin guardar
     python herramientas/balance buscar [RONDAS]          busca los valores que cumplen objetivos.json; no los guarda
 """
@@ -101,11 +101,14 @@ def simular(args):
     cantidad = int(args.pop(0)) if args and args[0].isdigit() else 30
     conductores = tuple(c for c in partidas.CONDUCTORES if c in args or "todos" in args) or ("normal",)
     equipo = next((int(a[7:]) for a in args if a.startswith("equipo=")), 1)
-    args = [a for a in args if a not in (*partidas.CONDUCTORES, "todos") and not a.startswith("equipo=")]
+    vehiculo = next((a[9:] for a in args if a.startswith("vehiculo=")), "camioneta")
+    if vehiculo not in partidas.VEHICULOS:
+        raise SystemExit(f"No hay ningún vehículo «{vehiculo}»: elegí entre {', '.join(partidas.VEHICULOS)}.")
+    args = [a for a in args if a not in (*partidas.CONDUCTORES, "todos") and not a.startswith(("equipo=", "vehiculo="))]
     cambios = valores.comprobar(valores.leer(), separar(args)) if args else {}
     columnas = {}
     for nombre, puestos in [("actual", {})] + ([("con cambios", cambios)] if cambios else []):
-        for conductor, resumen in partidas.simular(cantidad, puestos, conductores=conductores, equipo=equipo).items():
+        for conductor, resumen in partidas.simular(cantidad, puestos, conductores=conductores, equipo=equipo, vehiculo=vehiculo).items():
             columnas[f"{conductor}, {nombre}" if cambios else conductor] = resumen
     imprimir_resultados(columnas)
     if cantidad < 60:

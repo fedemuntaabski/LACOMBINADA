@@ -153,6 +153,33 @@ func test_special_upgrades_of_each_weapon() -> void:
 	check(pushed[0].position.x > CENTER.x + 65.0 and _hurt(pushed[1]), "empuja y atraviesa")
 	var blast := _fire_special(Weapon.Type.SNIPER_RAILGUN, [Vector2(200, 0), Vector2(200, 70)], 0.8)
 	check(_hurt(blast[0]) and _hurt(blast[1]), "la bala revienta en área")
+	var sawed := _fire_special(Weapon.Type.SAW_LAUNCHER, [Vector2(80, 0), Vector2(150, 0)], 1.5)
+	var both_ways := GameConfig.SAW_DAMAGE * (1.0 + GameConfig.SAW_SPECIAL_RETURN_FACTOR)
+	for enemy in sawed:
+		check_near(enemy.max_health - enemy.health, both_ways, 0.1, "la sierra pega a la ida y a la vuelta")
+	var nailed := _fire_special(Weapon.Type.SCRAP_MINES, [Vector2(60, 0)], 0.8)
+	check(_hurt(nailed[0]) and nailed[0].is_chilled(), "la mina revienta y frena")
+
+
+func test_mines_chain_once_and_have_a_limit() -> void:
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons = [Weapon.create(Weapon.Type.SCRAP_MINES)]
+	manager.weapons[0].evolve()
+	var enemy := SlowZombie.new(Vector2.ZERO)
+	enemy.position = CENTER + Vector2(200, 0)
+	enemy.max_health = 1e6
+	enemy.health = 1e6
+	add_child(enemy)
+	var enemies: Array[Enemy] = [enemy]
+	for i in 600:
+		manager.step(FRAME, CENTER, enemies)
+	check_equal(manager.projectile_count(), GameConfig.MINE_MAX_COUNT, "máximo de minas")
+	manager.weapons.clear()
+	enemy.position = CENTER + Vector2(100, 0)
+	for i in 60:
+		manager.step(FRAME, CENTER, enemies)
+	check_equal(manager.projectile_count(), 0, "explotan todas en cadena")
 
 
 func test_cards_offer_something_unique_once() -> void:
@@ -198,3 +225,82 @@ func test_special_descriptions_fit_the_card() -> void:
 	for type in UpgradeOption.WEAPON_SPECIALS.size():
 		for line in UpgradeMenu.wrap_text("%s: %s" % [Weapon.NAMES[type], UpgradeOption.WEAPON_SPECIALS[type][0]], Fonts.plate, 20, UpgradeMenu.CARD_SIZE.x - 36.0):
 			check(not line.ends_with("..."), "entra el título: " + UpgradeOption.WEAPON_SPECIALS[type][0])
+
+
+func test_evolution_needs_level_and_special_and_comes_once() -> void:
+	var player := create_player(CENTER)
+	for type: Weapon.Type in Weapon.Type.values():
+		var manager := WeaponManager.new()
+		add_child(manager)
+		var weapon := Weapon.create(type)
+		manager.weapons = [weapon]
+		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL
+		check(_offered_evolution(player, manager) == null, "sin la especial no aparece")
+		weapon.special = true
+		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL - 1
+		check(_offered_evolution(player, manager) == null, "sin el nivel no aparece")
+		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL
+		for i in 30:
+			check(_offered_evolution(player, manager) != null, "aparece asegurada")
+		var option := _offered_evolution(player, manager)
+		var multi := weapon.multi_target_upgrades
+		check(UpgradeManager.apply(option, player, manager), "se aplica " + option.title)
+		check_equal(weapon.level, GameConfig.EVOLUTION_WEAPON_LEVEL + 1, "suma un nivel")
+		check_equal(weapon.get_name(), option.title, "cambia de nombre")
+		check_equal(weapon.multi_target_upgrades, multi, "no gasta multi-objetivo")
+		check(not UpgradeManager.apply(option, player, manager), "no se repite")
+		check(_offered_evolution(player, manager) == null, "no vuelve a aparecer")
+
+
+func _offered_evolution(player: Player, manager: WeaponManager) -> UpgradeOption:
+	var options := UpgradeManager.generate_options(player, manager)
+	check_equal(options.size(), 3, "tarjetas")
+	for option in options:
+		if option.is_evolution():
+			return option
+	return null
+
+
+func test_evolved_weapons_hit_harder() -> void:
+	for type: Weapon.Type in Weapon.Type.values():
+		var gain := _crowd_damage(type, true) / _crowd_damage(type, false)
+		check(gain >= 1.4 and gain <= 1.8, "%s mejora x%.2f" % [Weapon.EVOLVED_NAMES[type], gain])
+
+
+## Daño a zombis repartidos alrededor de la camioneta, con todas las armas en su versión especial.
+func _crowd_damage(type: Weapon.Type, evolved: bool) -> float:
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons = [Weapon.create(type)]
+	manager.weapons[0].special = true
+	if evolved:
+		manager.weapons[0].evolve()
+	var enemies: Array[Enemy] = []
+	var places: Array[Vector2] = []
+	for i in 24:
+		var enemy := SlowZombie.new(Vector2.ZERO)
+		# En espiral, para que haya cerca y lejos en todas las direcciones
+		enemy.position = CENTER + Vector2.from_angle(i * 2.4) * (65.0 + i * 7.0)
+		places.append(enemy.position)
+		enemy.max_health = 1e6
+		enemy.health = 1e6
+		add_child(enemy)
+		enemies.append(enemy)
+	for i in 60 * 20:
+		manager.step(FRAME, CENTER, enemies)
+		for j in enemies.size():
+			enemies[j].update_buff(FRAME)
+			# El empujón no los saca: la horda vuelve
+			enemies[j].position = places[j]
+	check(manager.accuracy() <= 100.0, "puntería")
+	var total := 0.0
+	for enemy in enemies:
+		total += enemy.max_health - enemy.health
+	return total
+
+
+func test_evolution_texts_fit_the_card() -> void:
+	for texts: Array in UpgradeOption.WEAPON_EVOLUTIONS:
+		check_equal(UpgradeMenu.wrap_text(texts[0], Fonts.plate, 20, UpgradeMenu.CARD_SIZE.x - 36.0).size(), 1, "título en un renglón")
+		for line in UpgradeMenu.wrap_text(texts[1], Fonts.regular, 15, UpgradeMenu.CARD_SIZE.x - 36.0):
+			check(not line.ends_with("..."), "entra completa: " + texts[1])

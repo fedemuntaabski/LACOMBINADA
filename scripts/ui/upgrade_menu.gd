@@ -11,6 +11,8 @@ const MAX_LINES := 2
 ## Desde cuánto más abajo sube cada tarjeta, y cuánto espera a la anterior (parte de la animación).
 const RISE := 46.0
 const STAGGER := 0.2
+## Color de la tarjeta de una evolución.
+const GOLD := Color(1.0, 0.8, 0.25)
 const GRAY := Color(180 / 255.0, 180 / 255.0, 180 / 255.0)
 
 ## Segundos para elegir. Al terminarse queda la marcada. Jugando solo no hay apuro.
@@ -118,7 +120,12 @@ func _draw_card(index: int, corner: Vector2) -> void:
 			GameHUD.AMBER if selected else GRAY)
 	var kind := "MEJORA DE ARMA"
 	var color := Color(0.95, 0.45, 0.36)
-	if option.is_special():
+	if option.is_evolution():
+		kind = "EVOLUCIÓN"
+		color = GOLD
+		draw_rect(card.grow(-3), Color(GOLD, 0.14))
+		draw_rect(card.grow(-3), GOLD, false, 4.0)
+	elif option.is_special():
 		kind = "ESPECIAL"
 		color = Color(0.82, 0.62, 1.0)
 		draw_rect(card.grow(-3), Color(color, 0.8), false, 2.0)
@@ -126,7 +133,7 @@ func _draw_card(index: int, corner: Vector2) -> void:
 		kind = "ARMA NUEVA"
 		color = GameHUD.AMBER
 	elif option.is_vehicle_upgrade():
-		kind = "CAMIONETA"
+		kind = "VEHÍCULO"
 		color = Color(0.5, 0.76, 0.95)
 	draw_string(Fonts.plate, corner + Vector2(140, 84), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
 	var text_width := CARD_SIZE.x - 36.0
@@ -148,12 +155,16 @@ func _draw_shadowed(font: Font, at: Vector2, text: String, font_size: int, color
 static func _icon(option: UpgradeOption) -> Rect2:
 	if option.type == UpgradeOption.Type.NEW_WEAPON:
 		return GameHUD.weapon_icon(option.weapon_type)
+	if option.is_evolution():
+		return Rect2(HUDAtlas.EVOLUTIONS.position + Vector2(option.weapon_type * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 	return special_icon(option.type, option.weapon_type if option.type == UpgradeOption.Type.WEAPON_SPECIAL else 0)
 
 
-## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva; al final va uno por arma.
+## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva. Las especiales de las armas van en su propia tira.
 static func special_icon(type: UpgradeOption.Type, weapon_type := 0) -> Rect2:
-	var index := (type if type < UpgradeOption.Type.NEW_WEAPON else type - 1) + weapon_type
+	if type == UpgradeOption.Type.WEAPON_SPECIAL:
+		return Rect2(HUDAtlas.SPECIALS.position + Vector2(weapon_type * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
+	var index := type if type < UpgradeOption.Type.NEW_WEAPON else type - 1
 	return Rect2(HUDAtlas.UPGRADES.position + Vector2(index * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 
 

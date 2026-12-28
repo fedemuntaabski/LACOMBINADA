@@ -10,7 +10,13 @@ func _init() -> void:
 func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
 	var shot := SniperShot.new(origin, target, damage, attack_range, GameConfig.SNIPER_PENETRATION)
 	shot.explosive = special
+	if evolved:
+		shot.pierce_all()
 	return shot
+
+
+func _on_evolved() -> void:
+	upgrade_damage(GameConfig.SNIPER_EVOLUTION_DAMAGE_FACTOR)
 
 
 func _find_targets(origin: Vector2, enemies: Array[Enemy]) -> Array[Enemy]:

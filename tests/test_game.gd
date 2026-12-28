@@ -151,20 +151,55 @@ func test_settings_survive_and_reject_garbage() -> void:
 	var path := "user://prueba_opciones.cfg"
 	settings.weapon_volume = 0.25
 	settings.music_volume = 0.75
+	settings.shake = 0.3
 	settings.save_to(path)
 	settings.weapon_volume = 0.0
+	settings.shake = 0.0
 	settings.load_from(path)
 	check_near(settings.weapon_volume, 0.25, 0.001, "volumen guardado")
+	check_near(settings.shake, 0.3, 0.001, "temblor guardado")
 	var file := ConfigFile.new()
 	file.set_value("volumen", "armas", "fuerte")
 	file.set_value("volumen", "musica", 7.0)
+	file.set_value("pantalla", "temblor", -3)
 	file.save(path)
 	settings.load_from(path)
 	check_near(settings.weapon_volume, 0.7, 0.001, "valor inválido")
 	check_near(settings.music_volume, 1.0, 0.001, "valor fuera de rango")
+	check_near(settings.shake, 0.0, 0.001, "temblor fuera de rango")
 	DirAccess.remove_absolute(path)
 	settings.load_from(path)
 	check_near(settings.music_volume, 0.5, 0.001, "sin archivo")
+	check_near(settings.shake, 0.6, 0.001, "temblor sin archivo")
+
+
+func test_emote_wheel_picks_with_keys_and_mouse() -> void:
+	var wheel := EmoteWheel.new()
+	add_child(wheel)
+	var picked: Array[int] = []
+	wheel.chosen.connect(func(emote: int) -> void: picked.append(emote))
+	check(not wheel.handle_key(KEY_1), "cerrada no usa teclas")
+	wheel.open()
+	check(wheel.handle_key(KEY_8) and not wheel.visible, "elegir la cierra")
+	wheel.open()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = EmoteWheel.CENTER + Vector2(150, 0)
+	wheel._gui_input(click)
+	check_equal(picked, [EmoteWheel.Emote.BRAIN, EmoteWheel.Emote.THUMBS_UP] as Array[int], "gestos elegidos")
+	wheel.open()
+	check(wheel.handle_key(KEY_G) and not wheel.visible, "la G la cierra")
+	check_equal(wheel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "cerrada deja pasar el mouse")
+
+
+func test_emote_bubble_goes_away() -> void:
+	var bubble := EmoteBubble.new()
+	add_child(bubble)
+	bubble.show_emote(EmoteWheel.Emote.HEART)
+	check(bubble.visible and bubble.is_processing(), "se muestra")
+	bubble._process(3.0)
+	check(not bubble.visible and not bubble.is_processing(), "se va solo")
 
 
 func test_slider_is_highlighted_where_it_is_drawn() -> void:
@@ -213,7 +248,7 @@ func test_truck_gear() -> void:
 	check(near.health < near.max_health, "el rayo le pega")
 	near.health = near.max_health
 	game._gear._tesla_timer = -100.0
-	near.position = game.player.position + TruckGear.EXHAUST
+	near.position = game.player.position + game._gear.exhaust_point()
 	game.player.set_movement(Vector2.UP)
 	for i in 20:
 		game._gear.step(FRAME)

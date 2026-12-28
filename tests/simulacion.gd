@@ -37,8 +37,9 @@ func _ready() -> void:
 	else:
 		_driver = DRIVERS[args[2]]
 		var crew := int(args[3]) if args.size() > 3 else 1
+		var vehicle := int(args[4]) as Vehicle.Type if args.size() > 4 else Vehicle.Type.PICKUP
 		for i in int(args[1]):
-			_report(await _play(int(args[0]) + i, crew))
+			_report(await _play(int(args[0]) + i, crew, vehicle))
 	get_tree().quit()
 
 
@@ -47,7 +48,7 @@ func _report(data: Dictionary) -> void:
 
 
 ## Con más de una camioneta, a todas las maneja el mismo tipo de conductor.
-func _play(game_seed: int, crew: int) -> Dictionary:
+func _play(game_seed: int, crew: int, vehicle: Vehicle.Type) -> Dictionary:
 	seed(game_seed)
 	_random.seed = game_seed
 	Arena.fit(crew)
@@ -55,9 +56,11 @@ func _play(game_seed: int, crew: int) -> Dictionary:
 	_wander.fill(Arena.size / 2.0)
 	var game: Game = preload("res://scenes/game.tscn").instantiate()
 	game.crew.assign(range(crew))
+	game.vehicles.fill(vehicle)
 	add_child(game)
 	game.set_process(false)
 	game.enemies._random.seed = game_seed
+	game.missions.set_seed(game_seed)
 	game.enemies.effects = null
 	for truck in game.trucks:
 		truck.weapons.effects = null
@@ -137,7 +140,7 @@ func _choose(truck: Truck, options: Array[UpgradeOption]) -> UpgradeOption:
 	var best_score := -INF
 	for option in options:
 		var score := _random.randf()
-		if option.type == UpgradeOption.Type.NEW_WEAPON or option.is_special():
+		if option.type == UpgradeOption.Type.NEW_WEAPON or option.type == UpgradeOption.Type.WEAPON_EVOLUTION or option.is_special():
 			score += 4.0
 		elif option.type == UpgradeOption.Type.WEAPON_DAMAGE or option.type == UpgradeOption.Type.WEAPON_FIRE_RATE:
 			score += 2.0 + truck.weapons.get_weapon(option.weapon_type).level * 0.4
@@ -173,6 +176,8 @@ func _decide(game: Game, truck: Truck) -> Vector2:
 				var distance := next.distance_to(enemy.position + enemy.position.direction_to(player.position) * step) - enemy.size / 2.0
 				if distance < fear:
 					score -= (1.0 - distance / fear) ** 2 * enemy.damage * care
+				if enemy is LeaperZombie and reads_warning:
+					score -= _leap_danger(enemy, next) * 4.0
 				if enemy.is_boss and reads_warning:
 					score -= _boss_danger(enemy, player.position, next) * 5.0
 		if score > best_score:
@@ -193,6 +198,11 @@ func _acid_danger(manager: EnemyManager, next: Vector2, ahead: float) -> float:
 	return danger
 
 
+## El círculo donde va a caer un saltador.
+func _leap_danger(leaper: LeaperZombie, next: Vector2) -> float:
+	return 1.0 if leaper.is_warning() and next.distance_to(leaper.landing) < GameConfig.LEAPER_LEAP_RADIUS + 25.0 else 0.0
+
+
 ## Los ataques que el jefe está avisando: la franja de la embestida, el círculo del terremoto y las bombas.
 func _boss_danger(boss: Boss, now: Vector2, next: Vector2) -> float:
 	var danger := 0.0
@@ -207,6 +217,16 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2) -> float:
 			danger += 0.6 if next.distance_to(pool.position) < InfectorBoss.POOL_RADIUS + 25.0 else 0.0
 		if next.distance_to(boss.position) < GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS:
 			danger += 0.5
+	elif boss is StalkerBoss:
+		if boss.is_warning() and next.distance_to(boss.landing) < GameConfig.STALKER_LEAP_RADIUS + 25.0:
+			danger += 1.0
+	elif boss is ScrapperBoss:
+		for shot in boss.shots:
+			# Lo más cerca que va a pasar de ahí, si todavía viene
+			var gap: Vector2 = next - shot.position
+			var way: Vector2 = shot.velocity.normalized()
+			if gap.dot(way) > 0.0 and gap.dot(way) < 260.0:
+				danger += 0.7 * clampf(1.0 - absf(gap.cross(way)) / 75.0, 0.0, 1.0)
 	return danger
 
 
@@ -218,8 +238,14 @@ func _goal(game: Game, truck: Truck) -> Vector2:
 			return mate.player.position
 	if player.health < player.max_health * 0.65 and not game.loot.scrap.is_empty():
 		return _closest(game.loot.scrap, player.position)
-	if player.fuel < player.max_fuel * 0.45 and not game.loot.fuel.is_empty():
-		return _closest(game.loot.fuel, player.position)
+	var station := game.loot.best_station(player.position)
+	var is_filling := station.is_ready() and player.fuel < player.max_fuel * 0.9 \
+			and player.position.distance_to(station.position) < GameConfig.STATION_REACH
+	if player.fuel < player.max_fuel * 0.45 or is_filling:
+		return station.position
+	var mission := game.missions.current
+	if mission != null and mission.kind == Mission.Kind.ZONE and _driver.plans:
+		return mission.place
 	var orbs: Array[Vector2] = []
 	for orb in game.loot.orbs:
 		orbs.append(orb.position)

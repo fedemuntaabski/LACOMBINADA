@@ -32,9 +32,12 @@ const GREEN := Color(0.46, 0.66, 0.32)
 const LAMP_OFF := Color(1, 1, 1, 0.09)
 const ICON_SIZE := Vector2(24, 18)
 const LOW_FUEL := 0.2
+## Con menos que esto, una flecha señala el surtidor que conviene.
+const SEEK_FUEL := 0.4
 const LOW_HEALTH := 0.3
 ## Marco del arma que ya tiene su mejora especial.
 const SPECIAL_SLOT := Color(1.25, 0.95, 1.6)
+const EVOLVED_SLOT := Color(2.1, 1.5, 0.6)
 const BANNER_TIME := 2.4
 ## El cartel de derrota espera a que se vea la explosión, y aparece de a poco.
 const DEFEAT_WAIT := 0.6
@@ -93,10 +96,10 @@ func _process(delta: float) -> void:
 		_lagging_health = player.health
 	_update_hurt(delta)
 	_update_banner(delta)
-	if trucks.size() > 1:
+	var points_to_fuel := game != null and player.alive and player.fuel < player.max_fuel * SEEK_FUEL
+	_crew.visible = trucks.size() > 1 or points_to_fuel
+	if _crew.visible:
 		_crew.queue_redraw()
-	elif _crew.visible:
-		_crew.hide()
 	var is_lost := _is_lost()
 	if is_lost:
 		_defeat_time += delta
@@ -184,7 +187,7 @@ func _blink_on() -> bool:
 func _special_weapons() -> int:
 	var count := 0
 	for weapon in weapons.weapons:
-		count += int(weapon.special)
+		count += int(weapon.special) + int(weapon.evolved) * 10
 	return count
 
 
@@ -207,7 +210,7 @@ func _draw_plates(layer: Control) -> void:
 	_piece(layer, HUDAtlas.WAVE, WAVE)
 	_piece(layer, HUDAtlas.ICON_SKULL, WAVE + Vector2(22, 50), BONE)
 	for i in weapons.weapons.size():
-		_piece(layer, HUDAtlas.SLOT, _slot(i), SPECIAL_SLOT if weapons.weapons[i].special else Color.WHITE)
+		_piece(layer, HUDAtlas.SLOT, _slot(i), EVOLVED_SLOT if weapons.weapons[i].evolved else SPECIAL_SLOT if weapons.weapons[i].special else Color.WHITE)
 		_piece(layer, weapon_icon(weapons.weapons[i].type), _slot(i) + Vector2(8, 7))
 	for i in player.specials.size():
 		_piece(layer, UpgradeMenu.special_icon(player.specials[i]), DASHBOARD + Vector2(i * 54, -44))
@@ -270,12 +273,11 @@ func _draw_texts(layer: Control) -> void:
 	for i in weapons.weapons.size():
 		_draw_weapon(layer, _slot(i), weapons.weapons[i])
 	if enemies.boss != null:
-		var boss_name := "EL APLASTADOR" if enemies.boss is BruiserBoss else "EL INFECTADOR"
-		_text_outlined(layer, BOSS.y + 52, boss_name, 20, RED.lightened(0.25))
+		_text_outlined(layer, BOSS.y + 52, "EL " + str(Enemy.NAMES[enemies.boss.type]).to_upper(), 20, RED.lightened(0.25))
 
 
 func _draw_weapon(layer: Control, corner: Vector2, weapon: Weapon) -> void:
-	DrawUtil.text_centered(layer, Fonts.plate, corner.x + 32, corner.y + 54, "NIV %d" % weapon.level, 12, BONE)
+	DrawUtil.text_centered(layer, Fonts.plate, corner.x + 32, corner.y + 54, "NIV %d" % weapon.level, 12, AMBER if weapon.evolved else BONE)
 
 
 func _draw_vignette(layer: Control) -> void:
@@ -302,7 +304,7 @@ func _draw_game_over(layer: Control) -> void:
 	layer.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
 	DrawUtil.text_centered(layer, Fonts.impact, CENTER + 4, 314, "GAME OVER", 84, Screen.DARK_RED)
 	DrawUtil.text_centered(layer, Fonts.impact, CENTER, 310, "GAME OVER", 84, Screen.RED)
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 362, "La camioneta no aguantó más" if trucks.size() == 1 else "No quedó ninguna camioneta en pie", 22, Screen.TEXT)
+	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 362, _wreck_text() if trucks.size() == 1 else "No quedó nadie en pie", 22, Screen.TEXT)
 	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 400, "OLEADA %d   ·   %d BAJAS   ·   NIVEL %d" % [
 			enemies.current_wave, enemies.total_kills, player.level], 24, AMBER)
 	if game != null and game.session != null:
@@ -317,6 +319,8 @@ func _draw_game_over(layer: Control) -> void:
 
 ## Cómo está cada compañero, y una flecha hacia los que no se ven o están caídos.
 func _draw_crew(layer: Control) -> void:
+	if game != null and player.alive and player.fuel < player.max_fuel * SEEK_FUEL:
+		_draw_station_pointer(layer)
 	var y := CREW.y
 	for truck in trucks:
 		if truck.player == player:
@@ -337,6 +341,31 @@ func _draw_crew(layer: Control) -> void:
 		y += CREW_STEP
 
 
+func _draw_station_pointer(layer: Control) -> void:
+	var station := game.loot.best_station(player.position)
+	if station == null:
+		return
+	var place := station.position - Game.camera_for(player.position)
+	if Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
+		var hint := "SE ESTÁ LLENANDO" if station.resting else "QUEDATE CERCA PARA CARGAR" if station.is_built() else "QUEDATE CERCA PARA ARMARLO"
+		DrawUtil.text_centered(layer, Fonts.plate, place.x + 1, place.y - 61, hint, 16, Color(0, 0, 0, 0.8))
+		DrawUtil.text_centered(layer, Fonts.plate, place.x, place.y - 62, hint, 16, AMBER)
+		return
+	var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
+	_draw_arrow(layer, edge, edge.direction_to(place), AMBER)
+	_piece(layer, HUDAtlas.ICON_FUEL, edge - edge.direction_to(place) * 22.0 - HUDAtlas.ICON_FUEL.size, AMBER)
+
+
+func _wreck_text() -> String:
+	var article := "La" if player.vehicle.type in [Vehicle.Type.PICKUP, Vehicle.Type.MOTORCYCLE] else "El"
+	return "%s %s no aguantó más" % [article, player.vehicle.name.to_lower()]
+
+
+func _draw_arrow(layer: Control, tip: Vector2, way: Vector2, color: Color) -> void:
+	var side := way.orthogonal() * 11.0
+	layer.draw_colored_polygon(PackedVector2Array([tip + way * 20.0, tip + side, tip - side]), color)
+
+
 func _draw_pointer(layer: Control, mate: Player, color: Color) -> void:
 	var place := mate.position - Game.camera_for(player.position)
 	if Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
@@ -347,9 +376,7 @@ func _draw_pointer(layer: Control, mate: Player, color: Color) -> void:
 			DrawUtil.text_centered(layer, Fonts.plate, place.x, place.y - 70, "ACERCATE PARA LEVANTARLA", 16, AMBER)
 		return
 	var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
-	var way := edge.direction_to(place)
-	var side := way.orthogonal() * 11.0
-	layer.draw_colored_polygon(PackedVector2Array([edge + way * 20.0, edge + side, edge - side]), color if mate.alive or _blink_on() else RED)
+	_draw_arrow(layer, edge, edge.direction_to(place), color if mate.alive or _blink_on() else RED)
 
 
 func _text(layer: Control, at: Vector2, text: String, font_size: int, color := BONE) -> void:

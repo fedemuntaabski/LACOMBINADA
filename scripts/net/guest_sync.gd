@@ -44,7 +44,8 @@ func _init(game_: Game, session_: CoopSession) -> void:
 		truck.gear.mirrored = true
 	game.waiting = true
 	game.loot.mirrored = true
-	game.loot.fuel.clear()
+	game.missions.mirrored = true
+	game.loot.clear_stations()
 	game.loot.scrap.clear()
 	session.send(CoopSession.HOST, true, _message(CoopSession.Message.READY))
 
@@ -117,7 +118,7 @@ func _read_event(packet: Packet) -> void:
 	match event:
 		Event.ITEM_ADDED:
 			var kind := packet.read_byte()
-			game.loot.add_item(LootManager.Kind.FUEL if kind == LootManager.Kind.FUEL else LootManager.Kind.SCRAP, packet.read_point())
+			game.loot.add_item(LootManager.Kind.STATION if kind == LootManager.Kind.STATION else LootManager.Kind.SCRAP, packet.read_point())
 		Event.ORB_ADDED:
 			var rarity := mini(packet.read_byte(), XPOrb.Rarity.UNIQUE) as XPOrb.Rarity
 			game.loot.orbs.append(XPOrb.new(packet.read_point(), 0, rarity))
@@ -132,6 +133,12 @@ func _read_event(packet: Packet) -> void:
 			var center := packet.read_point()
 			if game.enemies.boss is InfectorBoss:
 				game.enemies.boss.add_bomb(center)
+		Event.VOLLEY:
+			var center := packet.read_point()
+			var angle := packet.read_angle()
+			var is_ring := packet.read_byte() == 1
+			if game.enemies.boss is ScrapperBoss and not packet.broken:
+				game.enemies.boss.add_volley(center, angle, is_ring)
 		Event.CHOOSE:
 			game.open_choice(packet.read_short())
 		Event.PICKED:
@@ -146,6 +153,21 @@ func _read_event(packet: Packet) -> void:
 		Event.OVER:
 			for truck in game.trucks:
 				truck.player.alive = false
+		Event.LEAPT:
+			var leaper := _enemies[packet.read_byte()]
+			var target := packet.read_point()
+			if leaper is LeaperZombie:
+				leaper.mirror_leap(target)
+		Event.MISSION_STARTED:
+			var kind := mini(packet.read_byte(), Mission.Kind.size() - 1)
+			var reward := mini(packet.read_byte(), Mission.Reward.size() - 1)
+			var goal := maxi(1, packet.read_short())
+			var seconds := packet.read_short() / 10.0
+			var place := packet.read_point()
+			if not packet.broken:
+				game.missions.mirror_start(kind, goal, place, seconds, reward)
+		Event.MISSION_FINISHED:
+			game.missions.mirror_finish(packet.read_byte() == 1)
 		_:
 			packet.broken = true
 
@@ -188,6 +210,15 @@ func _read_board(packet: Packet) -> void:
 		truck.player.level = level
 		truck.player.current_xp = xp
 		truck.player.xp_to_next_level = xp_needed
+	for i in packet.read_byte():
+		var state := packet.read_byte()
+		# La lista de surtidores viaja por otro camino y puede no haber llegado
+		if i < game.loot.stations.size() and not packet.broken:
+			game.loot.stations[i].unpack(state)
+	var progress := packet.read_short() / 10.0
+	var time_left := packet.read_short() / 10.0
+	if not packet.broken:
+		game.missions.mirror_progress(progress, time_left)
 
 
 ## El grupo viene completo: el que falta es porque se murió.
@@ -249,7 +280,7 @@ func _read_enemy(packet: Packet, id: int) -> void:
 	var header := packet.read_byte()
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
-	var type := (header & 7) as Enemy.Type
+	var type := mini(header & 15, Enemy.Type.size() - 1) as Enemy.Type
 	if packet.broken or id == 0:
 		return
 	var enemy := _enemies[id]
@@ -275,23 +306,14 @@ func _read_enemy(packet: Packet, id: int) -> void:
 	if header & Flag.DYING and enemy.alive:
 		if enemy is BroodCarrier or enemy is InfectorBoss:
 			enemy.mirror_death()
-	if header & Flag.ENRAGED and enemy is Boss and not enemy.enraged:
+	if enemy is Boss and not enemy.enraged and ratio <= GameConfig.BOSS_FURY_HEALTH:
 		enemy.mirror_fury()
-	if type == Enemy.Type.BOSS_BRUISER:
-		var state := mini(packet.read_byte(), BruiserBoss.State.COOLDOWN) as BruiserBoss.State
-		var time_left := packet.read_ratio() * 2.0
-		enemy.mirror_state(state, time_left, packet.read_angle())
+	if enemy is Boss:
+		enemy.read_state(packet)
 
 
 func _create(id: int, type: Enemy.Type, point: Vector2) -> Enemy:
-	var enemy: Enemy
-	match type:
-		Enemy.Type.BOSS_BRUISER:
-			enemy = BruiserBoss.new(point)
-		Enemy.Type.BOSS_INFECTOR:
-			enemy = InfectorBoss.new(point)
-		_:
-			enemy = game.enemies.create(type, point)
+	var enemy: Enemy = Boss.of_type(type, point) if type in Boss.FIRST_WAVES else game.enemies.create(type, point)
 	enemy.mirrored = true
 	enemy.net_id = id
 	enemy.position = point

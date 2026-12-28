@@ -10,17 +10,19 @@ Todos los números del juego están en `scripts/config/game_config.gd`. No ponga
 ## Pasos
 
 1. Mirá cómo está: `python herramientas/balance informe`.
-2. Traducí el pedido a una o dos constantes. Ejemplos: "el lanzallamas mata todo" → `FLAMETHROWER_DAMAGE`; "se hace eterno" → `WAVE_ENEMY_INCREMENT`, `WAVE_HEALTH_SCALING`; "me quedo sin nafta" → `FUEL_*`.
+2. Traducí el pedido a una o dos constantes. Ejemplos: "el lanzallamas mata todo" → `FLAMETHROWER_DAMAGE`; "se hace eterno" → `WAVE_ENEMY_INCREMENT`, `WAVE_HEALTH_SCALING`; "me quedo sin nafta" → `STATION_*`.
 3. Probalo **sin guardar**, contra lo actual y con las mismas semillas:
    `python herramientas/balance simular 60 FLAMETHROWER_DAMAGE=9 SNIPER_FIRE_DELAY=3`
    (60 partidas tardan unos 15 segundos en 12 núcleos). Con `todos` juegan los tres conductores.
-   Con `equipo=2` juegan dos camionetas juntas (hasta cuatro); tarda bastante más.
+   Con `equipo=2` juegan dos juntos (hasta cuatro); tarda bastante más. Con `vehiculo=moto` (o `auto`, `blindado`) salen con ese.
    Si hay que mover muchos valores a la vez, no lo hagas a mano: ver "Buscar solo".
 4. Contale al usuario qué cambia, con números de antes y después. No guardes un cambio de balance que no pidió.
 5. Guardá: `python herramientas/balance cambiar FLAMETHROWER_DAMAGE=9`. Revisa solo y avisa si algo quedó roto.
 6. Corré las pruebas (skill `probar`): algunas fijan valores a propósito.
 
 Para que el usuario pruebe por su cuenta: doble clic en `Abrir balance.cmd`.
+
+Para ver qué cambió en total desde la última versión guardada, incluidos los cambios de código: `python herramientas/comparar.py 30 todos`.
 
 ## Cómo leer los resultados
 

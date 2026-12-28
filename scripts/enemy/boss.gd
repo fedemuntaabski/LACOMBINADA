@@ -4,9 +4,24 @@ extends Enemy
 
 ## Pide zombis que lleguen desde los bordes.
 signal help_called(count: int)
+## Pide zombis de su misma clase.
+signal kin_called(count: int)
 
 const WARNING := Color(1.0, 0.16, 0.08)
 const FURY := Color(1.35, 0.95, 0.86)
+## Desde qué oleada viene cada jefe, y qué zombis abundan en la suya.
+const FIRST_WAVES := {
+	Type.BOSS_BRUISER: GameConfig.BRUISER_BOSS_WAVE,
+	Type.BOSS_STALKER: GameConfig.STALKER_BOSS_WAVE,
+	Type.BOSS_INFECTOR: GameConfig.INFECTOR_BOSS_WAVE,
+	Type.BOSS_SCRAPPER: GameConfig.SCRAPPER_BOSS_WAVE,
+}
+const KIN := {
+	Type.BOSS_BRUISER: Type.SLOW,
+	Type.BOSS_STALKER: Type.LEAPER,
+	Type.BOSS_INFECTOR: Type.SPITTER,
+	Type.BOSS_SCRAPPER: Type.ARMORED,
+}
 
 var enraged := false
 ## Las camionetas de la partida: un ataque en área les pega a todas las que alcanza.
@@ -15,25 +30,39 @@ var players: Array[Player] = []
 var _strength := 1.0
 
 
-## Qué jefe trae una oleada: Type.BOSS_BRUISER, Type.BOSS_INFECTOR o -1 si no trae ninguno.
+## Qué jefe trae una oleada, o -1 si no trae ninguno.
 static func type_for_wave(wave: int) -> int:
-	if _comes_back(wave, GameConfig.BRUISER_BOSS_WAVE):
-		return Type.BOSS_BRUISER
-	if _comes_back(wave, GameConfig.INFECTOR_BOSS_WAVE):
-		return Type.BOSS_INFECTOR
+	for which: Type in FIRST_WAVES:
+		if wave >= FIRST_WAVES[which] and (wave - FIRST_WAVES[which]) % GameConfig.BOSS_REPEAT_WAVES == 0:
+			return which
 	return -1
+
+
+static func of_type(which: Type, corner: Vector2, scales := Vector3.ONE) -> Boss:
+	match which:
+		Type.BOSS_STALKER:
+			return StalkerBoss.new(corner, scales)
+		Type.BOSS_INFECTOR:
+			return InfectorBoss.new(corner, scales)
+		Type.BOSS_SCRAPPER:
+			return ScrapperBoss.new(corner, scales)
+	return BruiserBoss.new(corner, scales)
 
 
 ## `toughness` multiplica la vida: es más de 1 cuando juegan varios.
 static func create(wave: int, corner: Vector2, toughness := 1.0) -> Boss:
-	var is_bruiser := type_for_wave(wave) == Type.BOSS_BRUISER
-	var visits := (wave - (GameConfig.BRUISER_BOSS_WAVE if is_bruiser else GameConfig.INFECTOR_BOSS_WAVE)) / GameConfig.BOSS_REPEAT_WAVES
-	var scales := Vector3(pow(GameConfig.BOSS_REPEAT_HEALTH, visits) * toughness, 1.0, pow(GameConfig.BOSS_REPEAT_DAMAGE, visits))
-	return BruiserBoss.new(corner, scales) if is_bruiser else InfectorBoss.new(corner, scales)
+	var which := type_for_wave(wave) as Type
+	var visits: int = (wave - FIRST_WAVES[which]) / GameConfig.BOSS_REPEAT_WAVES
+	return of_type(which, corner, Vector3(pow(GameConfig.BOSS_REPEAT_HEALTH, visits) * toughness, 1.0, pow(GameConfig.BOSS_REPEAT_DAMAGE, visits)))
 
 
-static func _comes_back(wave: int, first: int) -> bool:
-	return wave >= first and (wave - first) % GameConfig.BOSS_REPEAT_WAVES == 0
+## Lo que cada jefe agrega en la red para que los invitados vean venir sus ataques.
+func write_state(_packet: Packet) -> void:
+	pass
+
+
+func read_state(_packet: Packet) -> void:
+	pass
 
 
 func take_damage(amount: float) -> void:

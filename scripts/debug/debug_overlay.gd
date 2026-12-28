@@ -54,7 +54,7 @@ func _lines() -> PackedStringArray:
 		lines.append("Memory: %dMB" % (OS.get_static_memory_usage() / 1048576))
 		lines.append("Video: %dMB" % (int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576))
 	if flags.entities:
-		var loot := game.loot.fuel.size() + game.loot.scrap.size() + game.loot.orbs.size()
+		var loot := game.loot.scrap.size() + game.loot.orbs.size()
 		var counts := [game.enemies.enemies.size(), game.weapons.projectile_count(), loot]
 		lines.append_array(["", "=== ENTITIES ===", "Total: %d" % (counts[0] + counts[1] + counts[2]),
 				"  Enemies: %d" % counts[0], "  Projectiles: %d" % counts[1], "  Loot: %d" % counts[2]])
@@ -108,7 +108,7 @@ func _draw_grid() -> void:
 func _draw_hitbox() -> void:
 	var center := game.player.position - game.camera_offset
 	draw_set_transform(center, game.player.rotation)
-	draw_rect(Rect2(-Player.HALF_HITBOX, Player.HALF_HITBOX * 2.0), Color(0, 1, 0, 0.5), false, 2.0)
+	draw_rect(Rect2(-game.player.half_hitbox, game.player.half_hitbox * 2.0), Color(0, 1, 0, 0.5), false, 2.0)
 	draw_line(Vector2.ZERO, Vector2(0, -30), Color(1, 1, 0, 0.78), 3.0)
 	draw_circle(Vector2.ZERO, 3.0, Color(1, 0, 0, 0.78))
 	draw_set_transform(Vector2.ZERO)

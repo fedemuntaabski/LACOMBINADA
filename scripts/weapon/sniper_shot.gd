@@ -8,6 +8,9 @@ var trail_start: Vector2
 ## Si el primer impacto revienta en área.
 var explosive := false
 
+## Evolucionada: atraviesa a todos y revienta en cada impacto.
+var _unstoppable := false
+
 var _hits_left: int
 var _damaged: Array[Enemy] = []
 
@@ -16,6 +19,11 @@ func _init(start: Vector2, target: Vector2, shot_damage: float, max_range: float
 	super(start, target, shot_damage, max_range, GameConfig.SNIPER_PROJECTILE_SPEED, GameConfig.SNIPER_RAY_WIDTH)
 	_hits_left = penetration
 	trail_start = start + velocity.normalized() * MUZZLE_DISTANCE
+
+
+func pierce_all() -> void:
+	explosive = true
+	_unstoppable = true
 
 
 func check_hits(enemies: Array[Enemy]) -> bool:
@@ -29,8 +37,10 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 		last_hit = enemy
 		hit = true
 		if explosive:
-			explosive = false
+			explosive = _unstoppable
 			_blast(enemies)
+		if _unstoppable:
+			continue
 		_hits_left -= 1
 		if _hits_left == 0:
 			active = false
@@ -38,12 +48,13 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 	return hit
 
 
-## Le hace la mitad del daño a los que están alrededor del primero.
+## Lastima a los que están alrededor del que recibió la bala.
 func _blast(enemies: Array[Enemy]) -> void:
+	var blast_damage := damage * (GameConfig.SNIPER_EVOLUTION_BLAST_DAMAGE if _unstoppable else 0.5)
 	exploded.emit(position, GameConfig.SNIPER_BLAST_RADIUS)
 	for enemy in enemies:
 		if enemy.alive and enemy != last_hit and position.distance_to(enemy.position) <= GameConfig.SNIPER_BLAST_RADIUS:
-			enemy.take_damage(damage * 0.5)
+			enemy.take_damage(blast_damage)
 
 
 func draw_on(item: CanvasItem) -> void:

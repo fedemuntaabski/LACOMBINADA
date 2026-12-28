@@ -9,7 +9,7 @@ Las imágenes de `assets/img` salen de un programa: no las edites a mano, cambi�
 
 | Qué | Generador | Orden |
 |---|---|---|
-| Zombis, jefes, camioneta, botín, ícono (`arte/*.png`) | `herramientas/blender/` y `herramientas/arte/figuras.py` | `python herramientas/arte figuras [zombi]` (con Blender, 6 minutos todos) |
+| Zombis, jefes, vehículos, surtidor, chatarra, ícono (`arte/*.png`) | `herramientas/blender/` y `herramientas/arte/figuras.py` | `python herramientas/arte figuras [zombi]` (con Blender, unos 20 minutos todos) |
 | Runas, charcos, gas, orbes, y juntar todo en `atlas.png` y `jefes.png` | `herramientas/arte/atlas.py` | `python herramientas/arte atlas` |
 | Asfalto, pintura, manchas, faroles | `herramientas/arte/suelo.py` | `python herramientas/arte suelo` |
 | Fuego, humo, chispas, sangre | `herramientas/arte/efectos.py` | `python herramientas/arte efectos` |
@@ -29,7 +29,7 @@ El lugar de cada pieza queda escrito en un `*_atlas.gd`, que tampoco se edita a 
 ## Reglas para que siga liviano en el navegador
 
 - Todo lo que se dibuja junto sale del mismo atlas: cambiar de textura corta la pasada de dibujo.
-- `atlas.png` y `jefes.png` no pueden pasar de 2048×1024: Godot les reservaría el doble de memoria al abrirlas.
+- `atlas.png` y `jefes.png` no pueden pasar de 2048×1024: Godot les reservaría el doble de memoria al abrirlas. Las dos están llenas: para que entre algo nuevo hay que bajar `ACHICAR` en `atlas.py`, y mirar que no se vea borroso.
 - Las imágenes grandes se guardan en la placa comprimidas (S3TC; en Godot, `compress/mode=2` en el `.import`): ocupan la cuarta parte. Sus lados tienen que ser múltiplos de 4. `hud.png` y `luces.png` van sin comprimir, porque ahí sí se nota.
 - Las partículas van por `ParticlePool`, nunca un nodo por partícula.
 - El piso se dibuja una sola vez. El HUD solo redibuja la capa que cambió.

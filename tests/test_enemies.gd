@@ -23,7 +23,8 @@ func test_boss_contact_does_not_kill_at_once() -> void:
 
 
 func test_boss_contact_cooldown_recovers() -> void:
-	for boss: Enemy in [BruiserBoss.new(CENTER), InfectorBoss.new(CENTER)]:
+	for type: Enemy.Type in Boss.FIRST_WAVES:
+		var boss := Boss.of_type(type, CENTER)
 		add_child(boss)
 		boss.reset_damage_cooldown()
 		check(not boss.can_damage(), "recién golpeó")
@@ -43,7 +44,8 @@ func test_bosses_walk_straight() -> void:
 
 
 func test_bosses_stay_inside_the_world() -> void:
-	for boss: Enemy in [BruiserBoss.new(Vector2(5, 5)), InfectorBoss.new(Vector2(5, 5))]:
+	for type: Enemy.Type in Boss.FIRST_WAVES:
+		var boss := Boss.of_type(type, Vector2(5, 5))
 		add_child(boss)
 		for i in 600:
 			boss.step(FRAME, Vector2(-500, -500))
@@ -138,9 +140,10 @@ func test_type_frequencies() -> void:
 		Enemy.Type.FAST: GameConfig.FAST_ZOMBIE_SPAWN_CHANCE, Enemy.Type.SLOW: GameConfig.SLOW_ZOMBIE_SPAWN_CHANCE,
 		Enemy.Type.EXPLOSIVE: GameConfig.EXPLOSIVE_ZOMBIE_SPAWN_CHANCE, Enemy.Type.SPITTER: GameConfig.SPITTER_ZOMBIE_SPAWN_CHANCE,
 		Enemy.Type.BUFFER: GameConfig.BUFFER_ZOMBIE_SPAWN_CHANCE, Enemy.Type.BROOD_CARRIER: GameConfig.BROOD_CARRIER_SPAWN_CHANCE,
+		Enemy.Type.LEAPER: GameConfig.LEAPER_ZOMBIE_SPAWN_CHANCE, Enemy.Type.ARMORED: GameConfig.ARMORED_ZOMBIE_SPAWN_CHANCE,
 	}
-	for wave: int in [1, 30]:
-		var types: Array = chances.keys() if wave == 30 else [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.EXPLOSIVE]
+	for wave: int in [1, 31]:
+		var types: Array = chances.keys() if wave == 31 else [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.EXPLOSIVE]
 		var total: float = types.reduce(func(sum: float, type: int) -> float: return sum + chances[type], 0.0)
 		var counts := {}
 		for i in 400000:
@@ -173,7 +176,7 @@ func test_explosive_dies_once() -> void:
 
 
 func test_boss_waves() -> void:
-	for wave: int in [GameConfig.BRUISER_BOSS_WAVE, GameConfig.INFECTOR_BOSS_WAVE]:
+	for wave: int in Boss.FIRST_WAVES.values():
 		var manager := create_manager()
 		manager.current_wave = wave - 1
 		manager._start_next_wave()
@@ -181,6 +184,61 @@ func test_boss_waves() -> void:
 		manager._spawn_next()
 		check(manager.boss != null and manager.enemies[0].is_boss, "aparece el jefe")
 		check(not manager.enemies[1].is_boss, "aparece uno solo")
+
+
+func test_boss_wave_brings_its_kin() -> void:
+	var manager := create_manager()
+	for boss: Enemy.Type in Boss.FIRST_WAVES:
+		var counts := [0, 0]
+		for i in 2000:
+			for later in 2:
+				counts[later] += int(manager.random_type(Boss.FIRST_WAVES[boss] + later) == Boss.KIN[boss])
+		check(counts[0] > counts[1] * 1.7, "en su oleada hay más: %s" % [counts])
+
+
+func test_stalker_leap_can_be_dodged() -> void:
+	for dodges: bool in [true, false]:
+		var boss := StalkerBoss.new(Vector2(400, 500))
+		add_child(boss)
+		boss._leap_cooldown = 0.0
+		var player := create_player(Vector2(800, 500))
+		boss.players = [player]
+		boss.step(FRAME, player.position)
+		check(boss.is_warning(), "primero avisa")
+		for i in roundi((GameConfig.STALKER_AIM_TIME + GameConfig.STALKER_LEAP_TIME) * 60.0) + 5:
+			if dodges and boss.state == StalkerBoss.State.LEAPING:
+				player.position.x += player.speed * FRAME
+			boss.step(FRAME, player.position)
+		check_equal(boss.state, StalkerBoss.State.TIRED, "queda agotado")
+		check_near(player.max_health - player.health, 0.0 if dodges else GameConfig.STALKER_LEAP_DAMAGE, 0.01, "daño, esquiva: %s" % dodges)
+
+
+func test_stalker_howl_calls_leapers() -> void:
+	var manager := create_manager()
+	manager.current_wave = GameConfig.STALKER_BOSS_WAVE
+	manager.add_enemy(StalkerBoss.new(CENTER))
+	manager.enemies[0].kin_called.emit(2)
+	check_equal(manager._pending.size(), 2, "llegan")
+	check(manager._pending[0] is LeaperZombie, "son saltadores")
+
+
+func test_scrapper_throws_and_loses_its_plates() -> void:
+	var boss := ScrapperBoss.new(Vector2(400, 500))
+	add_child(boss)
+	boss.take_damage(100.0)
+	check_near(boss.max_health - boss.health, 100.0 * GameConfig.SCRAPPER_ARMOR, 0.01, "las chapas frenan")
+	boss.take_damage(boss.max_health * 0.8)
+	check(boss.enraged, "se enfurece")
+	var before := boss.health
+	boss.take_damage(100.0)
+	check_near(before - boss.health, 100.0, 0.01, "sin chapas pega entero")
+	var player := create_player(boss.position + Vector2(400, 0))
+	boss.players = [player]
+	boss.add_volley(boss.position, 0.0, false)
+	check_equal(boss.shots.size(), GameConfig.SCRAPPER_FAN_SHOTS, "pedazos")
+	for i in 150:
+		boss._update_shots(FRAME)
+	check_near(player.max_health - player.health, GameConfig.SCRAPPER_SHOT_DAMAGE, 0.01, "le pega solo el del medio")
 
 
 func test_bosses_come_back_stronger() -> void:
@@ -233,6 +291,69 @@ func test_chemical_bomb_hurts_only_after_landing() -> void:
 	for i in 10:
 		boss.step(FRAME, target)
 	check(hits[0] > 0, "la poza lastima")
+
+
+func test_leap_warns_and_can_be_dodged() -> void:
+	for dodges: bool in [true, false]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		var leaper := LeaperZombie.new(CENTER - Vector2(150, 0))
+		manager.add_enemy(leaper)
+		var warnings := [0]
+		manager.leapt.connect(func(_enemy: Enemy, _target: Vector2) -> void: warnings[0] += 1)
+		var hits := _count_hits(player)
+		manager.step(FRAME, CENTER)
+		check_equal(leaper.state, LeaperZombie.State.CROUCHING, "primero avisa")
+		check(leaper.marks_ground and warnings[0] == 1, "marca el piso y avisa una vez")
+		if dodges:
+			player.position = CENTER + Vector2(0, GameConfig.LEAPER_LEAP_RADIUS + 40.0)
+		for i in int((GameConfig.LEAPER_CROUCH_TIME + GameConfig.LEAPER_LEAP_TIME) * 60) + 4:
+			check(not leaper.airborne or hits[0] == 0, "en el aire no lastima")
+			manager.step(FRAME, player.position)
+		check_equal(leaper.state, LeaperZombie.State.TIRED, "queda agotado")
+		check_equal(hits[0], 0 if dodges else 1, "golpes del salto")
+		check_near(leaper.landing.distance_to(CENTER), 0.0, 0.01, "cae donde avisó")
+		for i in int(GameConfig.LEAPER_TIRED_TIME * 60) + 4:
+			leaper.step(FRAME, CENTER + Vector2(800, 0))
+		check_equal(leaper.state, LeaperZombie.State.RUNNING, "vuelve a correr")
+
+
+func test_mirrored_leap_does_not_hurt() -> void:
+	var player := create_player(CENTER)
+	var manager := create_manager(player)
+	var leaper := LeaperZombie.new(CENTER - Vector2(150, 0))
+	leaper.mirrored = true
+	manager.add_enemy(leaper)
+	var hits := _count_hits(player)
+	leaper.mirror_leap(CENTER)
+	check(leaper.is_warning(), "el invitado ve el aviso")
+	var flew := false
+	for i in int((GameConfig.LEAPER_CROUCH_TIME + GameConfig.LEAPER_LEAP_TIME) * 60) + 4:
+		leaper.follow(FRAME, CENTER, 0.2)
+		flew = flew or leaper.airborne
+	check(flew, "el invitado ve el salto")
+	check_equal(leaper.state, LeaperZombie.State.TIRED, "queda agotado")
+	check_equal(hits[0], 0, "golpes del reflejo")
+
+
+func test_armor_reduces_each_hit_until_it_breaks() -> void:
+	var zombie := ArmoredZombie.new(CENTER)
+	add_child(zombie)
+	zombie.take_damage(50.0)
+	check_near(zombie.max_health - zombie.health, 50.0 - GameConfig.ARMORED_ARMOR, 0.01, "golpe pesado")
+	var before := zombie.health
+	zombie.take_damage(1.0)
+	check_near(before - zombie.health, GameConfig.ARMORED_MIN_DAMAGE_PART, 0.01, "golpe chico")
+	var place := zombie.position
+	zombie.push(Vector2(50, 0))
+	check_equal(zombie.position, place, "lugar con la coraza puesta")
+	zombie.take_damage(zombie.health - zombie.max_health * GameConfig.ARMORED_BREAK_HEALTH + GameConfig.ARMORED_ARMOR + 1.0)
+	check(not zombie.has_armor and zombie.alive, "la coraza se rompe")
+	before = zombie.health
+	zombie.take_damage(5.0)
+	check_near(before - zombie.health, 5.0, 0.01, "golpe sin coraza")
+	zombie.push(Vector2(50, 0))
+	check(zombie.position != place, "sin coraza lo empujan")
 
 
 func test_cold_and_fire_wear_off() -> void:

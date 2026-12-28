@@ -4,10 +4,10 @@ extends Node2D
 ##
 ## `position` es el centro. Cada tipo carga sus valores en `_init` y llama a `_spawn`.
 
-enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR }
+enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER }
 
 ## En el orden de Type.
-const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Potenciador", &"Portador", &"Aplastador", &"Infectador"]
+const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Potenciador", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero"]
 
 ## Brillo de un instante al recibir un golpe.
 const HIT_COLOR := Color(1.5, 1.38, 1.3)
@@ -35,6 +35,8 @@ var alive := true
 var figure: Figure
 ## Dibuja algo en el piso (aura, nube, pozas), que va por debajo de todos los zombis.
 var marks_ground := false
+## Está en el aire: ni choca ni lo empujan.
+var airborne := false
 ## Las partículas del juego, o null.
 var effects: EffectLayer
 

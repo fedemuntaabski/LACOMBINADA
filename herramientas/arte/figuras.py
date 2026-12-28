@@ -1,4 +1,4 @@
-"""Dibuja en Blender los zombis, los jefes, la camioneta, el bidón y la chatarra, y los deja en arte/.
+"""Dibuja en Blender los zombis, los jefes, los vehículos, el surtidor y la chatarra, y los deja en arte/.
 
 Los modelos y las texturas (CC0, unos 70 MB) se bajan solos la primera vez a .fuentes/, que no se sube al repositorio.
 Uso: python herramientas/arte figuras   (unos 5 minutos). Con BLENDER se indica dónde está Blender 5.
@@ -25,8 +25,9 @@ TEXTURAS = ("rusty_metal_02", "metal_plate", "denim_fabric", "cotton_jersey", "b
 DIRECCIONES, CUADROS = 5, 6
 # Lado de la celda de cada figura, en píxeles: entre 1,2 y 1,3 veces lo que ocupa en pantalla
 CELDAS = {"fast_zombie": 126, "slow_zombie": 166, "explosive_zombie": 134, "spitter_zombie": 138, "buffer_zombie": 144,
-          "brood_carrier": 166, "bruiser_boss": 290, "infector_boss": 232}
-OBJETOS = {"player": 256, "fuel": 108, "scrap": 96}
+          "brood_carrier": 166, "bruiser_boss": 290, "infector_boss": 232,
+          "leaper_zombie": 116, "armored_zombie": 124, "stalker_boss": 218, "scrapper_boss": 240}
+OBJETOS = {"player": 256, "car": 256, "motorcycle": 256, "armored": 256, "scrap": 96, "station": 160}
 
 
 def bajar(direccion, destino):
@@ -105,14 +106,17 @@ def icono(retrato, lado=256):
 
 
 def main():
-    pedidas = [a for a in sys.argv[2:] if a in CELDAS or a in ("camioneta", "icono")]
+    pedidas = [a for a in sys.argv[2:] if a in CELDAS or a in OBJETOS or a in ("camioneta", "icono")]
     traer_fuentes()
     with tempfile.TemporaryDirectory() as carpeta:
         fotos = Path(carpeta)
-        if not pedidas or "camioneta" in pedidas:
-            print("Camioneta y objetos…", flush=True)
-            blender("camioneta.py", fotos)
-            for nombre, lado in OBJETOS.items():
+        # "camioneta" son todos los vehículos y objetos; también se puede pedir uno solo por su nombre
+        objetos = [o for o in OBJETOS if not pedidas or "camioneta" in pedidas or o in pedidas]
+        if objetos:
+            print("Vehículos y objetos…", flush=True)
+            blender("camioneta.py", fotos, *objetos)
+            for nombre in objetos:
+                lado = OBJETOS[nombre]
                 terminar(Image.open(fotos / f"{nombre}.png"), lado).save(RAIZ / f"arte/{nombre}.png", optimize=True)
         if not pedidas or "icono" in pedidas:
             print("Ícono…", flush=True)

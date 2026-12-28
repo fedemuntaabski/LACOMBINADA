@@ -14,8 +14,12 @@ static var explosive := Figure.new(Atlas.TEXTURE, Atlas.EXPLOSIVE_ZOMBIE, Atlas.
 static var spitter := Figure.new(Atlas.TEXTURE, Atlas.SPITTER_ZOMBIE, Atlas.SPITTER_ZOMBIE_AT, Atlas.SPITTER_ZOMBIE_CELL, 102.0, 58.0)
 static var buffer := Figure.new(Atlas.TEXTURE, Atlas.BUFFER_ZOMBIE, Atlas.BUFFER_ZOMBIE_AT, Atlas.BUFFER_ZOMBIE_CELL, 106.0, 44.0)
 static var brood := Figure.new(Atlas.TEXTURE, Atlas.BROOD_CARRIER, Atlas.BROOD_CARRIER_AT, Atlas.BROOD_CARRIER_CELL, 124.0, 52.0)
+static var leaper := Figure.new(Atlas.TEXTURE, Atlas.LEAPER_ZOMBIE, Atlas.LEAPER_ZOMBIE_AT, Atlas.LEAPER_ZOMBIE_CELL, 104.0, 66.0)
+static var armored := Figure.new(Atlas.TEXTURE, Atlas.ARMORED_ZOMBIE, Atlas.ARMORED_ZOMBIE_AT, Atlas.ARMORED_ZOMBIE_CELL, 132.0, 54.0)
 static var bruiser := Figure.new(BossAtlas.TEXTURE, BossAtlas.BRUISER_BOSS, BossAtlas.BRUISER_BOSS_AT, BossAtlas.BRUISER_BOSS_CELL, 246.0, 130.0)
 static var infector := Figure.new(BossAtlas.TEXTURE, BossAtlas.INFECTOR_BOSS, BossAtlas.INFECTOR_BOSS_AT, BossAtlas.INFECTOR_BOSS_CELL, 196.0, 76.0)
+static var stalker := Figure.new(BossAtlas.TEXTURE, BossAtlas.STALKER_BOSS, BossAtlas.STALKER_BOSS_AT, BossAtlas.STALKER_BOSS_CELL, 204.0, 118.0)
+static var scrapper := Figure.new(BossAtlas.TEXTURE, BossAtlas.SCRAPPER_BOSS, BossAtlas.SCRAPPER_BOSS_AT, BossAtlas.SCRAPPER_BOSS_CELL, 222.0, 92.0)
 
 ## Píxeles que avanza en un paso completo: así los pies no patinan.
 var stride: float

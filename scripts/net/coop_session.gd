@@ -8,6 +8,8 @@ extends Node
 signal changed
 ## Empieza una partida nueva con este equipo.
 signal started
+## Alguien hizo un gesto.
+signal emoted(slot: int, emote: int)
 ## Alguien dejó la partida.
 signal crew_left(slot: int)
 ## Se terminó: `problem` dice por qué.
@@ -15,7 +17,7 @@ signal closed
 
 enum State { IDLE, SEARCHING, CONNECTING, WAITING, PLAYING }
 ## Primer byte de cada mensaje. El segundo es el número de partida: lo que quedó en camino de la anterior se descarta.
-enum Message { LOBBY, START, EVENTS, SNAPSHOT, READY, PICK, DRIVE }
+enum Message { LOBBY, START, EVENTS, SNAPSHOT, READY, PICK, DRIVE, VEHICLE, CHAT, EMOTE }
 
 const MAX_CREW := 4
 const HOST := 0
@@ -24,6 +26,11 @@ const START_WAIT := 12.0
 const FULL_WAIT := 3.0
 ## Lo más que se guarda mientras se arma la partida.
 const MAX_BACKLOG := 400
+## Largo de un mensaje de la charla, y cuántos se ven.
+const CHAT_LENGTH := 60
+const CHAT_LINES := 6
+## Entre un mensaje o gesto y el siguiente de la misma persona, en milisegundos: para que nadie inunde a los demás.
+const TALK_WAIT := 400
 const PROBLEMS := {
 	"sin_servidor": "No se pudo buscar. Fijate si tenés internet y probá de nuevo.",
 	"no_existe": "No hay ninguna sala con ese código.",
@@ -38,6 +45,11 @@ var state := State.IDLE
 var slot := HOST
 ## Los lugares ocupados, de menor a mayor.
 var crew: Array[int] = [HOST]
+## Con qué vehículo sale cada lugar.
+var vehicles := PackedByteArray([0, 0, 0, 0])
+## Los últimos renglones de la charla de la sala: quién y qué.
+var chat: Array[String] = []
+var chat_slots: Array[int] = []
 ## El código para invitar, si la sala es privada.
 var code := ""
 ## Segundos para empezar, o -1 si no hay cuenta.
@@ -50,6 +62,7 @@ var sync: GameSync:
 		sync = value
 		_deliver_backlog()
 
+var _last_talk := PackedInt64Array([0, 0, 0, 0])
 var _backlog: Array[PackedByteArray] = []
 var _backlog_slots: Array[int] = []
 
@@ -92,12 +105,104 @@ func start() -> void:
 	packet.add_byte(Message.START)
 	packet.add_byte(round_number)
 	packet.add_byte(_crew_mask())
+	_add_vehicles(packet)
 	link.send(NetLink.EVERYONE, true, packet.bytes)
 	_begin()
 
 
 func send(to: int, reliable: bool, packet: Packet) -> void:
 	link.send(to, reliable, packet.bytes)
+
+
+## Quien juega en esta computadora eligió con qué salir.
+func pick_vehicle(which: int) -> void:
+	vehicles[slot] = which
+	if state != State.WAITING:
+		return
+	if is_host():
+		_tell_lobby()
+	else:
+		_send_byte(Message.VEHICLE, which)
+		changed.emit()
+
+
+## Escribe en la charla de la sala. El anfitrión se lo reparte a todos, así la ven en el mismo orden.
+func say(text: String) -> void:
+	text = clean(text)
+	if text.is_empty() or state != State.WAITING:
+		return
+	if is_host():
+		_spread_chat(slot, text)
+	else:
+		var packet := Packet.new()
+		packet.add_byte(Message.CHAT)
+		packet.add_byte(round_number)
+		packet.add_byte(slot)
+		packet.bytes.append_array(text.to_utf8_buffer())
+		link.send(HOST, true, packet.bytes)
+
+
+## Un gesto en la partida. El propio se muestra en el acto.
+func send_emote(emote: int) -> void:
+	emoted.emit(slot, emote)
+	if is_host():
+		_spread_emote(slot, emote)
+	else:
+		_send_byte(Message.EMOTE, emote)
+
+
+## Sin renglones ni caracteres raros, y no más largo que lo que entra.
+static func clean(text: String) -> String:
+	var result := ""
+	for letter in text.left(CHAT_LENGTH * 2):
+		if Fonts.regular.has_char(letter.unicode_at(0)) and letter.unicode_at(0) >= 32:
+			result += letter
+	return result.strip_edges().left(CHAT_LENGTH)
+
+
+func _spread_chat(who: int, text: String) -> void:
+	var packet := Packet.new()
+	packet.add_byte(Message.CHAT)
+	packet.add_byte(round_number)
+	packet.add_byte(who)
+	packet.bytes.append_array(text.to_utf8_buffer())
+	link.send(NetLink.EVERYONE, true, packet.bytes)
+	_add_chat(who, text)
+
+
+func _add_chat(who: int, text: String) -> void:
+	chat.append(text)
+	chat_slots.append(who)
+	if chat.size() > CHAT_LINES:
+		chat.pop_front()
+		chat_slots.pop_front()
+	changed.emit()
+
+
+func _spread_emote(who: int, emote: int) -> void:
+	var packet := Packet.new()
+	packet.add_byte(Message.EMOTE)
+	packet.add_byte(round_number)
+	packet.add_byte(who)
+	packet.add_byte(emote)
+	link.send(NetLink.EVERYONE, true, packet.bytes)
+
+
+func _send_byte(type: Message, value: int) -> void:
+	var packet := Packet.new()
+	packet.add_byte(type)
+	packet.add_byte(round_number)
+	packet.add_byte(value)
+	link.send(HOST, true, packet.bytes)
+
+
+## Si pasó el tiempo mínimo desde lo último que dijo.
+func _can_talk(who: int) -> bool:
+	var now := Time.get_ticks_msec()
+	if who >= MAX_CREW or now - _last_talk[who] < TALK_WAIT:
+		return false
+	_last_talk[who] = now
+	return true
 
 
 func _process(delta: float) -> void:
@@ -122,6 +227,10 @@ func _reset(new_state: State) -> void:
 	code = ""
 	countdown = -1.0
 	problem = ""
+	vehicles.fill(0)
+	vehicles[HOST] = Settings.vehicle
+	chat.clear()
+	chat_slots.clear()
 	sync = null
 	_clear_backlog()
 	changed.emit()
@@ -157,6 +266,8 @@ func _on_status(status: String) -> void:
 			state = State.WAITING
 			slot = clampi(value.to_int(), 1, MAX_CREW - 1)
 			crew = [HOST, slot]
+			vehicles[HOST] = 0
+			pick_vehicle(Settings.vehicle)
 		"error":
 			_close(value)
 			return
@@ -170,6 +281,7 @@ func _on_left(who: int) -> void:
 	if who not in crew or who == HOST:
 		return
 	crew.erase(who)
+	vehicles[who] = 0
 	if state == State.PLAYING:
 		crew_left.emit(who)
 	else:
@@ -201,8 +313,22 @@ func _tell_lobby() -> void:
 	packet.add_byte(round_number)
 	packet.add_byte(_crew_mask())
 	packet.add_byte(ceili(countdown) if countdown >= 0.0 else 255)
+	_add_vehicles(packet)
 	link.send(NetLink.EVERYONE, true, packet.bytes)
 	changed.emit()
+
+
+func _add_vehicles(packet: Packet) -> void:
+	for who in MAX_CREW:
+		packet.add_byte(vehicles[who])
+
+
+func _read_vehicles(packet: Packet) -> void:
+	for who in MAX_CREW:
+		var which := packet.read_byte()
+		# El propio ya se sabe: el aviso del anfitrión puede ser de antes de cambiarlo
+		if not packet.broken and (who != slot or state == State.PLAYING):
+			vehicles[who] = mini(which, Vehicle.Type.size() - 1)
 
 
 func _crew_mask() -> int:
@@ -229,17 +355,58 @@ func _on_data(from: int, message: PackedByteArray) -> void:
 		_read_crew(packet.read_byte())
 		if type == Message.START and slot in crew:
 			round_number = round_
+			state = State.PLAYING
+			_read_vehicles(packet)
 			_begin()
 		else:
 			var seconds := packet.read_byte()
 			countdown = -1.0 if seconds == 255 else float(seconds)
+			_read_vehicles(packet)
 			changed.emit()
+	elif type == Message.VEHICLE:
+		var which := packet.read_byte()
+		if is_host() and state == State.WAITING and from in crew and not packet.broken:
+			vehicles[from] = mini(which, Vehicle.Type.size() - 1)
+			_tell_lobby()
+	elif type == Message.CHAT:
+		_on_chat(from, packet.read_byte(), message)
+	elif type == Message.EMOTE:
+		_on_emote(from, packet)
 	elif round_ == round_number and state == State.PLAYING:
 		if sync != null:
 			sync.receive(from, type, packet)
 		elif _backlog.size() < MAX_BACKLOG and type != Message.SNAPSHOT:
 			_backlog.append(message)
 			_backlog_slots.append(from)
+
+
+func _on_chat(from: int, who: int, message: PackedByteArray) -> void:
+	if state != State.WAITING:
+		return
+	# Antes del texto van el sobre (dos bytes), el tipo, la partida y quién habla
+	var text := clean(message.slice(5).get_string_from_utf8())
+	if text.is_empty():
+		return
+	if not is_host():
+		if from == HOST:
+			_add_chat(mini(who, MAX_CREW - 1), text)
+	elif from in crew and _can_talk(from):
+		_spread_chat(from, text)
+
+
+func _on_emote(from: int, packet: Packet) -> void:
+	if state != State.PLAYING:
+		return
+	if is_host():
+		var emote := packet.read_byte()
+		if from in crew and not packet.broken and emote < EmoteWheel.Emote.size() and _can_talk(from):
+			_spread_emote(from, emote)
+			emoted.emit(from, emote)
+	elif from == HOST:
+		var who := packet.read_byte()
+		var emote := packet.read_byte()
+		if who != slot and not packet.broken and emote < EmoteWheel.Emote.size():
+			emoted.emit(who, emote)
 
 
 func _begin() -> void:

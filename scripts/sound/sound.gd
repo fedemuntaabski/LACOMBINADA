@@ -22,6 +22,8 @@ const SHOTS := {
 	Weapon.Type.GRENADE_LAUNCHER: ["lanzagranadas", 1],
 	Weapon.Type.SHOTGUN: ["escopeta", 2],
 	Weapon.Type.SNIPER_RAILGUN: ["francotirador", 2],
+	Weapon.Type.SAW_LAUNCHER: ["escopeta", 2],
+	Weapon.Type.SCRAP_MINES: ["lanzagranadas", 1],
 }
 
 ## Reproductor de música del navegador: una lista que se repite, o un tema en bucle.

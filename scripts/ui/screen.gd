@@ -23,6 +23,15 @@ func handle_key(key: Key) -> void:
 		back_requested.emit()
 
 
+## Se está escribiendo: las letras van a `write` y no son atajos.
+func is_writing() -> bool:
+	return false
+
+
+func write(_letter: String) -> void:
+	pass
+
+
 ## `dim` oscurece el fondo para que se lea lo que va encima.
 func _draw_title(title: String, font_size: int, baseline: float, shadow: float, dim := 0.0) -> void:
 	draw_rect(Rect2(Vector2.ZERO, SCREEN_SIZE), Color(BACKGROUND, dim))

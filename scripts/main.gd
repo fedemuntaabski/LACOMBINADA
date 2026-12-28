@@ -39,7 +39,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or _curtain.is_closing():
 		return
 	if _screen != null:
-		if not event.echo:
+		if _screen.is_writing() and event.unicode >= 32:
+			_screen.write(char(event.unicode))
+		elif not event.echo or event.keycode == KEY_BACKSPACE:
 			_screen.handle_key(event.keycode)
 	elif _session == null and _debug.handle_event(event):
 		_game.input_blocked = _debug.console.visible
@@ -76,13 +78,19 @@ func _show_main_menu() -> void:
 	Sound.stop_effects()
 	Sound.play_menu_music()
 	var menu := MainMenu.new()
-	menu.play_requested.connect(_curtain.change.bind(_start_game))
+	menu.play_requested.connect(_show_vehicles)
 	menu.team_requested.connect(_show_lobby)
 	menu.instructions_requested.connect(func() -> void: _open_screen(InstructionsScreen.new(), _show_main_menu))
 	menu.options_requested.connect(func() -> void: _open_screen(OptionsScreen.new(), _show_main_menu))
 	menu.credits_requested.connect(func() -> void: _open_screen(CreditsScreen.new(), _show_main_menu))
 	menu.exit_requested.connect(get_tree().quit)
 	_open_screen(menu, func() -> void: pass)
+
+
+func _show_vehicles() -> void:
+	var screen := VehicleScreen.new()
+	screen.chosen.connect(_curtain.change.bind(_start_game))
+	_open_screen(screen, _show_main_menu)
 
 
 func _start_game() -> void:
@@ -94,8 +102,10 @@ func _start_game() -> void:
 		_game.session = _session
 		_game.crew = _session.crew.duplicate()
 		_game.my_slot = _session.slot
+		_game.vehicles = _session.vehicles.duplicate()
 		_game.restart_requested.connect(_restart_team)
 	else:
+		_game.vehicles[0] = Settings.vehicle
 		_game.restart_requested.connect(_curtain.change.bind(_start_game))
 	_game.menu_requested.connect(_curtain.change.bind(_return_to_menu))
 	_game.options_requested.connect(_show_options_from_game)

@@ -2,10 +2,11 @@ class_name Weapon
 extends RefCounted
 ## Base de las armas: apuntan y disparan solas.
 
-enum Type { PISTOL, LIGHT_MACHINE_GUN, GRENADE_LAUNCHER, FLAMETHROWER, SHOTGUN, SNIPER_RAILGUN }
+enum Type { PISTOL, LIGHT_MACHINE_GUN, GRENADE_LAUNCHER, FLAMETHROWER, SHOTGUN, SNIPER_RAILGUN, SAW_LAUNCHER, SCRAP_MINES }
 
 const NAMES: Array[String] = [
 	"Pistola", "Ametralladora Ligera", "Lanzagranadas", "Lanzallamas", "Escopeta", "Rifle de Francotirador",
+	"Lanzasierras", "Minas de chatarra",
 ]
 const DESCRIPTIONS: Array[String] = [
 	"Arma básica con disparo preciso",
@@ -14,6 +15,13 @@ const DESCRIPTIONS: Array[String] = [
 	"Daño continuo en área cercana",
 	"Alto daño, rango corto, %d proyectiles" % GameConfig.SHOTGUN_PROJECTILE_COUNT,
 	"Daño extremo, atraviesa %d enemigos" % GameConfig.SNIPER_PENETRATION,
+	"Una sierra que atraviesa todo y vuelve",
+	"Deja minas que revientan al acercarse un zombi",
+]
+## Cómo se llaman después de evolucionar.
+const EVOLVED_NAMES: Array[String] = [
+	"Mano de Dios", "Tormenta de hielo", "Lluvia de fuego", "Aliento del infierno", "Perdigonada total", "Rayo del juicio",
+	"Molino de carne", "Campo minado",
 ]
 const MIN_FIRE_DELAY := 0.05
 
@@ -29,6 +37,8 @@ var multi_target_upgrades := 0
 var level := 1
 ## Ya tiene su mejora especial (UpgradeOption.WEAPON_SPECIALS).
 var special := false
+## Ya evolucionó (UpgradeOption.WEAPON_EVOLUTIONS). Se cambia con evolve().
+var evolved := false
 ## La lleva otra camioneta: con las de todos sonando no se entendería nada.
 var quiet := false
 ## Hacia dónde apuntó por última vez.
@@ -49,6 +59,10 @@ static func create(weapon_type: Type) -> Weapon:
 			return Shotgun.new()
 		Type.SNIPER_RAILGUN:
 			return SniperRailgun.new()
+		Type.SAW_LAUNCHER:
+			return SawLauncher.new()
+		Type.SCRAP_MINES:
+			return ScrapMines.new()
 		_:
 			return Pistol.new()
 
@@ -61,7 +75,25 @@ func _setup(weapon_type: Type, base_damage: float, base_range: float, delay: flo
 
 
 func get_name() -> String:
-	return NAMES[type]
+	return EVOLVED_NAMES[type] if evolved else NAMES[type]
+
+
+func can_evolve() -> bool:
+	return special and not evolved and level >= GameConfig.EVOLUTION_WEAPON_LEVEL
+
+
+## La transforma, una sola vez. Devuelve si se pudo.
+func evolve() -> bool:
+	if evolved:
+		return false
+	evolved = true
+	_on_evolved()
+	return true
+
+
+## Lo que cambia de una vez al evolucionar; el resto lo mira cada arma al disparar.
+func _on_evolved() -> void:
+	pass
 
 
 ## Avanza el arma y devuelve lo que disparó en este cuadro.

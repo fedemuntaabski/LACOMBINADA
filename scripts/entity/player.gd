@@ -1,6 +1,6 @@
 class_name Player
 extends Node2D
-## La camioneta: movimiento, vida, combustible y experiencia.
+## La camioneta, o el vehículo que se haya elegido: movimiento, vida, combustible y experiencia.
 ##
 ## `position` es el centro y `rotation` la dirección en la que mira (0 = arriba).
 
@@ -9,10 +9,8 @@ signal leveled_up(new_level: int)
 signal hurt(amount: float, source: StringName)
 
 const FONT := preload("res://assets/fonts/Arimo-Regular.ttf")
-const SPRITE_SIZE := GameConfig.PLAYER_SIZE * 4.5
-const HALF_HITBOX := Vector2(GameConfig.PLAYER_WIDTH, GameConfig.PLAYER_HEIGHT) / 2.0
 ## Del centro a la esquina: más lejos que esto no la toca nada.
-const REACH := 81.0
+const REACH := Vehicle.REACH
 ## Un golpe más chico que esto (un charco, la nube) no gasta la chapa reactiva.
 const SHIELD_MIN_DAMAGE := 5.0
 const HALF_SIZE := GameConfig.PLAYER_SIZE / 2.0
@@ -21,6 +19,19 @@ const WRECK := Color(0.3, 0.26, 0.24)
 const CATCH_UP := 1.6
 const LABEL_HEIGHT := -86.0
 
+## Se elige antes de empezar. El arma con la que arranca se la da la partida.
+var vehicle := Vehicle.of(Vehicle.Type.PICKUP):
+	set(value):
+		vehicle = value
+		half_hitbox = value.half_hitbox
+		max_health = value.health
+		health = value.health
+		speed = value.speed
+		specials.clear()
+		if value.special != Vehicle.NO_SPECIAL:
+			add_special(value.special as UpgradeOption.Type)
+		queue_redraw()
+var half_hitbox := Vector2(GameConfig.PLAYER_WIDTH, GameConfig.PLAYER_HEIGHT) / 2.0
 var health := GameConfig.PLAYER_INITIAL_HEALTH
 var max_health := GameConfig.PLAYER_MAX_HEALTH
 var fuel := GameConfig.PLAYER_INITIAL_FUEL
@@ -113,7 +124,7 @@ func follow(delta: float, target: Vector2, direction: Vector2) -> void:
 
 
 func _drive(delta: float) -> void:
-	var consumption := GameConfig.FUEL_CONSUMPTION_RATE
+	var consumption := GameConfig.FUEL_CONSUMPTION_RATE * vehicle.consumption
 	if has_special(UpgradeOption.Type.VEHICLE_GAS_ENGINE):
 		consumption *= GameConfig.GAS_ENGINE_CONSUMPTION
 	fuel = maxf(fuel - consumption * delta, 0.0)
@@ -215,7 +226,7 @@ func upgrade_speed(amount: float) -> void:
 
 func contains_point(point: Vector2) -> bool:
 	var local := _to_hitbox(point).abs()
-	return local.x < HALF_HITBOX.x and local.y < HALF_HITBOX.y
+	return local.x < half_hitbox.x and local.y < half_hitbox.y
 
 
 func collides_with_circle(center: Vector2, radius: float) -> bool:
@@ -246,15 +257,15 @@ func _to_hitbox(point: Vector2) -> Vector2:
 
 func _closest_border_point(point: Vector2) -> Vector2:
 	var local := _to_hitbox(point)
-	var closest := local.clamp(-HALF_HITBOX, HALF_HITBOX)
+	var closest := local.clamp(-half_hitbox, half_hitbox)
 	if closest != local:
 		return closest
 	# Adentro: el borde más cercano
-	var gap := HALF_HITBOX - local.abs()
+	var gap := half_hitbox - local.abs()
 	if gap.x < gap.y:
-		closest.x = HALF_HITBOX.x if local.x > 0.0 else -HALF_HITBOX.x
+		closest.x = half_hitbox.x if local.x > 0.0 else -half_hitbox.x
 	else:
-		closest.y = HALF_HITBOX.y if local.y > 0.0 else -HALF_HITBOX.y
+		closest.y = half_hitbox.y if local.y > 0.0 else -half_hitbox.y
 	return closest
 
 
@@ -271,12 +282,12 @@ func _xp_needed() -> int:
 
 
 func _draw() -> void:
-	var size := Vector2(SPRITE_SIZE, SPRITE_SIZE)
-	DrawUtil.sprite(self, Atlas.SHADOW, Rect2(-46, -74, 92, 152))
-	DrawUtil.sprite(self, Atlas.PLAYER, Rect2(-size / 2.0, size), paint)
+	var shadow := half_hitbox * Vector2(1.3, 1.03)
+	DrawUtil.sprite(self, Atlas.SHADOW, Rect2(-shadow + Vector2(0, 1), shadow * 2.0))
+	vehicle.draw_on(self, Vector2.ZERO, 1.0, paint)
 	if shield_ready:
-		DrawUtil.oval(self, Rect2(-56, -92, 112, 184), Color(0.45, 0.78, 1.0, 0.16))
-		DrawUtil.oval(self, Rect2(-50, -86, 100, 172), Color(0.6, 0.88, 1.0, 0.1))
+		DrawUtil.oval(self, Rect2(-half_hitbox * 1.25 - Vector2(12, 2), half_hitbox * 2.5 + Vector2(24, 4)), Color(0.45, 0.78, 1.0, 0.16))
+		DrawUtil.oval(self, Rect2(-half_hitbox * 1.18 - Vector2(9, 0), half_hitbox * 2.36 + Vector2(18, 0)), Color(0.6, 0.88, 1.0, 0.1))
 	var is_fuel_low := alive and fuel < max_fuel * 0.2
 	if not is_fuel_low and label.is_empty():
 		return

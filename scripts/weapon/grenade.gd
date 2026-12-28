@@ -6,6 +6,10 @@ const SMOKE_INTERVAL := 0.03
 
 ## Si al explotar suelta granadas más chicas.
 var is_cluster := false
+## Cuántas suelta.
+var cluster_count := GameConfig.GRENADE_CLUSTER_COUNT
+## Daño por segundo con que deja prendidos a los que toca (0 = no prende).
+var burn := 0.0
 
 ## Las chicas pasan por arriba de los zombis y explotan recién al caer.
 var _flies_over := false
@@ -21,12 +25,13 @@ func _init(start: Vector2, target: Vector2, shot_damage: float, max_range: float
 
 ## Una de las que suelta la de racimo: sale de la explosión y cae cerca.
 func fragment(index: int) -> Grenade:
-	var way := Vector2.from_angle(velocity.angle() + TAU * (index + 0.5) / GameConfig.GRENADE_CLUSTER_COUNT)
+	var way := Vector2.from_angle(velocity.angle() + TAU * (index + 0.5) / cluster_count)
 	var small := Grenade.new(position + way * 18.0, position + way * _radius, damage * GameConfig.GRENADE_CLUSTER_SCALE, _radius,
 			_radius * GameConfig.GRENADE_CLUSTER_SCALE)
 	small._travelled = MUZZLE_DISTANCE
 	small.counted = true
 	small._flies_over = true
+	small.burn = burn
 	return small
 
 
@@ -57,6 +62,8 @@ func finish(enemies: Array[Enemy]) -> bool:
 		var distance := position.distance_to(enemy.position)
 		if enemy.alive and distance <= _radius:
 			enemy.take_damage(damage * (1.0 - distance / _radius * 0.5))
+			if burn > 0.0:
+				enemy.ignite(burn, GameConfig.GRENADE_EVOLUTION_BURN_TIME)
 			hit = true
 	return hit
 

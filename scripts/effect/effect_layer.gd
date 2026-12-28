@@ -13,6 +13,8 @@ const DUST := Color(0.5, 0.44, 0.36, 0.55)
 const FUMES := Color(0.42, 0.72, 0.2, 0.42)
 const ACID := Color(0.36, 0.6, 0.1)
 const MAX_SHAKE := 9.0
+## Hasta dónde llevan el temblor las explosiones, por más seguidas que vengan.
+const MAX_EXPLOSION_SHAKE := 4.0
 
 ## Marcas en el piso: las dibuja otro nodo, debajo de los zombis.
 var ground_marks: ParticlePool
@@ -53,9 +55,9 @@ func is_idle() -> bool:
 
 
 func shake_offset() -> Vector2:
-	if shake < 0.1:
+	if shake < 0.1 or Settings.shake <= 0.0:
 		return Vector2.ZERO
-	return Vector2(sin(_pool.now * 71.0), cos(_pool.now * 93.0)) * shake
+	return Vector2(sin(_pool.now * 71.0), cos(_pool.now * 93.0)) * shake * Settings.shake
 
 
 ## Fogonazo, humo y vaina de un disparo. `muzzle` es la boca del arma.
@@ -144,7 +146,7 @@ func add_explosion(center: Vector2, radius: float) -> void:
 				Vector2(8, 5), randf_range(0.6, 1.1), Color(0.24, 0.22, 0.2), randf() * TAU)
 	_mark(ParticlePool.Kind.SCORCH, center, radius * 1.9, Color(0.04, 0.035, 0.03, 0.8), 18.0)
 	flash(center, radius * 5.0, 1.5, 0.35)
-	add_shake(3.4 * amount)
+	shake = maxf(shake, minf(shake + 2.2 * amount, MAX_EXPLOSION_SHAKE))
 
 
 ## El Aplastador cae y parte el piso. La onda termina en el borde del daño.
@@ -166,6 +168,37 @@ func roar(center: Vector2) -> void:
 		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(60, 620), 0.55, Color(1.0, 0.3, 0.15, 0.6), 0.0, i * 0.13)
 	flash(center, 520.0, 1.2, 0.6)
 	add_shake(8.0)
+
+
+## El Acechador cae de un salto. La onda termina en el borde del daño.
+func heavy_landing(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.3, Color(0.85, 0.75, 0.6, 0.75))
+	for i in 12:
+		var direction := Vector2.from_angle(i * TAU / 12.0 + randf_range(-0.15, 0.15))
+		_smoke(center + direction * radius * 0.25, direction * randf_range(90, 230), Vector2(20, 64), randf_range(0.5, 0.9), DUST)
+	add_shake(4.0)
+
+
+## El Acechador llama a los suyos.
+func howl(center: Vector2) -> void:
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(40, 420), 0.6, Color(0.75, 0.5, 1.0, 0.5), 0.0, i * 0.2)
+
+
+## Al Chatarrero se le vuelan las chapas.
+func plates_off(center: Vector2) -> void:
+	for i in 22:
+		var angle := i * TAU / 22.0 + randf_range(-0.2, 0.2)
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(angle) * randf_range(160, 420), Vector2(20, 12), randf_range(0.6, 1.1),
+				Color(0.6, 0.3, 0.14), randf() * TAU)
+		_spark(center, angle, randf_range(200, 480), 22.0, 0.3)
+
+
+## Un pedazo de chatarra se clava o pega en una camioneta.
+func scrap_hit(center: Vector2, angle: float) -> void:
+	for i in 4:
+		_spark(center, angle + PI + randf_range(-0.9, 0.9), randf_range(120, 300), 16.0, 0.2)
+	_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(randf() * TAU) * 110.0, Vector2(9, 5), 0.5, Color(0.5, 0.27, 0.14), randf() * TAU)
 
 
 ## Llamita de un zombi que se quema o del rastro del escape.

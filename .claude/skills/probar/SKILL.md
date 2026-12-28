@@ -12,6 +12,7 @@ description: Probar La Combinada, medir velocidad, memoria y peso, exportarla pa
 | **Velocidad y memoria** en el navegador, con la placa de verdad | `python herramientas/medir.py` | un minuto |
 | Qué parte de la lógica tarda (en Windows, no en la web) | `python herramientas/medir.py motor` | 5 segundos |
 | **Jugar en equipo** con varios navegadores conectados de verdad (necesita internet) | `python herramientas/equipo.py 4` | un minuto |
+| **Lo que ya nadie usa**: archivos, imágenes, constantes y señales | `python herramientas/sobras.py` | 2 segundos |
 | **Exportar** y ver cuánto pesa | `python herramientas/exportar.py web` | 10 segundos |
 
 `probar.py` corre solo al terminar cada respuesta si cambió algo del juego (`.claude/settings.json`). Una prueba suelta: `$G --headless --path . res://tests/tests.tscn -- test_game.gd`, donde `G` es el Godot de `herramientas/oculto.py`.

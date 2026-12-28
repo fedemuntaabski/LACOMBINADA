@@ -76,17 +76,24 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Snowball** | La ventaja que trae más ventaja | Se mira en "Pierden antes del primer jefe" |
 | **Dominant strategy** | Una opción tan buena que las demás sobran | Se mira en "Oleada según con qué arma arrancó" |
 | **Buff** / **nerf** | Reforzar / debilitar | |
-| **Economy**, **sink**, **source** | Qué entra y qué sale de un recurso | El combustible: los bidones son la fuente y manejar es el gasto |
+| **Economy**, **sink**, **source** | Qué entra y qué sale de un recurso | El combustible: los surtidores son la fuente y manejar es el gasto |
 | **Playtesting bot** | Programa que juega solo para probar el balance | `python herramientas/balance simular 200` |
 | **Player personas** | Varios jugadores simulados, de distinta habilidad | `novato`, `normal` y `experto` |
 | **Simulation-based optimization** | Dejar que la computadora busque los valores que cumplen un objetivo | `python herramientas/balance buscar` |
 | **Common random numbers** | Que todas las opciones jueguen con la misma suerte, para compararlas bien | Las semillas de cada partida |
 | **Racing** | Descartar rápido a los candidatos malos y probar más a los buenos | Las rondas de `buscar` |
-| **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los dos se enfurecen a la mitad |
+| **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los cuatro se enfurecen a la mitad |
 | **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, `INFECTOR_HELP_COUNT` |
 | **Status effect** | Un efecto que queda un rato en el enemigo | Congelado y en llamas |
 | **Chain lightning** | Un rayo que salta de un enemigo a otro | Batería de alto voltaje |
 | **Flanking** | Llegar por los costados en vez de en fila | Cada zombi tiene su lado preferido (`FLANK`) |
+| **Weapon evolution** | Un arma que llega a cierto nivel, con cierto requisito, se convierte en otra mucho mejor (*Vampire Survivors*, *Megabonk*) | Nivel 6 más su especial (`EVOLUTION_WEAPON_LEVEL`) |
+| **Side objective** / **bounty** | Un encargo corto, con premio, que no es obligatorio | Las misiones, `scripts/mission/` |
+| **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los surtidores, los ataques de los jefes |
+| **Capture point** | Un lugar que se activa quedándose cerca un rato | Armar un surtidor o defender la zona de una misión |
+| **Loadout** / **starting kit** | Con qué arranca cada personaje | Los cuatro vehículos, `scripts/entity/vehicle.gd` |
+| **Telegraph** | Avisar un ataque antes de que pegue, para que se pueda esquivar | Los círculos y las franjas rojas del piso |
+| **Themed wave** | Una oleada donde abunda un tipo de enemigo | La de cada jefe trae más de los suyos (`BOSS_KIN_FACTOR`) |
 | **Survivors-like** / **bullet heaven** | El género: armas automáticas, hordas y mejoras | |
 
 La idea del conductor automático es la de *Exploring Gameplay With AI Agents* (Electronic Arts): correr muchas partidas simuladas muestra opciones inútiles o demasiado fuertes que con pocas partidas a mano no se ven. Lo de buscar valores contra un objetivo sale de *Metagame Autobalancing*, y lo de repetir las partidas para que no decida la suerte, de *Evolving Game Skill-Depth*.
@@ -175,6 +182,8 @@ Fuentes: [Using MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/perform
 | **Matchmaking** / **quick play** | Buscarle compañeros a quien quiere jugar | "Buscar partida": se suma a una sala abierta; si no hay, abre una y sigue mirando |
 | **Lobby** / **room code** | La sala de espera / el código para entrar a una privada | `scripts/ui/lobby_screen.gd` |
 | **Latency** / **ping** | Lo que tarda un mensaje en llegar / en ir y volver | Se mide una vez por segundo |
+| **Emote** / **emote wheel** | Un gesto que ven los demás / el menú redondo para elegirlo | La tecla G, `scripts/ui/emote_wheel.gd` |
+| **Rate limit** | Un tope para que nadie mande mensajes sin parar | Uno cada 0,4 segundos en la charla y los gestos |
 | **Snapshot** / **tick rate** | Una foto de dónde está todo / cuántas se mandan por segundo | 15 por segundo, de 5 o 6 bytes por zombi |
 | **Client-side prediction** | Mover lo propio en el acto, sin esperar la respuesta | La camioneta de cada uno. El anfitrión controla que no vaya más rápido de lo posible |
 | **Dead reckoning** / **interpolation** | Suponer que lo demás sigue como venía / corregirlo de a poco | Los zombis de los invitados, `scripts/net/guest_sync.gd` |
@@ -200,7 +209,7 @@ Fuentes: [Supercharge web AI testing](https://developer.chrome.com/blog/supercha
 
 ## Para seguir buscando
 
-- Ideas de juego: `survivors-like progression design`, `weapon evolution system`, `meta progression roguelite`.
+- Ideas de juego: `survivors-like progression design`, `meta progression roguelite`, `synergy design`.
 - Choque con los enemigos: `ramming damage design`, `knockback`, `impact force`.
 - Más ambiente: `2D rain shader godot`, `fog of war`, `parallax`, `ambient occlusion 2D`.
 - Sonido: `adaptive music`, `audio ducking`, `sound variation game audio`.

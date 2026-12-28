@@ -6,7 +6,13 @@ extends Node2D
 signal acid_spat(enemy: Enemy, shot: AcidShot)
 signal acid_landed(index: int, center: Vector2)
 signal bomb_thrown(center: Vector2)
+signal volley_thrown(center: Vector2, angle: float, is_ring: bool)
+signal leapt(enemy: Enemy, target: Vector2)
+## `is_heavy`: de los que aguantan mucho, jefes incluidos.
+signal enemy_killed(type: int, is_heavy: bool)
 
+## Los que cuentan como pesados para las misiones.
+const HEAVY: Array[Enemy.Type] = [Enemy.Type.SLOW, Enemy.Type.BROOD_CARRIER, Enemy.Type.ARMORED]
 ## Cuánto manda a volar el paragolpes, en píxeles.
 const RAM_PUSH := 70.0
 ## Lo que falta para que un punto entre en la pantalla.
@@ -114,14 +120,21 @@ func add_enemy(enemy: Enemy) -> void:
 			acid_spat.emit(enemy, shot))
 	elif enemy is BroodCarrier:
 		enemy.burst.connect(_on_brood_burst)
+	elif enemy is LeaperZombie:
+		enemy.leapt.connect(leapt.emit)
+		if not enemy.mirrored:
+			enemy.players = players
 	elif enemy is BufferZombie:
 		enemy.allies = enemies
 	elif enemy is Boss:
 		enemy.help_called.connect(_on_help_called)
+		enemy.kin_called.connect(_on_help_called.bind(Boss.KIN[enemy.type]))
 		if not enemy.mirrored:
 			enemy.players = players
 		if enemy is InfectorBoss:
 			enemy.bomb_thrown.connect(bomb_thrown.emit)
+		elif enemy is ScrapperBoss:
+			enemy.volley_thrown.connect(volley_thrown.emit)
 	enemies.append(enemy)
 	add_child(enemy)
 
@@ -143,10 +156,18 @@ func random_type(wave: int) -> Enemy.Type:
 	}
 	if wave >= GameConfig.SPITTER_MIN_WAVE:
 		weights[Enemy.Type.SPITTER] = GameConfig.SPITTER_ZOMBIE_SPAWN_CHANCE
+	if wave >= GameConfig.LEAPER_MIN_WAVE:
+		weights[Enemy.Type.LEAPER] = GameConfig.LEAPER_ZOMBIE_SPAWN_CHANCE
 	if wave >= GameConfig.BUFFER_MIN_WAVE:
 		weights[Enemy.Type.BUFFER] = GameConfig.BUFFER_ZOMBIE_SPAWN_CHANCE
+	if wave >= GameConfig.ARMORED_MIN_WAVE:
+		weights[Enemy.Type.ARMORED] = GameConfig.ARMORED_ZOMBIE_SPAWN_CHANCE
 	if wave >= GameConfig.BROOD_CARRIER_MIN_WAVE:
 		weights[Enemy.Type.BROOD_CARRIER] = GameConfig.BROOD_CARRIER_SPAWN_CHANCE
+	# La oleada de un jefe trae más de los suyos
+	var boss_type := Boss.type_for_wave(wave)
+	if boss_type >= 0 and weights.has(Boss.KIN[boss_type]):
+		weights[Boss.KIN[boss_type]] *= GameConfig.BOSS_KIN_FACTOR
 	return weights.keys()[_random.rand_weighted(PackedFloat32Array(weights.values()))]
 
 
@@ -185,9 +206,9 @@ func _spawn_next() -> void:
 
 
 ## Los zombis que llama un jefe llegan corriendo desde los bordes.
-func _on_help_called(count: int) -> void:
+func _on_help_called(count: int, type := Enemy.Type.FAST) -> void:
 	for i in mini(count, max_enemies - enemies.size()):
-		_pending.append(create(Enemy.Type.FAST, _random_edge_point()))
+		_pending.append(create(type, _random_edge_point()))
 
 
 ## Cuánto más aguantan los zombis de esta oleada que los de la primera.
@@ -253,6 +274,10 @@ func create(type: Enemy.Type, corner: Vector2) -> Enemy:
 			return BufferZombie.new(corner, scales)
 		Enemy.Type.BROOD_CARRIER:
 			return BroodCarrier.new(corner, scales)
+		Enemy.Type.LEAPER:
+			return LeaperZombie.new(corner, scales)
+		Enemy.Type.ARMORED:
+			return ArmoredZombie.new(corner, scales)
 		_:
 			return FastZombie.new(corner, scales)
 
@@ -272,7 +297,7 @@ func _check_contact(player: Player) -> void:
 		var reach := Player.REACH + radius
 		if center.distance_squared_to(enemy.position) > reach * reach:
 			continue
-		if not enemy.alive or not player.collides_with_circle(enemy.position, radius):
+		if not enemy.alive or enemy.airborne or not player.collides_with_circle(enemy.position, radius):
 			continue
 		if enemy.can_damage():
 			var hit := enemy.contact_damage()
@@ -359,6 +384,7 @@ func _remove_dead() -> void:
 		if effects != null:
 			effects.death(enemy.position, enemy.size, enemy.blood)
 		total_kills += 1
+		enemy_killed.emit(enemy.type, enemy.is_boss or enemy.type in HEAVY)
 		enemies.remove_at(i)
 		enemy.queue_free()
 

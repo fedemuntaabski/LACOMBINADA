@@ -160,6 +160,18 @@ func _rest(pause: float) -> void:
 	_state_timer = pause
 
 
+func write_state(packet: Packet) -> void:
+	packet.add_byte(state)
+	packet.add_ratio(time_left() / 2.0)
+	packet.add_angle(charge_direction().angle())
+
+
+func read_state(packet: Packet) -> void:
+	var new_state := mini(packet.read_byte(), State.COOLDOWN) as State
+	var left := packet.read_ratio() * 2.0
+	mirror_state(new_state, left, packet.read_angle())
+
+
 ## Lo que está haciendo según el anfitrión: estado, segundos que le quedan y hacia dónde embiste.
 func mirror_state(new_state: State, time_left: float, angle: float) -> void:
 	# El terremoto se cuenta acá desde que empieza: si se corrigiera el reloj, el golpe podría verse dos veces

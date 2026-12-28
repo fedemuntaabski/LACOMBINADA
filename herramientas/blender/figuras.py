@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
 import cuerpo as c
@@ -55,6 +56,17 @@ def repartir(cantidad, semilla, elegir, radios):
 
 def hueso_en(z):
     return "cadera" if z < 1.0 else "panza" if z < 1.18 else "pecho" if z < 1.42 else "cabeza"
+
+
+def cono(lugar, radio, largo, hacia, material, armazon, hueso):
+    """Púa o garra pegada a un hueso, con la punta hacia `hacia`."""
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=radio, radius2=0, depth=largo, location=lugar,
+                                    rotation=Vector(hacia).to_track_quat("Z", "Y").to_euler())
+    objeto = bpy.context.object
+    bpy.ops.object.shade_smooth()
+    objeto.data.materials.append(material)
+    bpy.context.view_layer.update()
+    c.pegar(objeto, armazon, hueso)
 
 
 def pollera(armazon, material, alto=1.0, bajo=.16):
@@ -186,13 +198,7 @@ def aplastador():
     espalda = repartir(7, 2, lambda q: 1.0 < q.z < 1.44 and q.y > .05 and abs(q.x) < .012, (.034, .05))
     hombros = repartir(16, 12, lambda q: 1.22 < q.z < 1.42 and .13 < abs(q.x) < .25, (.018, .036))
     for centro, normal, radio in espalda + hombros:
-        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=radio, radius2=0, depth=radio * 4, location=centro + normal * radio * 1.4,
-                                        rotation=normal.to_track_quat("Z", "Y").to_euler())
-        pua = bpy.context.object
-        bpy.ops.object.shade_smooth()
-        pua.data.materials.append(hueso)
-        bpy.context.view_layer.update()
-        c.pegar(pua, armazon, "pecho" if centro.z > 1.18 else "panza")
+        cono(centro + normal * radio * 1.4, radio, radio * 4, normal, hueso, armazon, "pecho" if centro.z > 1.18 else "panza")
     ojos(armazon, m.brillo("ojos", (1, .35, .1), (1, .1, .03), 2.2), .019)
     return armazon, dict(paso=22, rodilla=30, agachado=14, abierto=9, encorvado=24, mirada=26, brazos=(20, 24), codo=30, mano=8, balanceo=20, vaiven=9, cabeza_ladeada=0, rengo=0), .82
 
@@ -220,11 +226,151 @@ def infectador():
     return armazon, dict(paso=15, rodilla=20, agachado=8, abierto=9, encorvado=18, brazos=(28, 24), codo=36, vaiven=9, cabeceo=5), .85
 
 
+def saltador():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=.85, panza=.68, pecho=.9, brazo=.8, antebrazo=.85, mano=1.5, muslo=.9, pierna=.75, cuello=.85, pie=1.2, cabeza=1.14))
+    vestir(figura, m.piel("piel", (.25, .32, .40), (.11, .15, .21), sangre=.35, venas=(.75, .03, .02), brillo_venas=.35, pelo=0, semilla=23))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.5, alto=.96), .012, .025, m.tela("pantalon", "denim_fabric", (.20, .13, .11), semilla=8), roto=.8, semilla=6)
+    c.prenda(figura, armazon, "jirones", c.remera(manga=1.27, bajo=1.12, escote=.13), .012, .025, m.tela("jirones", "cotton_jersey", (.30, .11, .08), sangre=.6, semilla=9), roto=1.0, semilla=7)
+    # Brazos estirados, sin que la mano se deforme
+    for lado in (".L", ".R"):
+        for hueso, largo in (("brazo", 1.2), ("antebrazo", 1.4)):
+            armazon.pose.bones[hueso + lado].scale = (1, largo, 1)
+        for hueso in ("antebrazo", "mano"):
+            armazon.data.bones[hueso + lado].inherit_scale = "NONE"
+    ojos(armazon, m.brillo("ojos", (1, .9, .2), (1, .6, .03), 1.6), .018)
+    return armazon, dict(paso=26, rodilla=40, agachado=50, abierto=18, encorvado=56, mirada=22, brazos=(86, 18), codo=16, mano=-20, balanceo=24, vaiven=6, cabeza_ladeada=4, rengo=0), .6
+
+
+def placa(lugar, medidas, material, armazon, hueso, giro=(0, 0, 0)):
+    """Plancha rígida de bordes redondeados, pegada a un hueso. `medidas` y `giro` (en grados) van en x, y, z."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=lugar, rotation=[math.radians(g) for g in giro])
+    objeto = bpy.context.object
+    objeto.scale = medidas
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    c.anotar_reposo(objeto.data)
+    bisel = objeto.modifiers.new("bisel", "BEVEL")
+    bisel.width, bisel.segments = min(medidas) * .35, 3
+    objeto.data.materials.append(material)
+    bpy.context.view_layer.update()
+    c.pegar(objeto, armazon, hueso)
+
+
+def casquete(centro, medidas, queda, material, armazon, hueso):
+    """Pedazo de cáscara ovalada: deja las caras donde `queda(x, y, z)` es cierto, con el centro en 0 y el borde en 1."""
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=24, radius=1, location=centro)
+    objeto = bpy.context.object
+    import bmesh
+    b = bmesh.new()
+    b.from_mesh(objeto.data)
+    bmesh.ops.delete(b, geom=[f for f in b.faces if not queda(*f.calc_center_median())], context="FACES")
+    b.to_mesh(objeto.data)
+    b.free()
+    objeto.scale = medidas
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.shade_smooth()
+    c.anotar_reposo(objeto.data)
+    grueso = objeto.modifiers.new("grueso", "SOLIDIFY")
+    grueso.thickness, grueso.offset = .012, 1
+    objeto.data.materials.append(material)
+    bpy.context.view_layer.update()
+    c.pegar(objeto, armazon, hueso)
+
+
+def blindado():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.25, panza=1.3, pecho=1.32, brazo=1.45, antebrazo=1.4, mano=1.3, muslo=1.35, pierna=1.3, pie=1.25, cuello=1.5, cabeza=1.1))
+    vestir(figura, m.piel("piel", (.17, .20, .12), (.08, .10, .06), sangre=.6, pelo=0, semilla=29))
+    uniforme = m.tela("uniforme", "denim_fabric", (.10, .14, .25), mugre=.5, sangre=.3, semilla=14)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.12, alto=.99), .015, .025, uniforme, roto=.25, semilla=2)
+    c.prenda(figura, armazon, "camisa", c.remera(manga=1.0, bajo=.95), .014, .022, uniforme, roto=.4, semilla=5)
+    c.prenda(figura, armazon, "chaleco", c.remera(manga=1.5, bajo=1.0, escote=.12), .035, .012, m.tela("chaleco", "cotton_jersey", (.05, .06, .09), mugre=.3, sangre=.35, semilla=4), roto=.05, semilla=3)
+    c.prenda(figura, armazon, "botas", lambda q: .24 - q[2], .02, 0, m.liso("botas", (.014, .014, .017)), roto=0, alisar=25)
+    duro = m.liso("duro", (.045, .06, .10), .32, .2)
+    claro = m.liso("claro", (.30, .34, .40), .45, .3)
+    placa((0, -.215, 1.27), (.27, .04, .20), duro, armazon, "pecho", (-6, 0, 0))
+    placa((0, -.225, 1.09), (.25, .04, .11), duro, armazon, "panza")
+    placa((0, .185, 1.27), (.29, .04, .24), duro, armazon, "pecho", (4, 0, 0))
+    placa((0, .208, 1.32), (.20, .012, .055), claro, armazon, "pecho", (4, 0, 0))
+    placa((0, -.243, 1.31), (.13, .012, .04), claro, armazon, "pecho", (-6, 0, 0))
+    for signo, lado in ((1, ".L"), (-1, ".R")):
+        casquete((.235 * signo, .03, 1.31), (.115, .125, .12), lambda x, y, z: z > -.25, duro, armazon, "brazo" + lado)
+        casquete((.165 * signo, -.03, .50), (.085, .10, .10), lambda x, y, z: y < -.1, duro, armazon, "pierna" + lado)
+        placa((.185 * signo, -.06, .32), (.10, .035, .20), duro, armazon, "pierna" + lado, (8, 0, 0))
+    casco = (0, -.045, 1.615)
+    casquete(casco, (.122, .142, .130), lambda x, y, z: z > .12 or (y > -.25 and z > -.75), duro, armazon, "cabeza")
+    casquete(casco, (.130, .152, .135), lambda x, y, z: y < -.3 and .10 < z < .42, claro, armazon, "cabeza")
+    casquete(casco, (.126, .146, .134), lambda x, y, z: abs(x) < .16 and z > .42, claro, armazon, "cabeza")
+    for x in (-.043, .043):
+        c.bola((x, -.172, 1.598), .021, m.brillo("ojos", (1, .12, .05), (1, .02, .01), 2.6), armazon, "cabeza")
+    return armazon, dict(paso=18, rodilla=24, agachado=8, abierto=7, encorvado=8, mirada=20, brazos=(44, 20), brazo_derecho=(58, 16), codo=32, balanceo=12, vaiven=7, cabeza_ladeada=4, rengo=.2), .85
+
+
+def acechador():
+    """El jefe que salta: flaco, encorvado, con garras largas y el lomo lleno de espinas."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.05, panza=.82, pecho=1.32, brazo=1.15, antebrazo=1.25, mano=1.7, muslo=1.35, pierna=1.0, pie=1.4, cuello=1.35, cabeza=1.2),
+                 [((0, .06, 1.33), .30, .08)])
+    c.rugosidad(figura, .012, 13)
+    vestir(figura, m.piel("piel", (.34, .33, .36), (.15, .13, .17), sangre=.55, venas=(.75, .04, .03), brillo_venas=.4, pelo=0, semilla=31))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.5, alto=.95), .014, .03, m.tela("pantalon", "denim_fabric", (.14, .10, .13), mugre=.7, sangre=.4, semilla=3), roto=.9, semilla=9)
+    hueso = m.liso("hueso", (.50, .42, .30), .45)
+    lomo = repartir(9, 5, lambda q: .98 < q.z < 1.46 and q.y > .05 and abs(q.x) < .014, (.028, .044))
+    for centro, normal, radio in lomo:
+        cono(centro + normal * radio * 2.2, radio, radio * 6, normal, hueso, armazon, "pecho" if centro.z > 1.18 else "panza")
+    for lado, signo in ((".L", 1), (".R", -1)):
+        for i in range(4):
+            cono(((.425 + i * .018) * signo, -.10 - i * .022, .66), .017, .24, (.25 * signo, -.25, -1), hueso, armazon, "mano" + lado)
+        for bone, largo in (("brazo", 1.15), ("antebrazo", 1.3)):
+            armazon.pose.bones[bone + lado].scale = (1, largo, 1)
+        for bone in ("antebrazo", "mano"):
+            armazon.data.bones[bone + lado].inherit_scale = "NONE"
+    ojos(armazon, m.brillo("ojos", (1, .75, .15), (1, .35, .02), 2.4), .021)
+    return armazon, dict(paso=28, rodilla=42, agachado=44, abierto=16, encorvado=50, mirada=26, brazos=(80, 22), codo=20, mano=-12, balanceo=26, vaiven=7, cabeza_ladeada=0, rengo=0), .66
+
+
+def chatarrero():
+    """El jefe que tira chatarra: un grandote cubierto con pedazos de autos."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.45, panza=1.6, pecho=1.6, brazo=1.9, antebrazo=1.9, mano=1.6, muslo=1.6, pierna=1.5, pie=1.35, cuello=2.0, cabeza=1.15),
+                 [((0, -.05, 1.03), .42, .15)])
+    c.rugosidad(figura, .014, 9)
+    vestir(figura, m.piel("piel", (.20, .19, .11), (.09, .09, .055), sangre=.45, pelo=0, semilla=37))
+    c.prenda(figura, armazon, "mameluco", c.pantalon(bajo=.14, alto=1.1), .018, .03, m.tela("mameluco", "denim_fabric", (.50, .27, .12), mugre=.6, sangre=.2, semilla=11), roto=.35, semilla=4)
+    c.prenda(figura, armazon, "botas", lambda q: .24 - q[2], .02, 0, m.liso("botas", (.02, .017, .014)), roto=0, alisar=25)
+    oxido = m.tela("oxido", "rusty_metal_02", (.62, .60, .58), escala=4, mugre=.75, sangre=0, semilla=2)
+    roja = m.tela("roja", "rusty_metal_02", (.75, .20, .13), escala=4, mugre=.8, sangre=0, semilla=6)
+    goma = m.liso("goma", (.018, .018, .02), .85)
+    acero = m.liso("acero", (.24, .25, .26), .5, .3)
+    # Un capó en el pecho, una puerta en la espalda y paragolpes en la cintura
+    placa((0, -.33, 1.24), (.46, .05, .32), roja, armazon, "pecho", (-10, 0, 3))
+    placa((0, -.365, 1.24), (.07, .03, .31), acero, armazon, "pecho", (-10, 0, 3))
+    placa((0, .27, 1.24), (.50, .05, .42), oxido, armazon, "pecho", (6, 0, -4))
+    placa((0, -.40, .98), (.52, .06, .08), acero, armazon, "panza")
+    for lado, signo in ((".L", 1), (".R", -1)):
+        # Una goma en cada hombro
+        bpy.ops.mesh.primitive_torus_add(major_radius=.15, minor_radius=.062, location=(.30 * signo, .02, 1.36), rotation=(0, math.radians(52 * signo), 0))
+        rueda = bpy.context.object
+        bpy.ops.object.shade_smooth()
+        rueda.data.materials.append(goma)
+        bpy.context.view_layer.update()
+        c.pegar(rueda, armazon, "pecho")
+        placa((.40 * signo, -.02, .93), (.13, .19, .26), roja if signo > 0 else oxido, armazon, "antebrazo" + lado, (12, -20 * signo, 0))
+        placa((.17 * signo, -.05, .33), (.17, .10, .26), oxido, armazon, "pierna" + lado, (8, 0, 0))
+    # Casco de soldador, con la ranura prendida
+    casquete((0, -.045, 1.615), (.135, .155, .145), lambda x, y, z: z > .1 or y > -.2, oxido, armazon, "cabeza")
+    placa((0, -.205, 1.575), (.20, .035, .21), acero, armazon, "cabeza", (-8, 0, 0))
+    placa((0, -.226, 1.605), (.145, .02, .042), m.brillo("ranura", (1, .55, .12), (1, .25, .02), 2.6), armazon, "cabeza", (-8, 0, 0))
+    return armazon, dict(paso=18, rodilla=24, agachado=8, abierto=9, encorvado=14, mirada=20, brazos=(30, 24), codo=34, balanceo=16, vaiven=9, cabeza_ladeada=0, rengo=0), .82
+
+
 # nombre: (función, píxeles de la foto, metros que entran en ella). arte/figuras.py la achica a la mitad
 FIGURAS = {
     "fast_zombie": (rapido, 272, 2.15), "slow_zombie": (gordo, 360, 2.15), "explosive_zombie": (explosivo, 292, 2.15),
     "spitter_zombie": (escupidor, 300, 2.15), "buffer_zombie": (potenciador, 312, 2.15), "brood_carrier": (portador, 360, 2.15),
     "bruiser_boss": (aplastador, 680, 2.45), "infector_boss": (infectador, 544, 2.35),
+    "leaper_zombie": (saltador, 250, 2.15), "armored_zombie": (blindado, 268, 2.15),
+    "stalker_boss": (acechador, 480, 2.35), "scrapper_boss": (chatarrero, 528, 2.35),
 }
 
 

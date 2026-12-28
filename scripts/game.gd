@@ -29,13 +29,19 @@ var session: CoopSession
 ## Qué lugares del equipo juegan, y cuál es el de esta computadora.
 var crew: Array[int] = [0]
 var my_slot := 0
+## Con qué vehículo sale cada lugar.
+var vehicles := PackedByteArray([0, 0, 0, 0])
 ## Todas las camionetas, la propia incluida.
 var trucks: Array[Truck] = []
 ## Hacia dónde maneja quien juega en esta computadora.
 var player_direction := Vector2.ZERO
 ## Falta que los demás terminen de cargar.
 var waiting := false
+var missions := MissionManager.new()
 
+var _emote_wheel := EmoteWheel.new()
+## El globito de cada camioneta, por lugar.
+var _bubbles: Dictionary[int, EmoteBubble] = {}
 var _gear: TruckGear
 var _sync: GameSync
 var _players: Array[Player] = []
@@ -66,6 +72,12 @@ func _ready() -> void:
 	enemies.effects = effects
 	loot.players = _players
 	_form_crew()
+	_set_up_missions()
+	$UI.add_child(_emote_wheel)
+	$UI.move_child(_emote_wheel, hud.get_index() + 1)
+	_emote_wheel.chosen.connect(_on_emote_chosen)
+	if session != null:
+		session.emoted.connect(show_emote)
 	effects.ground_marks = ParticlePool.new(220)
 	ground_marks.add_child(effects.ground_marks)
 	hud.player = player
@@ -106,6 +118,8 @@ func _form_crew() -> void:
 			player.add_sibling(truck_player)
 			weapons.add_sibling(truck_weapons)
 		truck_player.position = center + Vector2((i - (crew.size() - 1) / 2.0) * CREW_GAP, 0)
+		truck_player.vehicle = Vehicle.of(vehicles[crew[i]])
+		truck_weapons.start_with(truck_player.vehicle.weapon)
 		var truck := Truck.new(crew[i], truck_player, truck_weapons, enemies, effects)
 		if crew.size() > 1:
 			truck_player.paint = Truck.PAINTS[truck.slot]
@@ -114,7 +128,56 @@ func _form_crew() -> void:
 			_gear = truck.gear
 		trucks.append(truck)
 		_players.append(truck_player)
+	for truck in trucks:
+		var bubble := EmoteBubble.new()
+		world.add_child(bubble)
+		_bubbles[truck.slot] = bubble
 	_match_crew_size()
+
+
+## Las misiones van en el piso, debajo de los zombis.
+func _set_up_missions() -> void:
+	missions.players = _players
+	missions.set_seed(randi())
+	ground_marks.add_sibling(missions)
+	missions.finished.connect(_on_mission_finished)
+	enemies.enemy_killed.connect(missions.on_kill)
+	loot.taken.connect(func(kind: LootManager.Kind, _index: int) -> void:
+		if kind == LootManager.Kind.ORB:
+			missions.on_orb())
+	for truck_player in _players:
+		truck_player.hurt.connect(func(_amount: float, _source: StringName) -> void: missions.on_hurt())
+	var panel := MissionPanel.new()
+	panel.missions = missions
+	panel.player = player
+	hud.add_child(panel)
+
+
+## El premio es para todo el equipo.
+func _on_mission_finished(mission: Mission, success: bool) -> void:
+	if not success or _is_guest():
+		return
+	for truck_player in _players:
+		match mission.reward:
+			Mission.Reward.REPAIR:
+				if truck_player.alive:
+					truck_player.heal(GameConfig.MISSION_REPAIR)
+			Mission.Reward.FUEL:
+				truck_player.add_fuel(GameConfig.MISSION_FUEL)
+			_:
+				truck_player.add_xp(int(truck_player.xp_to_next_level * GameConfig.MISSION_XP_SHARE))
+
+
+func show_emote(slot: int, emote: int) -> void:
+	if _bubbles.has(slot):
+		_bubbles[slot].show_emote(emote)
+
+
+func _on_emote_chosen(emote: int) -> void:
+	if session != null:
+		session.send_emote(emote)
+	else:
+		show_emote(my_slot, emote)
 
 
 ## Más camionetas, más zombis y más experiencia por nivel: la que junta cada una es de todas.
@@ -144,6 +207,8 @@ func remove_truck(slot: int) -> void:
 	_players.erase(truck.player)
 	truck.player.queue_free()
 	truck.weapons.queue_free()
+	_bubbles[slot].queue_free()
+	_bubbles.erase(slot)
 	_match_crew_size()
 	hud.announce("LA %s SE FUE" % Truck.NAMES[slot])
 	_undecided.erase(slot)
@@ -171,12 +236,14 @@ func step(delta: float, direction: Vector2) -> void:
 	if _sync is GuestSync:
 		_sync.step(delta)
 		loot.step(delta)
+		missions.step(delta)
 	else:
 		_step_rules(delta)
 		if _choosing_upgrade:
 			return
 	for truck in trucks:
 		_step_truck(truck, delta)
+		_bubbles[truck.slot].position = truck.player.position
 	effects.step(delta)
 	day.step(delta)
 	effects.set_ambient(day.ambient)
@@ -205,6 +272,10 @@ func _step_rules(delta: float) -> void:
 	if _choosing_upgrade:
 		return
 	enemies.step(delta, player.position)
+	missions.wave = enemies.current_wave
+	missions.step(delta)
+	if _choosing_upgrade:
+		return
 	if trucks.size() > 1:
 		_step_repairs(delta)
 
@@ -277,6 +348,10 @@ func is_paused() -> bool:
 func handle_key(key: Key) -> void:
 	if pause_menu.visible:
 		pause_menu.handle_key(key)
+	elif _emote_wheel.visible and _emote_wheel.handle_key(key):
+		pass
+	elif key == KEY_G and player.alive and not is_paused():
+		_emote_wheel.open()
 	elif key == KEY_ESCAPE:
 		if (player.alive or session != null) and not _choosing_upgrade:
 			if session == null:

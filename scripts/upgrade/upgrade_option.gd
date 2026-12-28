@@ -7,6 +7,7 @@ enum Type {
 	WEAPON_IMPACT_AREA, WEAPON_MULTI_TARGET, WEAPON_CONE_ANGLE,
 	VEHICLE_BUMPER, VEHICLE_MAGNET, VEHICLE_FIRE_TRAIL, VEHICLE_SHIELD, VEHICLE_TESLA, VEHICLE_ADRENALINE, VEHICLE_GAS_ENGINE,
 	WEAPON_SPECIAL,
+	WEAPON_EVOLUTION,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -17,7 +18,7 @@ const VEHICLE_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_SHIELD: ["Chapa reactiva", "Frena un golpe entero cada %d segundos" % GameConfig.SHIELD_COOLDOWN],
 	Type.VEHICLE_TESLA: ["Batería de alto voltaje", "Cada %d segundos, un rayo que salta entre %d zombis" % [GameConfig.TESLA_COOLDOWN, GameConfig.TESLA_JUMPS]],
 	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de blindaje disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
-	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "La camioneta gasta la mitad de combustible"],
+	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "Gastás la mitad de combustible"],
 }
 ## Lo mismo para cada arma, en el orden de Weapon.Type.
 const WEAPON_SPECIALS: Array[Array] = [
@@ -27,6 +28,19 @@ const WEAPON_SPECIALS: Array[Array] = [
 	["Napalm", "Los zombis se siguen quemando %d segundos" % GameConfig.NAPALM_DURATION],
 	["Postas pesadas", "Los perdigones empujan y atraviesan al primero"],
 	["Bala explosiva", "El primer zombi al que le pega revienta en área"],
+	["Sierra dentada", "Sierra más grande, y a la vuelta pega más"],
+	["Clavos", "La explosión deja lentos a los zombis"],
+]
+## En qué se transforma cada arma, en el orden de Weapon.Type. El nombre es el de Weapon.EVOLVED_NAMES.
+const WEAPON_EVOLUTIONS: Array[Array] = [
+	[Weapon.EVOLVED_NAMES[0], "Dispara %d balas más y la principal rebota más veces" % GameConfig.PISTOL_EVOLUTION_EXTRA_SHOTS],
+	[Weapon.EVOLVED_NAMES[1], "Cada tiro son dos balas que atraviesan a un zombi"],
+	[Weapon.EVOLVED_NAMES[2], "El racimo suelta %d granadas y prende fuego a los que toca" % GameConfig.GRENADE_EVOLUTION_CLUSTER_COUNT],
+	[Weapon.EVOLVED_NAMES[3], "Quema en círculo a tu alrededor y llega más lejos"],
+	[Weapon.EVOLVED_NAMES[4], "También dispara hacia atrás"],
+	[Weapon.EVOLVED_NAMES[5], "Atraviesa a todos y cada impacto revienta"],
+	[Weapon.EVOLVED_NAMES[6], "Tira tres sierras en abanico"],
+	[Weapon.EVOLVED_NAMES[7], "Suelta %d minas juntas y las vecinas explotan en cadena" % GameConfig.MINE_EVOLUTION_COUNT],
 ]
 
 var type: Type
@@ -46,6 +60,10 @@ func _init(option_type: Type, option_title: String, option_description: String,
 
 func is_vehicle_upgrade() -> bool:
 	return type == Type.VEHICLE_HEALTH or type == Type.VEHICLE_SPEED or type in VEHICLE_SPECIALS
+
+
+func is_evolution() -> bool:
+	return type == Type.WEAPON_EVOLUTION
 
 
 ## Las que se consiguen una sola vez y cambian la forma de jugar.

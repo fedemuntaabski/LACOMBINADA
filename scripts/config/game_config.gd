@@ -14,7 +14,7 @@ const PLAYER_MAX_FUEL := 100.0
 ## Combustible inicial del jugador
 const PLAYER_INITIAL_FUEL := 100.0
 ## Consumo de combustible por segundo mientras se mueve
-const FUEL_CONSUMPTION_RATE := 2.5
+const FUEL_CONSUMPTION_RATE := 1.6
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
@@ -26,20 +26,55 @@ const PLAYER_WIDTH := 70
 ## Alto del jugador en píxeles (camioneta)
 const PLAYER_HEIGHT := 145
 
-# ---------- LOOT - COMBUSTIBLE
+# ---------- VEHÍCULOS
 
-## Cantidad de combustible que restaura cada item de fuel
-const FUEL_RESTORE_AMOUNT := 35.0
-## Tamaño del item de combustible en píxeles
-const FUEL_SIZE := 24
-## Intervalo mínimo de spawn de combustible (segundos)
-const FUEL_SPAWN_INTERVAL_MIN := 14.0
-## Intervalo máximo de spawn de combustible (segundos)
-const FUEL_SPAWN_INTERVAL_MAX := 22.0
-## Cantidad máxima de items de combustible en el mapa
-const FUEL_MAX_ON_MAP := 2
-## Cantidad inicial de combustible en el mapa
-const FUEL_INITIAL_SPAWN := 2
+## Blindaje del auto
+const CAR_HEALTH := 85.0
+## Velocidad del auto
+const CAR_SPEED := 230.0
+## Combustible que gasta el auto, comparado con la camioneta
+const CAR_CONSUMPTION := 1.1
+## Ancho del auto en píxeles
+const CAR_WIDTH := 52
+## Largo del auto en píxeles
+const CAR_HEIGHT := 114
+## Blindaje de la moto
+const MOTORCYCLE_HEALTH := 82.0
+## Velocidad de la moto
+const MOTORCYCLE_SPEED := 260.0
+## Combustible que gasta la moto, comparado con la camioneta
+const MOTORCYCLE_CONSUMPTION := 0.7
+## Ancho de la moto en píxeles
+const MOTORCYCLE_WIDTH := 42
+## Largo de la moto en píxeles
+const MOTORCYCLE_HEIGHT := 92
+## Blindaje del blindado
+const ARMORED_HEALTH := 150.0
+## Velocidad del blindado
+const ARMORED_SPEED := 168.0
+## Combustible que gasta el blindado, comparado con la camioneta
+const ARMORED_CONSUMPTION := 1.35
+## Ancho del blindado en píxeles
+const ARMORED_WIDTH := 74
+## Largo del blindado en píxeles
+const ARMORED_HEIGHT := 142
+
+# ---------- SURTIDORES
+
+## Cuántos surtidores hay jugando solo
+const STATION_COUNT := 3
+## Surtidores de más por cada compañero
+const STATION_PER_TRUCK := 1
+## A qué distancia se lo arma y carga (píxeles)
+const STATION_REACH := 135.0
+## Segundos que hay que quedarse cerca para ponerlo en marcha
+const STATION_BUILD_TIME := 2.5
+## Combustible que entrega antes de vaciarse
+const STATION_FUEL := 90.0
+## Combustible que carga por segundo
+const STATION_FLOW := 60.0
+## Segundos que tarda en volver a llenarse
+const STATION_COOLDOWN := 25.0
 
 # ---------- LOOT - CHATARRA
 
@@ -176,6 +211,48 @@ const BROOD_CARRIER_SPAWN_HEALTH_SCALE := 0.5
 ## Factor de daño de los zombies generados
 const BROOD_CARRIER_SPAWN_DAMAGE_SCALE := 0.6
 
+# ---------- ENEMIGOS - ZOMBIE SALTADOR (LEAPER)
+
+## Velocidad del zombie saltador (píxeles/segundo)
+const LEAPER_ZOMBIE_SPEED := 105.0
+## Salud del zombie saltador
+const LEAPER_ZOMBIE_HEALTH := 45.0
+## Tamaño del zombie saltador
+const LEAPER_ZOMBIE_SIZE := 28
+## Daño del zombie saltador por contacto
+const LEAPER_ZOMBIE_DAMAGE := 8.0
+## Daño del salto al caer
+const LEAPER_LEAP_DAMAGE := 16.0
+## Desde qué distancia salta
+const LEAPER_LEAP_RANGE := 200.0
+## Radio del golpe al caer
+const LEAPER_LEAP_RADIUS := 60.0
+## Cuánto avisa agazapado antes de saltar (segundos)
+const LEAPER_CROUCH_TIME := 0.5
+## Cuánto dura en el aire (segundos)
+const LEAPER_LEAP_TIME := 0.45
+## Altura del salto (píxeles, solo se ve)
+const LEAPER_LEAP_HEIGHT := 70.0
+## Cuánto queda agotado después de caer (segundos)
+const LEAPER_TIRED_TIME := 1.6
+
+# ---------- ENEMIGOS - ZOMBIE BLINDADO (ARMORED)
+
+## Velocidad del zombie blindado (píxeles/segundo)
+const ARMORED_ZOMBIE_SPEED := 42.0
+## Salud del zombie blindado
+const ARMORED_ZOMBIE_HEALTH := 160.0
+## Tamaño del zombie blindado
+const ARMORED_ZOMBIE_SIZE := 38
+## Daño del zombie blindado al jugador
+const ARMORED_ZOMBIE_DAMAGE := 16.0
+## Cuánto le descuenta la coraza a cada golpe
+const ARMORED_ARMOR := 8.0
+## Parte de cada golpe que siempre pasa, por chico que sea (0.3 = 30 %)
+const ARMORED_MIN_DAMAGE_PART := 0.3
+## La coraza se rompe al quedarle esta parte de la vida
+const ARMORED_BREAK_HEALTH := 0.4
+
 # ---------- SISTEMA DE OLEADAS
 
 ## Número base de enemigos por oleada
@@ -200,12 +277,20 @@ const SPITTER_ZOMBIE_SPAWN_CHANCE := 10
 const BUFFER_ZOMBIE_SPAWN_CHANCE := 8
 ## Peso del zombie portador en el sorteo de aparición
 const BROOD_CARRIER_SPAWN_CHANCE := 5
+## Peso del zombie saltador en el sorteo de aparición
+const LEAPER_ZOMBIE_SPAWN_CHANCE := 9
+## Peso del zombie blindado en el sorteo de aparición
+const ARMORED_ZOMBIE_SPAWN_CHANCE := 7
 ## Oleada mínima para spawn de escupidores
 const SPITTER_MIN_WAVE := 3
 ## Oleada mínima para spawn de buffers
 const BUFFER_MIN_WAVE := 4
 ## Oleada mínima para spawn de portadores
 const BROOD_CARRIER_MIN_WAVE := 6
+## Oleada mínima para spawn de saltadores
+const LEAPER_MIN_WAVE := 3
+## Oleada mínima para spawn de blindados
+const ARMORED_MIN_WAVE := 5
 
 # ---------- ARMAS - PISTOLA
 
@@ -283,6 +368,56 @@ const SNIPER_PROJECTILE_SPEED := 800.0
 ## Ancho del rayo del francotirador para colisiones
 const SNIPER_RAY_WIDTH := 3.0
 
+# ---------- ARMAS - LANZASIERRAS
+
+## Daño de cada pasada (pega a la ida y a la vuelta).
+const SAW_DAMAGE := 33.0
+## Hasta dónde llega antes de volver.
+const SAW_RANGE := 230.0
+## Segundos entre sierras.
+const SAW_FIRE_DELAY := 1.6
+## Velocidad de la sierra.
+const SAW_PROJECTILE_SPEED := 380.0
+## Ancho de la sierra.
+const SAW_SIZE := 26.0
+## Sierra dentada: cuánto más grande es.
+const SAW_SPECIAL_SIZE_FACTOR := 1.35
+## Sierra dentada: cuánto más pega a la vuelta.
+const SAW_SPECIAL_RETURN_FACTOR := 1.5
+## Molino de carne: grados entre una sierra y la otra.
+const SAW_EVOLUTION_SPREAD_ANGLE := 28.0
+## Molino de carne: daño de las sierras de los costados (1 = igual).
+const SAW_EVOLUTION_SIDE_DAMAGE := 0.35
+
+# ---------- ARMAS - MINAS DE CHATARRA
+
+## Daño en el centro de la explosión.
+const MINE_DAMAGE := 95.0
+## A qué distancia tiene que haber un zombi para soltar una.
+const MINE_RANGE := 220.0
+## Segundos entre minas.
+const MINE_FIRE_DELAY := 1.7
+## Radio de la explosión.
+const MINE_EXPLOSION_RADIUS := 105.0
+## A qué distancia la hace reventar un zombi.
+const MINE_TRIGGER_RADIUS := 60.0
+## Segundos hasta que se arma.
+const MINE_ARM_TIME := 0.5
+## Segundos que dura en el piso.
+const MINE_LIFETIME := 12.0
+## Máximo de minas en el piso: al pasarse desaparece la más vieja.
+const MINE_MAX_COUNT := 9
+## Clavos: segundos que quedan lentos.
+const MINE_CHILL_TIME := 2.0
+## Campo minado: cuántas suelta por vez.
+const MINE_EVOLUTION_COUNT := 3
+## Campo minado: daño de cada una (1 = igual).
+const MINE_EVOLUTION_DAMAGE := 0.5
+## Campo minado: a qué distancia de la camioneta cae cada una.
+const MINE_EVOLUTION_GAP := 40.0
+## Campo minado: segundos hasta que explota la vecina.
+const MINE_CHAIN_DELAY := 0.12
+
 # ---------- SISTEMA DE XP Y NIVELES
 
 ## Tamaño del orbe de XP
@@ -303,6 +438,10 @@ const XP_SPITTER_ZOMBIE := 28
 const XP_BUFFER_ZOMBIE := 35
 ## XP base otorgado por zombie portador
 const XP_BROOD_CARRIER := 40
+## XP base otorgado por zombie saltador
+const XP_LEAPER_ZOMBIE := 28
+## XP base otorgado por zombie blindado
+const XP_ARMORED_ZOMBIE := 42
 ## XP requerido para nivel 1 -> 2
 const XP_BASE_TO_LEVEL_UP := 110
 ## Factor de incremento de XP por nivel
@@ -386,6 +525,39 @@ const NAPALM_DAMAGE_FACTOR := 3.0
 ## Francotirador, bala explosiva: radio de la explosión
 const SNIPER_BLAST_RADIUS := 95.0
 
+# ---------- EVOLUCIÓN DE ARMAS
+
+## Nivel que tiene que tener un arma, ya con su mejora especial, para poder evolucionar
+const EVOLUTION_WEAPON_LEVEL := 6
+## Pistola, Mano de Dios: balas de más en cada disparo
+const PISTOL_EVOLUTION_EXTRA_SHOTS := 2
+## Pistola, Mano de Dios: daño de las balas de más (0.4 = 40 % de la principal)
+const PISTOL_EVOLUTION_EXTRA_DAMAGE := 0.4
+## Pistola, Mano de Dios: rebotes de más de la bala principal
+const PISTOL_EVOLUTION_BOUNCES := 1
+## Ametralladora, Tormenta de hielo: daño de cada una de las dos balas (0.75 = 75 % de la original)
+const LMG_EVOLUTION_DAMAGE := 0.75
+## Ametralladora, Tormenta de hielo: zombis que atraviesa cada bala
+const LMG_EVOLUTION_PIERCE := 1
+## Ametralladora, Tormenta de hielo: separación entre las dos balas (píxeles)
+const LMG_EVOLUTION_GAP := 12.0
+## Lanzagranadas, Lluvia de fuego: granadas chicas que suelta cada explosión
+const GRENADE_EVOLUTION_CLUSTER_COUNT := 6
+## Lanzagranadas, Lluvia de fuego: daño por segundo del fuego respecto del daño de la granada
+const GRENADE_EVOLUTION_BURN_FACTOR := 0.15
+## Lanzagranadas, Lluvia de fuego: cuánto siguen quemándose (segundos)
+const GRENADE_EVOLUTION_BURN_TIME := 3.0
+## Lanzallamas, Aliento del infierno: cuánto se multiplica el alcance
+const FLAMETHROWER_EVOLUTION_RANGE_FACTOR := 1.25
+## Lanzallamas, Aliento del infierno: daño fuera del cono original (0.12 = 12 %)
+const FLAMETHROWER_EVOLUTION_SIDE_DAMAGE := 0.12
+## Escopeta, Perdigonada total: perdigones que salen hacia atrás
+const SHOTGUN_EVOLUTION_BACK_PELLETS := 6
+## Francotirador, Rayo del juicio: cuánto se multiplica el daño de la bala
+const SNIPER_EVOLUTION_DAMAGE_FACTOR := 1.2
+## Francotirador, Rayo del juicio: daño de cada explosión respecto de la bala
+const SNIPER_EVOLUTION_BLAST_DAMAGE := 0.7
+
 # ---------- ESCALADO DE OLEADAS
 
 ## Factor de escalado de vida de enemigos por oleada
@@ -416,6 +588,8 @@ const BOSS_FURY_HEALTH := 0.5
 const BOSS_FURY_SPEED := 1.35
 ## Zombis que llama un jefe al enfurecerse
 const BOSS_FURY_HELP := 8
+## Cuántas veces más seguido aparecen, en la oleada de un jefe, los zombis de su clase
+const BOSS_KIN_FACTOR := 3.0
 
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
@@ -495,6 +669,84 @@ const XP_INFECTOR_BOSS := 750
 ## Primera oleada en la que aparece el Infectador
 const INFECTOR_BOSS_WAVE := 10
 
+# ---------- JEFE - EL ACECHADOR (STALKER)
+
+## Salud del Acechador
+const STALKER_BOSS_HEALTH := 3600.0
+## Velocidad del Acechador (alta para un jefe)
+const STALKER_BOSS_SPEED := 96.0
+## Tamaño del Acechador
+const STALKER_BOSS_SIZE := 60
+## Daño por contacto del Acechador
+const STALKER_BOSS_CONTACT_DAMAGE := 14.0
+## Desde cuán lejos salta
+const STALKER_LEAP_RANGE := 560.0
+## Daño al caer
+const STALKER_LEAP_DAMAGE := 22.0
+## A cuánta distancia de donde cae lastima
+const STALKER_LEAP_RADIUS := 105.0
+## Cuánto apunta antes de saltar (segundos)
+const STALKER_AIM_TIME := 0.7
+## Cuánto dura el salto (segundos)
+const STALKER_LEAP_TIME := 0.55
+## Altura del salto, en píxeles
+const STALKER_LEAP_HEIGHT := 150.0
+## Cuánto queda agotado después de saltar (segundos)
+const STALKER_TIRED_TIME := 1.4
+## Cada cuánto vuelve a saltar (segundos)
+const STALKER_LEAP_COOLDOWN := 3.6
+## Saltos seguidos cuando está furioso
+const STALKER_FURY_LEAPS := 3
+## Qué parte del tiempo de apuntar usa en los saltos encadenados
+const STALKER_FURY_AIM := 0.75
+## Cada cuánto aúlla (segundos)
+const STALKER_HOWL_COOLDOWN := 11.0
+## Saltadores que llegan con cada aullido
+const STALKER_HOWL_COUNT := 3
+## XP otorgado por el Acechador
+const XP_STALKER_BOSS := 700
+## Primera oleada en la que aparece el Acechador
+const STALKER_BOSS_WAVE := 8
+
+# ---------- JEFE - EL CHATARRERO (SCRAPPER)
+
+## Salud del Chatarrero
+const SCRAPPER_BOSS_HEALTH := 4200.0
+## Velocidad del Chatarrero (baja)
+const SCRAPPER_BOSS_SPEED := 54.0
+## Tamaño del Chatarrero
+const SCRAPPER_BOSS_SIZE := 72
+## Daño por contacto del Chatarrero
+const SCRAPPER_BOSS_CONTACT_DAMAGE := 18.0
+## Qué parte del daño le llega mientras conserva las chapas
+const SCRAPPER_ARMOR := 0.75
+## Desde cuán lejos tira
+const SCRAPPER_THROW_RANGE := 640.0
+## Cuánto apunta antes de tirar (segundos)
+const SCRAPPER_AIM_TIME := 0.75
+## Cada cuánto tira (segundos)
+const SCRAPPER_THROW_COOLDOWN := 2.4
+## Cuánto queda quieto después de tirar (segundos)
+const SCRAPPER_TIRED_TIME := 0.8
+## Pedazos de cada abanico
+const SCRAPPER_FAN_SHOTS := 5
+## Qué tan abierto es el abanico (grados)
+const SCRAPPER_FAN_ANGLE := 64.0
+## Pedazos de la ronda que sale para todos lados
+const SCRAPPER_RING_SHOTS := 12
+## Una de cada cuántas tandas es una ronda
+const SCRAPPER_RING_EVERY := 3
+## Velocidad de cada pedazo
+const SCRAPPER_SHOT_SPEED := 270.0
+## Daño de cada pedazo
+const SCRAPPER_SHOT_DAMAGE := 8.0
+## Cuánto vuela cada pedazo antes de caer (segundos)
+const SCRAPPER_SHOT_TIME := 3.0
+## XP otorgado por el Chatarrero
+const XP_SCRAPPER_BOSS := 900
+## Primera oleada en la que aparece el Chatarrero
+const SCRAPPER_BOSS_WAVE := 13
+
 # ---------- EN EQUIPO
 
 ## Zombis de más por cada compañero (0.75 = con dos camionetas vienen 75 % más)
@@ -515,6 +767,51 @@ const COOP_REPAIR_HEALTH := 0.4
 const COOP_REPAIR_GRACE := 2.0
 ## Cuánto tiempo hay para elegir una mejora jugando en equipo (segundos)
 const COOP_CHOICE_TIME := 15.0
+
+# ---------- MISIONES
+
+## Cuánto tarda en salir la primera misión (segundos)
+const MISSION_FIRST_WAIT := 30.0
+## Descanso entre una misión y la siguiente (segundos)
+const MISSION_WAIT := 25.0
+## Tiempo límite para cumplir cada misión (segundos)
+const MISSION_TIME := 75.0
+## Zombis que pide matar en la primera oleada
+const MISSION_KILLS := 25.0
+## Zombis de más que pide por cada oleada
+const MISSION_KILLS_PER_WAVE := 4.0
+## Zombis pesados que pide matar en la primera oleada
+const MISSION_HUNT := 3.0
+## Zombis pesados de más que pide por cada oleada
+const MISSION_HUNT_PER_WAVE := 0.5
+## Desde qué oleada puede pedir zombis pesados
+const MISSION_HUNT_WAVE := 4
+## Orbes que pide juntar en la primera oleada
+const MISSION_ORBS := 20.0
+## Orbes de más que pide por cada oleada
+const MISSION_ORBS_PER_WAVE := 3.0
+## Cuánto hay que aguantar sin recibir golpes en la primera oleada (segundos; suma 1 por oleada)
+const MISSION_SURVIVE := 15.0
+## Cuánto hay que defender la zona en la primera oleada (segundos; suma 1 por oleada)
+const MISSION_ZONE_HOLD := 15.0
+## Lo máximo que se pide aguantar o defender (segundos)
+const MISSION_HOLD_MAX := 30.0
+## Radio de la zona a defender en píxeles
+const MISSION_ZONE_RADIUS := 170.0
+## Distancia de la zona a los bordes del mapa en píxeles
+const MISSION_ZONE_MARGIN := 230.0
+## Lo más cerca de la camioneta que aparece la zona en píxeles
+const MISSION_ZONE_NEAR := 350.0
+## Lo más lejos de la camioneta que aparece la zona en píxeles
+const MISSION_ZONE_FAR := 900.0
+## Cuánto más se pide por cada compañero (0.6 = 60 % más)
+const MISSION_CREW_GROWTH := 0.6
+## Premio de experiencia, como parte de un nivel entero (0.35 = 35 %)
+const MISSION_XP_SHARE := 0.35
+## Premio de blindaje
+const MISSION_REPAIR := 30.0
+## Premio de combustible
+const MISSION_FUEL := 40.0
 
 # ---------- EFECTOS VISUALES (VFX)
 

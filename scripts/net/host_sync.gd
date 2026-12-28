@@ -59,8 +59,8 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	for truck in game.trucks:
 		_points[truck.slot] = truck.player.position
 	game.waiting = true
-	for center in game.loot.fuel:
-		_on_item_added(LootManager.Kind.FUEL, center)
+	for station in game.loot.stations:
+		_on_item_added(LootManager.Kind.STATION, station.position)
 	for center in game.loot.scrap:
 		_on_item_added(LootManager.Kind.SCRAP, center)
 	game.loot.item_added.connect(_on_item_added)
@@ -69,6 +69,10 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.enemies.acid_spat.connect(_on_acid_spat)
 	game.enemies.acid_landed.connect(_on_acid_landed)
 	game.enemies.bomb_thrown.connect(_on_bomb_thrown)
+	game.enemies.volley_thrown.connect(_on_volley_thrown)
+	game.enemies.leapt.connect(_on_leapt)
+	game.missions.started.connect(_on_mission_started)
+	game.missions.finished.connect(_on_mission_finished)
 	session.crew_left.connect(_on_crew_left)
 
 
@@ -197,6 +201,33 @@ func _on_bomb_thrown(center: Vector2) -> void:
 	_events.add_point(center)
 
 
+func _on_volley_thrown(center: Vector2, angle: float, is_ring: bool) -> void:
+	_events.add_byte(Event.VOLLEY)
+	_events.add_point(center)
+	_events.add_angle(angle)
+	_events.add_byte(int(is_ring))
+
+
+func _on_leapt(enemy: Enemy, target: Vector2) -> void:
+	_events.add_byte(Event.LEAPT)
+	_events.add_byte(enemy.net_id)
+	_events.add_point(target)
+
+
+func _on_mission_started(mission: Mission) -> void:
+	_events.add_byte(Event.MISSION_STARTED)
+	_events.add_byte(mission.kind)
+	_events.add_byte(mission.reward)
+	_events.add_short(int(mission.goal))
+	_events.add_short(int(mission.time_left * 10.0))
+	_events.add_point(mission.place)
+
+
+func _on_mission_finished(_mission: Mission, success: bool) -> void:
+	_events.add_byte(Event.MISSION_FINISHED)
+	_events.add_byte(int(success))
+
+
 ## Todo lo que pasó desde el último va en un solo mensaje.
 func _flush() -> void:
 	_event_timer = 0.0
@@ -224,6 +255,12 @@ func _send_snapshot() -> void:
 		packet.add_byte(mini(game.player.level, 255))
 		packet.add_int(game.player.current_xp)
 		packet.add_int(game.player.xp_to_next_level)
+		packet.add_byte(game.loot.stations.size())
+		for station in game.loot.stations:
+			packet.add_byte(station.pack())
+		var mission := game.missions.current
+		packet.add_short(int(mission.progress * 10.0) if mission != null else 0)
+		packet.add_short(int(mission.time_left * 10.0) if mission != null else 0)
 	for truck in game.trucks:
 		_add_truck(packet, truck)
 	_number_enemies()
@@ -317,8 +354,6 @@ func _add_enemy(packet: Packet, enemy: Enemy) -> void:
 			flags |= Flag.BURNING
 	if not enemy.alive:
 		flags |= Flag.DYING
-	if enemy.is_boss and enemy.enraged:
-		flags |= Flag.ENRAGED
 	var is_wounded := enemy.health < enemy.max_health
 	if is_wounded:
 		flags |= Flag.WOUNDED
@@ -326,10 +361,8 @@ func _add_enemy(packet: Packet, enemy: Enemy) -> void:
 	packet.add_point(enemy.position)
 	if is_wounded:
 		packet.add_ratio(enemy.health / enemy.max_health)
-	if enemy is BruiserBoss:
-		packet.add_byte(enemy.state)
-		packet.add_ratio(enemy.time_left() / 2.0)
-		packet.add_angle(enemy.charge_direction().angle())
+	if enemy is Boss:
+		enemy.write_state(packet)
 
 
 ## Anota quién tiene cada número y les pone uno a los nuevos. Van en ronda, para que uno no herede enseguida el de

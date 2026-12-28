@@ -17,7 +17,10 @@ from oculto import GODOT  # noqa: E402
 
 CARPETAS = (".godot", "assets", "music", "scenes", "scripts", "shaders", "tests")
 CONDUCTORES = ("novato", "normal", "experto")
+VEHICULOS = ("camioneta", "auto", "moto", "blindado")  # en el orden de Vehicle.Type
 A_LA_VEZ = max(1, (os.cpu_count() or 4) - 2)
+# Sin ventana y con la prioridad más baja: usa todos los núcleos, pero solo lo que dejan libre los demás programas
+EN_SEGUNDO_PLANO = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "IDLE_PRIORITY_CLASS", 0)
 # Partidas por proceso: arrancar Godot cuesta como un minuto de juego simulado
 TANDA = 3
 
@@ -40,11 +43,11 @@ class Copia:
     def __exit__(self, *_):
         self._carpeta.cleanup()
 
-    def correr(self, *args, limite=600):
+    def correr(self, *args, limite=1800):
         """Corre la escena sin ventana y devuelve los resultados que imprime. Con un error en el código, Godot no se cierra solo."""
         try:
             r = subprocess.run([GODOT, "--headless", "--path", str(self.ruta), "res://tests/simulacion.tscn", "--", *map(str, args)],
-                               capture_output=True, timeout=limite, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                               capture_output=True, timeout=limite, creationflags=EN_SEGUNDO_PLANO)
             salida = (r.stdout + r.stderr).decode("utf-8", "replace")
         except subprocess.TimeoutExpired as e:
             salida = ((e.stdout or b"") + (e.stderr or b"")).decode("utf-8", "replace")
@@ -55,17 +58,17 @@ class Copia:
         return resultados
 
 
-def simular(cantidad, cambios=None, avance=lambda hechas: None, conductores=("normal",), con_tiro=True, equipo=1):
+def simular(cantidad, cambios=None, avance=lambda hechas: None, conductores=("normal",), con_tiro=True, equipo=1, vehiculo="camioneta"):
     """Juega `cantidad` partidas con cada conductor y los cambios puestos. Devuelve {conductor: resumen}.
 
-    `equipo`: cuántas camionetas juegan juntas.
+    `equipo`: cuántos juegan juntos, todos con el mismo `vehiculo`.
 
     Las semillas son siempre las mismas, para comparar dos balances con la misma suerte.
     """
     with Copia(cambios) as copia, ThreadPoolExecutor(A_LA_VEZ) as grupo:
         # El campo de tiro es corto: si hay un error en el código, salta acá y no después de diez minutos
         tiro = copia.correr("tiro", limite=40)[0]["tiro"] if con_tiro else {}
-        tareas = {grupo.submit(copia.correr, desde, min(TANDA, cantidad + 1 - desde), conductor, equipo): conductor
+        tareas = {grupo.submit(copia.correr, desde, min(TANDA, cantidad + 1 - desde), conductor, equipo, VEHICULOS.index(vehiculo)): conductor
                   for conductor in conductores for desde in range(1, cantidad + 1, TANDA)}
         partidas, hechas = defaultdict(list), 0
         for tarea in as_completed(tareas):

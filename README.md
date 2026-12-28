@@ -1,6 +1,6 @@
 # La Combinada
 
-Juego de supervivencia para el navegador. Manejás una camioneta en un estacionamiento lleno de zombis: las armas disparan solas, vos esquivás, juntás experiencia y elegís una mejora en cada nivel.
+Juego de supervivencia para el navegador. Manejás una camioneta, un auto, una moto o un blindado en un estacionamiento lleno de zombis: las armas disparan solas, vos esquivás, juntás experiencia y elegís una mejora en cada nivel.
 
 **[Jugar en el navegador](https://fedemuntaabski.github.io/LACOMBINADA/)**
 
@@ -8,18 +8,21 @@ Juego de supervivencia para el navegador. Manejás una camioneta en un estaciona
 
 Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.com/fedemuntaabski/ATROPELLALO), la versión original en Java.
 
-- **Seis armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas y francotirador.
-- **Seis tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes.
-- **Dos jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas.
-- **Trece mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Las armas tienen prioridad: las de la camioneta salen de vez en cuando y entran tres.
+- **Cuatro vehículos** para elegir: cambian el blindaje, la velocidad, lo que gastan y el arma con la que salen.
+- **Ocho armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas, francotirador, lanzasierras y minas de chatarra.
+- **Evoluciones.** Un arma con su mejora especial y en el nivel 6 puede convertirse en otra cosa: cada una tiene la suya.
+- **Ocho tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes.
+- **Cuatro jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas. Cada uno trae a los suyos.
+- **Misiones** cortas durante la partida, con premio de experiencia, blindaje o combustible.
+- **Quince mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Las armas tienen prioridad: las de la camioneta salen de vez en cuando y entran tres.
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos.
-- **En equipo.** Hasta cuatro camionetas, cada una desde su navegador. La experiencia es de todos, la arena crece y vienen más zombis.
-- **Combustible.** Se gasta al andar. Sin nafta, la camioneta va a la mitad de la velocidad.
-- **Liviano.** Son 6,4 MB de descarga antes de empezar; la música se baja mientras se juega.
+- **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
+- **Surtidores.** Hay tanques vacíos por el mapa. Te quedás al lado un momento, se arman, y de ahí en más te llenan el tanque cada vez que están cargados.
+- **Liviano.** Son 6,8 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |
 |---|---|
-| ![El menú principal](docs/img/menu.jpg) | ![Una partida de día](docs/img/dia.jpg) |
+| ![Los cuatro vehículos, con sus números](docs/img/vehiculos.jpg) | ![Una partida con las armas evolucionadas](docs/img/evoluciones.jpg) |
 | ![Las tres mejoras para elegir al subir de nivel](docs/img/mejoras.jpg) | ![El panel de balance](docs/img/panel.png) |
 
 ## Cómo se juega
@@ -30,10 +33,12 @@ Hace falta un teclado.
 |---|---|
 | Manejar | W, A, S, D o las flechas |
 | Elegir una mejora | 1, 2 o 3; o las flechas (o A y D) y Enter |
+| Hacer un gesto | G, y después el número o un clic |
+| Escribir en la sala de espera | T, y Enter para mandar |
 | Pausa y estadísticas | Esc |
 | Reiniciar después de perder | R |
 
-En el piso aparecen bidones, que cargan combustible, y chatarra, que repara la camioneta.
+En el piso aparece chatarra, que repara. Cuando queda poco combustible, una flecha señala el mejor surtidor. Si las explosiones te molestan, en **Opciones** se puede bajar o apagar el temblor de la pantalla.
 
 ### En equipo
 
@@ -75,8 +80,10 @@ Las herramientas usan Python 3.11 o más nuevo, y buscan Godot en la variable de
 | Ajustar el balance en una página | `python herramientas/balance` |
 | Ver los números en la consola | `python herramientas/balance informe` |
 | Simular partidas | `python herramientas/balance simular 200` |
+| Comparar cómo se juega ahora con la última versión guardada | `python herramientas/comparar.py 30 todos` |
+| Buscar archivos, imágenes y constantes que ya nadie usa | `python herramientas/sobras.py` |
 | Volver a armar las imágenes | `python herramientas/arte` |
-| Volver a dibujar zombis, jefes y camioneta | `python herramientas/arte figuras` |
+| Volver a dibujar zombis, jefes y vehículos | `python herramientas/arte figuras` |
 | Sacar fotos del juego | `python herramientas/fotos.py noche granada` |
 | Medir velocidad y memoria en el navegador | `python herramientas/medir.py` |
 | Jugar en equipo con varios navegadores a la vez, para probar la red | `python herramientas/equipo.py 4` |
@@ -105,18 +112,18 @@ Los cambios hechos hasta ahora y sus resultados están en [docs/BALANCE.md](docs
 
 ## Rendimiento
 
-Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py`, alternando tres veces la versión anterior y la de ahora en la misma PC (i5-10400F y GTX 1660 Super):
+Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py` en la misma PC (i5-10400F y GTX 1660 Super), alternando dos veces la versión anterior y la de ahora, que suma vehículos, misiones, evoluciones, armas, zombis y jefes:
 
-| | Antes | Ahora |
+| | Anterior | Ahora |
 |---|---:|---:|
-| Desde que se abre hasta ver el menú | 6,3 s | 2,0 s |
-| Memoria de la placa de video | 56 MB | 13 MB |
-| Memoria del motor | 55 MB | 38 MB |
-| Memoria de toda la pestaña | 186 MB | 162 MB |
-| Procesador por cuadro, jugando | 1,7 ms | 1,1 ms |
-| Procesador por cuadro, con 100 zombis y 4 armas | 3,7 ms | 2,4 ms |
-| En ese caso, el 99 % de los cuadros tarda menos de | 8,4 ms | 5,0 ms |
-| Descarga antes de jugar | 6,3 MB | 6,4 MB |
+| Desde que se abre hasta ver el menú | 1,5 s | 1,7 s |
+| Memoria de la placa de video | 15 MB | 18 MB |
+| Memoria del motor | 41 MB | 46 MB |
+| Memoria de toda la pestaña | 168 MB | 185 MB |
+| Procesador por cuadro, jugando | 0,72 ms | 0,77 ms |
+| Procesador por cuadro, con 100 zombis y 4 armas | 2,1 ms | 2,2 ms |
+| En ese caso, el 99 % de los cuadros tarda menos de | 3,9 ms | 4,3 ms |
+| Descarga antes de jugar | 6,4 MB | 6,8 MB |
 
 Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
 

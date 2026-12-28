@@ -8,8 +8,6 @@ extends RefCounted
 const FIRE_STEP := 38.0
 const FIRE_REACH := 34.0
 const FIRE_TICK := 0.25
-## Del centro de la camioneta al caño de escape.
-const EXHAUST := Vector2(0, 66)
 ## Hasta dónde salta el rayo de un zombi al siguiente.
 const JUMP_REACH := 170.0
 
@@ -49,8 +47,13 @@ func _step_shield(delta: float) -> void:
 		player.queue_redraw()
 
 
+## Del centro al caño de escape.
+func exhaust_point() -> Vector2:
+	return Vector2(0, player.half_hitbox.y - 6.0)
+
+
 func _step_fires(delta: float) -> void:
-	var exhaust := player.position + EXHAUST.rotated(player.rotation)
+	var exhaust := player.position + exhaust_point().rotated(player.rotation)
 	if player.is_moving() and exhaust.distance_squared_to(_last_fire) > FIRE_STEP ** 2:
 		_last_fire = exhaust
 		_fires.append(Vector3(exhaust.x, exhaust.y, GameConfig.FIRE_TRAIL_DURATION))

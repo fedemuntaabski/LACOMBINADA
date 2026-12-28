@@ -11,4 +11,7 @@ func _init() -> void:
 func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
 	var grenade := Grenade.new(origin, target, damage, attack_range, impact_area)
 	grenade.is_cluster = special
+	if evolved:
+		grenade.cluster_count = GameConfig.GRENADE_EVOLUTION_CLUSTER_COUNT
+		grenade.burn = damage * GameConfig.GRENADE_EVOLUTION_BURN_FACTOR
 	return grenade
