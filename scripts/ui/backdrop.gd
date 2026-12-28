@@ -12,13 +12,13 @@ var _crowd: Array[Array] = [
 ]
 
 var _actors := Node2D.new()
-var _day := DayCycle.new()
+var _day := DayCycle.new(Arena.SOLO)
 
 
 func _init() -> void:
 	show_behind_parent = true
 	position = -CAMERA
-	add_child(Ground.new())
+	add_child(Ground.new(Arena.SOLO))
 	_actors.draw.connect(_draw_actors)
 	add_child(_actors)
 	_day.moment = 0.75

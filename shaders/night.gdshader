@@ -8,6 +8,8 @@ uniform vec3 ambient = vec3(1.0);
 uniform float lamps = 0.0;
 uniform sampler2D world_map : repeat_disable, filter_linear;
 uniform vec2 world_size;
+uniform vec2 map_size;
+uniform vec2 block_size;
 // Esquina de lo que se ve, en el mundo
 uniform vec2 camera;
 uniform vec2 truck;
@@ -21,12 +23,29 @@ const vec3 FIRELIGHT = vec3(1.0, 0.66, 0.34);
 
 varying vec2 world;
 
+// El mapa está hecho para la arena de a uno. En las más grandes, las manzanas de más repiten la del medio, ida y vuelta.
+float fold(float at, float size, float map, float block) {
+	float half_map = map / 2.0;
+	if (at < half_map) {
+		return at;
+	}
+	if (at > size - half_map) {
+		return at - size + map;
+	}
+	float along = mod(at - half_map, block);
+	return half_map - min(along, block - along);
+}
+
+vec2 map_uv(vec2 at) {
+	return vec2(fold(at.x, world_size.x, map_size.x, block_size.x), fold(at.y, world_size.y, map_size.y, block_size.y)) / map_size;
+}
+
 void vertex() {
 	world = VERTEX + camera;
 }
 
 void fragment() {
-	vec3 light = ambient + STREET_LAMP * texture(world_map, world / world_size).b * lamps * 0.75;
+	vec3 light = ambient + STREET_LAMP * texture(world_map, map_uv(world)).b * lamps * 0.75;
 
 	// Dos faros que se abren hacia adelante, y un poco de luz alrededor de la camioneta
 	vec2 from_truck = world - truck;

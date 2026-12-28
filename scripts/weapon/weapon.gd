@@ -29,6 +29,8 @@ var multi_target_upgrades := 0
 var level := 1
 ## Ya tiene su mejora especial (UpgradeOption.WEAPON_SPECIALS).
 var special := false
+## La lleva otra camioneta: con las de todos sonando no se entendería nada.
+var quiet := false
 ## Hacia dónde apuntó por última vez.
 var aim_angle := 0.0
 
@@ -73,7 +75,8 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> Array[Project
 		return shots
 	aim_angle = origin.angle_to_point(targets[0].position)
 	shots = _shoot(origin, targets)
-	_play_shot()
+	if not quiet:
+		Sound.play_weapon(type)
 	_cooldown = fire_delay
 	return shots
 
@@ -115,10 +118,6 @@ func _shoot(origin: Vector2, targets: Array[Enemy]) -> Array[Projectile]:
 
 func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
 	return Projectile.new(origin, target, damage, attack_range)
-
-
-func _play_shot() -> void:
-	Sound.play_weapon(type)
 
 
 ## Los más cercanos al alcance, hasta `target_count`.

@@ -159,6 +159,30 @@ Fuentes: [Duration & easing](https://m1.material.io/motion/duration-easing.html)
 
 Fuentes: [Using MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/performance/using_multimesh.html), [Exporting for the Web](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html), [Optimizing a build for size](https://docs.godotengine.org/en/4.8/engine_details/development/compiling/optimizing_for_size.html), [Object Pool](https://gameprogrammingpatterns.com/object-pool.html) y [Spatial Partition](https://www.gameprogrammingpatterns.com/spatial-partition.html) (libro gratis), [Thousands of 2D enemies in plain GDScript](https://forum.godotengine.org/t/thousands-of-2d-enemies-in-plain-gdscript-flat-arrays-a-counting-sort-grid-and-multimesh/146378), [Importing images](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_images.html), [Reducing stutter from shader compilations](https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html), [Compressed texture formats](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Compressed_texture_formats) (Mozilla).
 
+## Jugar en equipo
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Static hosting** | Un hosting que solo entrega archivos y no puede correr programas | GitHub Pages. Por eso no puede haber un servidor del juego ahí |
+| **Dedicated server** | Una computadora prendida siempre que decide la partida | No se usa: habría que pagarla y mantenerla |
+| **Peer-to-peer (P2P)** | Las computadoras de los jugadores se hablan directo, sin nadie en el medio | Así se juega. Como contra, cada uno puede ver la dirección de internet (IP) de los demás |
+| **WebRTC** / **data channel** | Lo que usan los navegadores para conectarse entre ellos (es lo de las videollamadas) / un canal para mandar datos | `web/red.js`. Dos canales: uno rápido que puede perder mensajes y otro que no pierde nada |
+| **Host** / **authoritative** | El jugador cuya computadora decide lo que pasa | El anfitrión, `scripts/net/host_sync.gd`. Si se va, la partida se termina |
+| **Signaling** | La presentación: dos navegadores no pueden conectarse sin pasarse antes unos datos por otro lado | Se dejan un mensaje cifrado en dos carteleras públicas y gratuitas (EMQX y HiveMQ). Con una alcanza |
+| **MQTT** / **broker** | Un sistema de mensajes por temas / el servidor que los reparte | Lo que hablan esas carteleras. Son de prueba y sin garantía: solo se usan hasta que empieza la partida |
+| **STUN** / **NAT** | El servicio que le dice a cada uno cuál es su dirección de internet / el router, que la esconde | Los de Google y Cloudflare |
+| **TURN** | Un servidor que hace de puente cuando dos redes no dejan conectarse directo | No se usa: es pago. Sin él, a algunas personas no les va a conectar (pasa más con datos del celular o redes de oficina) |
+| **Matchmaking** / **quick play** | Buscarle compañeros a quien quiere jugar | "Buscar partida": se suma a una sala abierta; si no hay, abre una y sigue mirando |
+| **Lobby** / **room code** | La sala de espera / el código para entrar a una privada | `scripts/ui/lobby_screen.gd` |
+| **Latency** / **ping** | Lo que tarda un mensaje en llegar / en ir y volver | Se mide una vez por segundo |
+| **Snapshot** / **tick rate** | Una foto de dónde está todo / cuántas se mandan por segundo | 15 por segundo, de 5 o 6 bytes por zombi |
+| **Client-side prediction** | Mover lo propio en el acto, sin esperar la respuesta | La camioneta de cada uno. El anfitrión controla que no vaya más rápido de lo posible |
+| **Dead reckoning** / **interpolation** | Suponer que lo demás sigue como venía / corregirlo de a poco | Los zombis de los invitados, `scripts/net/guest_sync.gd` |
+| **Difficulty scaling** | Que la dificultad suba con la cantidad de jugadores | Los valores `COOP_...`, y la arena, que crece (`scripts/world/arena.gd`) |
+| **Revive** | Levantar a un compañero caído | Quedándose cerca cuatro segundos |
+
+Fuentes: [carteleras públicas de EMQX](https://www.emqx.com/en/mqtt/public-mqtt5-broker) y [de HiveMQ](https://www.hivemq.com/mqtt/free-mqtt-broker/), [lista de otras](https://www.github.com/mqtt/mqtt.org/wiki/public_brokers), [qué es TURN](https://bloggeek.me/webrtcglossary/turn/) y [cuándo hace falta](https://www.metered.ca/blog/what-is-a-turn-server/).
+
 ## Cómo se prueba
 
 | Término | Qué es | En La Combinada |

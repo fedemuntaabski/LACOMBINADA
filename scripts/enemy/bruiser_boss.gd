@@ -52,9 +52,9 @@ func step(delta: float, player_position: Vector2) -> void:
 		State.AIMING:
 			_aim(delta, player_position)
 		State.CHARGING:
-			_charge(delta, player_position)
+			_charge(delta)
 		State.EARTHQUAKE:
-			_shake(delta, player_position)
+			_shake(delta)
 		State.COOLDOWN:
 			_state_timer -= delta
 			if _state_timer <= 0.0:
@@ -71,6 +71,11 @@ func earthquake_radius() -> float:
 ## Hacia dónde embiste, o cero si no está por hacerlo.
 func charge_direction() -> Vector2:
 	return _charge_direction if state == State.AIMING or state == State.CHARGING else Vector2.ZERO
+
+
+## Segundos que le quedan a lo que está haciendo.
+func time_left() -> float:
+	return maxf(0.0, _state_timer)
 
 
 func _walk(delta: float, player_position: Vector2) -> void:
@@ -101,17 +106,12 @@ func _aim(delta: float, player_position: Vector2) -> void:
 		_state_timer = GameConfig.BRUISER_CHARGE_DURATION
 
 
-func _charge(delta: float, player_position: Vector2) -> void:
+func _charge(delta: float) -> void:
 	_state_timer -= delta
 	position += _charge_direction * GameConfig.BRUISER_CHARGE_SPEED * delta
 	_animate_walk(_charge_direction, GameConfig.BRUISER_CHARGE_SPEED * delta * 0.6)
-	_dust_timer += delta
-	if _dust_timer >= DUST_TIME:
-		_dust_timer = 0.0
-		if effects != null:
-			effects.charge_dust(position + Vector2(0, figure.feet), _charge_direction)
-	if position.distance_to(player_position) < size:
-		_attack(GameConfig.BRUISER_CHARGE_DAMAGE)
+	_raise_dust(delta)
+	if _strike(GameConfig.BRUISER_CHARGE_DAMAGE, position, size):
 		_end_charge(0.8)
 	elif position != clamped_to_world(position):
 		if effects != null:
@@ -119,6 +119,14 @@ func _charge(delta: float, player_position: Vector2) -> void:
 		_end_charge(CRASH_TIME if _charges_left <= 1 else 0.2)
 	elif _state_timer <= 0.0:
 		_end_charge(0.4)
+
+
+func _raise_dust(delta: float) -> void:
+	_dust_timer += delta
+	if _dust_timer >= DUST_TIME:
+		_dust_timer = 0.0
+		if effects != null:
+			effects.charge_dust(position + Vector2(0, figure.feet), _charge_direction)
 
 
 func _end_charge(pause: float) -> void:
@@ -132,7 +140,7 @@ func _end_charge(pause: float) -> void:
 
 
 ## El golpe llega a la mitad de la animación.
-func _shake(delta: float, player_position: Vector2) -> void:
+func _shake(delta: float) -> void:
 	var before := _state_timer
 	_state_timer -= delta
 	var half := EARTHQUAKE_TIME / 2.0
@@ -141,8 +149,7 @@ func _shake(delta: float, player_position: Vector2) -> void:
 		_cracks_timer = CRACKS_TIME
 		if effects != null:
 			effects.earthquake(position, earthquake_radius())
-		if position.distance_to(player_position) <= earthquake_radius():
-			_attack(GameConfig.BRUISER_EARTHQUAKE_DAMAGE)
+		_strike(GameConfig.BRUISER_EARTHQUAKE_DAMAGE, position, earthquake_radius())
 	if _state_timer <= 0.0:
 		_rest(0.3)
 		_earthquake_cooldown = GameConfig.BRUISER_EARTHQUAKE_COOLDOWN
@@ -151,6 +158,32 @@ func _shake(delta: float, player_position: Vector2) -> void:
 func _rest(pause: float) -> void:
 	state = State.COOLDOWN
 	_state_timer = pause
+
+
+## Lo que está haciendo según el anfitrión: estado, segundos que le quedan y hacia dónde embiste.
+func mirror_state(new_state: State, time_left: float, angle: float) -> void:
+	# El terremoto se cuenta acá desde que empieza: si se corrigiera el reloj, el golpe podría verse dos veces
+	if new_state != State.EARTHQUAKE or state != State.EARTHQUAKE:
+		_state_timer = time_left
+	state = new_state
+	_charge_direction = Vector2.from_angle(angle) if state == State.AIMING or state == State.CHARGING else Vector2.ZERO
+
+
+func follow(delta: float, target: Vector2, blend: float) -> void:
+	super(delta, target, blend)
+	_cracks_timer -= delta
+	match state:
+		State.AIMING:
+			_state_timer -= delta
+		State.CHARGING:
+			_raise_dust(delta)
+		State.EARTHQUAKE:
+			_shake(delta)
+	queue_redraw()
+
+
+func _facing(way: Vector2) -> Vector2:
+	return _charge_direction if _charge_direction != Vector2.ZERO else way
 
 
 ## Altura local de la barra: encima de la cabeza y sin salirse del mapa por arriba.

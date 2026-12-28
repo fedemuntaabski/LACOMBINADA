@@ -55,15 +55,17 @@ class Copia:
         return resultados
 
 
-def simular(cantidad, cambios=None, avance=lambda hechas: None, conductores=("normal",), con_tiro=True):
+def simular(cantidad, cambios=None, avance=lambda hechas: None, conductores=("normal",), con_tiro=True, equipo=1):
     """Juega `cantidad` partidas con cada conductor y los cambios puestos. Devuelve {conductor: resumen}.
+
+    `equipo`: cuántas camionetas juegan juntas.
 
     Las semillas son siempre las mismas, para comparar dos balances con la misma suerte.
     """
     with Copia(cambios) as copia, ThreadPoolExecutor(A_LA_VEZ) as grupo:
         # El campo de tiro es corto: si hay un error en el código, salta acá y no después de diez minutos
         tiro = copia.correr("tiro", limite=40)[0]["tiro"] if con_tiro else {}
-        tareas = {grupo.submit(copia.correr, desde, min(TANDA, cantidad + 1 - desde), conductor): conductor
+        tareas = {grupo.submit(copia.correr, desde, min(TANDA, cantidad + 1 - desde), conductor, equipo): conductor
                   for conductor in conductores for desde in range(1, cantidad + 1, TANDA)}
         partidas, hechas = defaultdict(list), 0
         for tarea in as_completed(tareas):

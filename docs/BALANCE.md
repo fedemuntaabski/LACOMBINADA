@@ -4,6 +4,71 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Menos difícil, y en equipo (28 de diciembre de 2026)
+
+Fede encontró el juego demasiado difícil, y pidió poder jugar en equipo con una dificultad pensada para eso.
+
+### Jugando solo
+
+Lo que mataba no era la cantidad de zombis sino cuánto pega cada uno: al novato, más de la mitad del blindaje se lo sacaba el zombi rápido, y al normal, el Aplastador. La cantidad de zombis quedó igual.
+
+| | Antes | Ahora |
+|---|---:|---:|
+| Golpe del zombi rápido / lento | 10 / 21 | 6,5 / 14 |
+| Escupitajo / charco por segundo | 15 / 11 | 11 / 8 |
+| Daño que suman los zombis en cada oleada | 4 % | 3 % |
+| Aparece chatarra cada | 20 a 32 s | 14 a 22 s |
+| Blindaje que repara | 20 | 25 |
+| Aplastador: vida | 2300 | 1600 |
+| Aplastador: tocarlo / terremoto / embestida | 25 / 30 / 38 | 18 / 20 / 26 |
+| Infectador: vida | 7500 | 5500 |
+| Infectador: nube / poza / explosión al morir | 4 / 5 / 45 | 3 / 4 / 30 |
+| Cada vez que vuelve un jefe: vida / daño | × 2,2 / × 1,35 | × 2 / × 1,25 |
+
+Antes, 120 partidas por conductor; ahora, 200:
+
+| | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Oleada promedio | 3,8 → 5,2 | 8,8 → 16,7 | 8,3 → 13,5 |
+| Pierden antes del primer jefe | 59 % → 20 % | 2 % → 0 % | 2 % → 1 % |
+| Le ganan al primer jefe | 0 % → 23 % | 50 % → 78 % | 51 % → 76 % |
+| Le ganan al segundo | – → 42 % | 72 % → 80 % | 33 % → 61 % |
+
+Los porcentajes de cada jefe son sobre los que llegaron a pelearlo. Si ahora queda fácil, lo primero para subir es `FAST_ZOMBIE_DAMAGE`.
+
+### En equipo
+
+Todo está en la sección "En equipo" de `game_config.gd`, y el tamaño de la arena en `scripts/world/arena.gd`.
+
+| | 1 | 2 | 3 | 4 |
+|---|---:|---:|---:|---:|
+| Arena | 1792 × 1008 | 1792 × 1416 | 2584 × 1416 | 2584 × 1824 |
+| Superficie, comparada con la de uno | | × 1,4 | × 2 | × 2,6 |
+| Zombis por oleada, y experiencia para subir de nivel | | × 1,75 | × 2,5 | × 3,25 |
+| Vida que suman los zombis en cada oleada, de más | | 3 % | 6 % | 9 % |
+| Vida de los jefes | | × 2 | × 3 | × 4 |
+| Zombis a la vez, como máximo | 140 | 170 | 170 | 170 |
+
+- **La experiencia es de todos.** Lo que junta uno suma para el equipo entero, y suben de nivel juntos. Como hay más zombis, cada nivel pide más en la misma proporción: se sube al mismo ritmo que jugando solo.
+- Con más camionetas aparecen más bidones y chatarra.
+- A una caída se la levanta quedándose cerca 4 segundos, y vuelve con el 40 % del blindaje.
+
+Partidas de hasta 12 minutos, 24 por conductor con dos camionetas y 12 con tres y con cuatro. Son pocas: sirven para ver que no haya nada roto, no para diferencias chicas.
+
+| Le ganan al jefe 1 / al jefe 2 | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Solo | 23 % / 42 % | 78 % / 80 % | 76 % / 61 % |
+| Dos | 62 % / 46 % | 100 % / 96 % | 92 % / 73 % |
+| Tres | 91 % / 70 % | 100 % / 100 % | 100 % / 92 % |
+| Cuatro | 83 % / 80 % | 100 % / 100 % | 100 % / 83 % |
+
+**En equipo sigue siendo más fácil que solo**, sobre todo para el novato, porque los compañeros se levantan entre ellos. Los conductores automáticos van siempre a ayudar; las personas no tanto. Para endurecerlo, `COOP_WAVE_HEALTH` (los zombis de las últimas oleadas) o `COOP_ENEMIES` (cuántos vienen).
+
+Lo que se probó y no quedó:
+
+- El 60 % más de zombis por compañero, en la arena de siempre: dos camionetas normales llegaban en promedio a la oleada 29.
+- El doble de zombis por compañero, con cuatro novatos: la mitad perdía antes del primer jefe, tapada por la primera oleada.
+
 ## Primero las armas (28 de diciembre de 2026)
 
 Fede pidió que las especiales de la camioneta (paragolpes, electroimán, escape en llamas y las demás) no salgan tan seguido, que las armas tengan prioridad siempre y que entren tres en vez de cuatro.

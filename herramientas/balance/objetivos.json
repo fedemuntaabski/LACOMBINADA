@@ -1,13 +1,13 @@
 {
   "metas": {
-    "novato": {"oleada_media": [4.5, 1.0], "temprano": [35, 10]},
-    "normal": {"oleada_media": [9, 1.0], "temprano": [5, 5], "jefes.5.segundos": [50, 8], "jefes.5.vencido": [60, 12]},
-    "experto": {"oleada_media": [11, 1.5], "jefes.10.segundos": [50, 10], "jefes.10.vencido": [45, 15]}
+    "novato": {"oleada_media": [5.5, 1.0], "temprano": [18, 8], "jefes.5.vencido": [25, 10]},
+    "normal": {"oleada_media": [15, 2.0], "temprano": [2, 3], "jefes.5.segundos": [35, 8], "jefes.5.vencido": [78, 8]},
+    "experto": {"oleada_media": [14, 2.0], "jefes.10.segundos": [35, 10], "jefes.10.vencido": [62, 12]}
   },
   "valores": {
-    "FAST_ZOMBIE_DAMAGE": [8, 13],
-    "SLOW_ZOMBIE_DAMAGE": [21, 28],
-    "SPITTER_PROJECTILE_DAMAGE": [14, 20],
+    "FAST_ZOMBIE_DAMAGE": [5, 10],
+    "SLOW_ZOMBIE_DAMAGE": [11, 21],
+    "SPITTER_PROJECTILE_DAMAGE": [8, 15],
     "WAVE_BASE_ENEMIES": [10, 20],
     "WAVE_ENEMY_INCREMENT": [7, 13],
     "ENEMY_SPAWN_INTERVAL": [0.22, 0.38],

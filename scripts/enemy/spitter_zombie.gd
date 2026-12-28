@@ -40,6 +40,21 @@ func step(delta: float, player_position: Vector2) -> void:
 		walked = speed * delta
 	_animate_walk(player_position - position, walked)
 	_clamp_to_world()
+	_refresh_bar()
+
+
+## Escupió en la computadora del anfitrión.
+func mirror_spit() -> void:
+	_fire_timer = 0.0
+
+
+func follow(delta: float, target: Vector2, blend: float) -> void:
+	super(delta, target, blend)
+	_fire_timer += delta
+	_refresh_bar()
+
+
+func _refresh_bar() -> void:
 	# La barra de carga crece de a un píxel: no hace falta redibujar en cada cuadro
 	var pixels := int(minf(_fire_timer / GameConfig.SPITTER_FIRE_RATE, 1.0) * size)
 	if pixels != _bar_pixels:

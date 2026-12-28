@@ -50,6 +50,16 @@ func step(delta: float, player_position: Vector2) -> void:
 	_move_towards(target, delta)
 	_clamp_to_world()
 	_animate_walk(target - position, speed * delta)
+	_raise_motes(delta)
+
+
+func follow(delta: float, target: Vector2, blend: float) -> void:
+	super(delta, target, blend)
+	_time += delta
+	_raise_motes(delta)
+
+
+func _raise_motes(delta: float) -> void:
 	_mote_timer += delta
 	if _mote_timer >= MOTE_TIME:
 		_mote_timer = 0.0

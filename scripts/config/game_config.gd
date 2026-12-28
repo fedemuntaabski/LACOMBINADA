@@ -44,13 +44,13 @@ const FUEL_INITIAL_SPAWN := 2
 # ---------- LOOT - CHATARRA
 
 ## Cantidad de salud que restaura cada item de chatarra
-const SCRAP_HEAL_AMOUNT := 20.0
+const SCRAP_HEAL_AMOUNT := 25.0
 ## Tamaño del item de chatarra en píxeles
 const SCRAP_SIZE := 22
 ## Intervalo mínimo de spawn de chatarra (segundos)
-const SCRAP_SPAWN_INTERVAL_MIN := 20.0
+const SCRAP_SPAWN_INTERVAL_MIN := 14.0
 ## Intervalo máximo de spawn de chatarra (segundos)
-const SCRAP_SPAWN_INTERVAL_MAX := 32.0
+const SCRAP_SPAWN_INTERVAL_MAX := 22.0
 ## Cantidad máxima de items de chatarra en el mapa
 const SCRAP_MAX_ON_MAP := 2
 ## Cantidad inicial de chatarra en el mapa
@@ -83,7 +83,7 @@ const FAST_ZOMBIE_HEALTH := 30.0
 ## Tamaño del zombie rápido
 const FAST_ZOMBIE_SIZE := 24
 ## Daño del zombie rápido al jugador
-const FAST_ZOMBIE_DAMAGE := 10.0
+const FAST_ZOMBIE_DAMAGE := 6.5
 
 # ---------- ENEMIGOS - ZOMBIE LENTO
 
@@ -94,7 +94,7 @@ const SLOW_ZOMBIE_HEALTH := 100.0
 ## Tamaño del zombie lento
 const SLOW_ZOMBIE_SIZE := 36
 ## Daño del zombie lento al jugador
-const SLOW_ZOMBIE_DAMAGE := 21.0
+const SLOW_ZOMBIE_DAMAGE := 14.0
 
 # ---------- ENEMIGOS - ZOMBIE EXPLOSIVO
 
@@ -122,7 +122,7 @@ const SPITTER_ZOMBIE_SIZE := 28
 ## Daño del zombie escupidor por contacto
 const SPITTER_ZOMBIE_DAMAGE := 11.0
 ## Daño del proyectil de ácido
-const SPITTER_PROJECTILE_DAMAGE := 15.0
+const SPITTER_PROJECTILE_DAMAGE := 11.0
 ## Velocidad del proyectil de ácido
 const SPITTER_PROJECTILE_SPEED := 180.0
 ## Rango de disparo del escupidor
@@ -134,7 +134,7 @@ const SPITTER_PUDDLE_RADIUS := 35.0
 ## Duración del charco corrosivo (segundos)
 const SPITTER_PUDDLE_DURATION := 4.0
 ## Daño por segundo del charco corrosivo
-const SPITTER_PUDDLE_DAMAGE := 11.0
+const SPITTER_PUDDLE_DAMAGE := 8.0
 
 # ---------- ENEMIGOS - ZOMBIE BUFFER (WAR CRIER)
 
@@ -393,7 +393,7 @@ const WAVE_HEALTH_SCALING := 1.06
 ## Factor de escalado de velocidad de enemigos por oleada
 const WAVE_SPEED_SCALING := 1.01
 ## Factor de escalado de daño de enemigos por oleada
-const WAVE_DAMAGE_SCALING := 1.04
+const WAVE_DAMAGE_SCALING := 1.03
 ## Factor de escalado de XP de enemigos por oleada
 const WAVE_XP_SCALING := 1.06
 
@@ -407,9 +407,9 @@ const LEVEL_UP_FUEL_BONUS := 5.0
 ## Cada cuántas oleadas vuelve cada jefe
 const BOSS_REPEAT_WAVES := 10
 ## Cuánto se multiplica la vida de un jefe cada vez que vuelve
-const BOSS_REPEAT_HEALTH := 2.2
+const BOSS_REPEAT_HEALTH := 2.0
 ## Cuánto se multiplica el daño de un jefe cada vez que vuelve
-const BOSS_REPEAT_DAMAGE := 1.35
+const BOSS_REPEAT_DAMAGE := 1.25
 ## Con qué parte de la vida un jefe se enfurece (0.5 = la mitad)
 const BOSS_FURY_HEALTH := 0.5
 ## Cuánto más rápido camina un jefe furioso
@@ -420,23 +420,23 @@ const BOSS_FURY_HELP := 8
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
 ## Salud del Aplastador (muy alta)
-const BRUISER_BOSS_HEALTH := 2300.0
+const BRUISER_BOSS_HEALTH := 1600.0
 ## Velocidad del Aplastador (baja-media)
 const BRUISER_BOSS_SPEED := 80.0
 ## Tamaño del Aplastador
 const BRUISER_BOSS_SIZE := 74
 ## Daño por contacto del Aplastador (alto)
-const BRUISER_BOSS_CONTACT_DAMAGE := 25.0
+const BRUISER_BOSS_CONTACT_DAMAGE := 18.0
 ## Radio del golpe de terremoto
 const BRUISER_EARTHQUAKE_RADIUS := 150.0
 ## Daño del golpe de terremoto
-const BRUISER_EARTHQUAKE_DAMAGE := 30.0
+const BRUISER_EARTHQUAKE_DAMAGE := 20.0
 ## Cooldown del golpe de terremoto (segundos)
 const BRUISER_EARTHQUAKE_COOLDOWN := 3.0
 ## Velocidad de la carga frontal
 const BRUISER_CHARGE_SPEED := 620.0
 ## Daño de la carga frontal
-const BRUISER_CHARGE_DAMAGE := 38.0
+const BRUISER_CHARGE_DAMAGE := 26.0
 ## Duración de la carga (segundos)
 const BRUISER_CHARGE_DURATION := 1.3
 ## Cooldown de la carga (segundos)
@@ -455,7 +455,7 @@ const BRUISER_BOSS_WAVE := 5
 # ---------- JEFE - EL INFECTADOR (INFECTOR)
 
 ## Salud del Infectador (media-alta)
-const INFECTOR_BOSS_HEALTH := 7500.0
+const INFECTOR_BOSS_HEALTH := 5500.0
 ## Velocidad del Infectador (media)
 const INFECTOR_BOSS_SPEED := 58.0
 ## Tamaño del Infectador
@@ -465,7 +465,7 @@ const INFECTOR_BOSS_CONTACT_DAMAGE := 16.0
 ## Radio de la nube tóxica periódica
 const INFECTOR_TOXIC_CLOUD_RADIUS := 100.0
 ## Daño de la nube tóxica en cada tick
-const INFECTOR_TOXIC_CLOUD_DAMAGE := 4.0
+const INFECTOR_TOXIC_CLOUD_DAMAGE := 3.0
 ## Intervalo de tick de la nube tóxica (segundos)
 const INFECTOR_TOXIC_TICK_RATE := 0.5
 ## Radio de la bomba química
@@ -473,7 +473,7 @@ const INFECTOR_CHEMICAL_BOMB_RADIUS := 70.0
 ## Duración de la poza tóxica (segundos)
 const INFECTOR_TOXIC_POOL_DURATION := 6.0
 ## Daño de la poza tóxica en cada tick
-const INFECTOR_TOXIC_POOL_DAMAGE := 5.0
+const INFECTOR_TOXIC_POOL_DAMAGE := 4.0
 ## Cooldown de la bomba química (segundos)
 const INFECTOR_BOMB_COOLDOWN := 2.6
 ## Desde cuán lejos tira bombas químicas
@@ -489,11 +489,32 @@ const INFECTOR_HELP_COUNT := 4
 ## Radio de la explosión final al morir
 const INFECTOR_DEATH_EXPLOSION_RADIUS := 140.0
 ## Daño de la explosión final
-const INFECTOR_DEATH_EXPLOSION_DAMAGE := 45.0
+const INFECTOR_DEATH_EXPLOSION_DAMAGE := 30.0
 ## XP otorgado por el Infectador
 const XP_INFECTOR_BOSS := 750
 ## Primera oleada en la que aparece el Infectador
 const INFECTOR_BOSS_WAVE := 10
+
+# ---------- EN EQUIPO
+
+## Zombis de más por cada compañero (0.75 = con dos camionetas vienen 75 % más)
+const COOP_ENEMIES := 0.75
+## Cuánto más se endurecen los zombis en cada oleada por cada compañero (0.03 = 3 % más de vida por oleada)
+const COOP_WAVE_HEALTH := 0.03
+## Tope de zombis a la vez en equipo: la arena es más grande
+const COOP_MAX_ENEMIES := 170
+## Vida de más de los jefes por cada compañero (1.0 = con dos camionetas, el doble)
+const COOP_BOSS_HEALTH := 1.0
+## Desde qué distancia se levanta a un compañero caído
+const COOP_REPAIR_REACH := 150.0
+## Cuánto hay que quedarse cerca para levantarlo (segundos)
+const COOP_REPAIR_TIME := 4.0
+## Con qué parte del blindaje vuelve (0.4 = 40 %)
+const COOP_REPAIR_HEALTH := 0.4
+## Cuánto tiempo no recibe daño recién levantado (segundos)
+const COOP_REPAIR_GRACE := 2.0
+## Cuánto tiempo hay para elegir una mejora jugando en equipo (segundos)
+const COOP_CHOICE_TIME := 15.0
 
 # ---------- EFECTOS VISUALES (VFX)
 

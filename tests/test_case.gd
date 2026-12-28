@@ -29,7 +29,8 @@ func create_player(center: Vector2) -> Player:
 
 func create_manager(player: Player = null) -> EnemyManager:
 	var manager := EnemyManager.new()
-	manager.player = player
+	if player != null:
+		manager.players.append(player)
 	manager.spawn_enabled = false
 	add_child(manager)
 	return manager

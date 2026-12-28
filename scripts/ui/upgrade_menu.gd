@@ -13,6 +13,9 @@ const RISE := 46.0
 const STAGGER := 0.2
 const GRAY := Color(180 / 255.0, 180 / 255.0, 180 / 255.0)
 
+## Segundos para elegir. Al terminarse queda la marcada. Jugando solo no hay apuro.
+var time_left := INF
+
 var _options: Array[UpgradeOption] = []
 var _selected := 0
 var _level := 0
@@ -38,6 +41,12 @@ func open(options: Array[UpgradeOption], new_level: int) -> void:
 
 func _process(delta: float) -> void:
 	super(delta)
+	if is_finite(time_left):
+		# La animación se apaga sola al terminar, y con ella este reloj
+		set_process(true)
+		time_left -= delta
+		if visible and time_left <= 0.0:
+			choose_selected()
 	_redraw()
 
 
@@ -59,8 +68,13 @@ func handle_key(key: Key) -> void:
 	queue_redraw()
 
 
+func choose_selected() -> void:
+	_choose(_selected)
+
+
 func _choose(index: int) -> void:
 	hide()
+	time_left = INF
 	option_chosen.emit(_options[index])
 
 
@@ -76,6 +90,8 @@ func _draw() -> void:
 	DrawUtil.text_centered(self, Fonts.impact, 643, 133, "¡SUBISTE DE NIVEL!", 50, Color.BLACK)
 	DrawUtil.text_centered(self, Fonts.impact, 640, 130, "¡SUBISTE DE NIVEL!", 50, GameHUD.AMBER)
 	DrawUtil.text_centered(self, Fonts.plate, 640, 178, "NIVEL %d" % _level, 26, GameHUD.BONE)
+	if is_finite(time_left):
+		DrawUtil.text_centered(self, Fonts.plate, 640, 530, "TODO EL EQUIPO ESTÁ ELIGIENDO · %d" % maxi(0, ceili(time_left)), 22, GameHUD.AMBER)
 	DrawUtil.text_centered(self, Fonts.italic, 640, 214, "Elegí con ← → o A/D y ENTER, o directamente con 1, 2 y 3", 15, GRAY)
 	for i in _options.size():
 		_draw_card(i, _corner(i))

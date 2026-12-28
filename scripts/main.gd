@@ -7,6 +7,8 @@ var _screen: Screen
 ## El fondo de los menús: queda puesto al pasar de uno a otro.
 var _backdrop: Backdrop
 var _game: Game
+## El equipo conectado, mientras se juega o se espera en la sala.
+var _session: CoopSession
 var _debug := DebugTools.new()
 var _curtain := Curtain.new()
 
@@ -20,6 +22,12 @@ func _ready() -> void:
 		# Sin una imagen intermedia: ahorra memoria de video y una copia de la pantalla por cuadro
 		RenderingServer.viewport_set_render_direct_to_screen(get_viewport().get_viewport_rid(), true)
 	_show_main_menu()
+	# Abrió el juego con un enlace de invitación
+	if WebLink.is_available():
+		var code := WebLink.new().invitation()
+		if not code.is_empty():
+			_show_lobby()
+			_session.join_room(code)
 
 
 ## En los menús y en pausa solo se dibuja cuando algo cambia: ahorra batería.
@@ -33,7 +41,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _screen != null:
 		if not event.echo:
 			_screen.handle_key(event.keycode)
-	elif _debug.handle_event(event):
+	elif _session == null and _debug.handle_event(event):
 		_game.input_blocked = _debug.console.visible
 	elif not event.echo:
 		_game.handle_key(event.keycode)
@@ -64,10 +72,12 @@ func _close_menus() -> void:
 
 func _show_main_menu() -> void:
 	_end_game()
+	_end_session()
 	Sound.stop_effects()
 	Sound.play_menu_music()
 	var menu := MainMenu.new()
 	menu.play_requested.connect(_curtain.change.bind(_start_game))
+	menu.team_requested.connect(_show_lobby)
 	menu.instructions_requested.connect(func() -> void: _open_screen(InstructionsScreen.new(), _show_main_menu))
 	menu.options_requested.connect(func() -> void: _open_screen(OptionsScreen.new(), _show_main_menu))
 	menu.credits_requested.connect(func() -> void: _open_screen(CreditsScreen.new(), _show_main_menu))
@@ -78,12 +88,54 @@ func _show_main_menu() -> void:
 func _start_game() -> void:
 	_close_menus()
 	_end_game()
+	Arena.fit(_session.crew.size() if _session != null else 1)
 	_game = GAME_SCENE.instantiate()
-	_game.restart_requested.connect(_curtain.change.bind(_start_game))
+	if _session != null:
+		_game.session = _session
+		_game.crew = _session.crew.duplicate()
+		_game.my_slot = _session.slot
+		_game.restart_requested.connect(_restart_team)
+	else:
+		_game.restart_requested.connect(_curtain.change.bind(_start_game))
 	_game.menu_requested.connect(_curtain.change.bind(_return_to_menu))
 	_game.options_requested.connect(_show_options_from_game)
 	add_child(_game)
-	_debug.game = _game
+	# La consola cambiaría la partida de los demás
+	_debug.game = _game if _session == null else null
+
+
+## La sala de espera. Si ya había un equipo (se cortó la conexión), muestra qué pasó.
+func _show_lobby() -> void:
+	_end_game()
+	Sound.stop_effects()
+	Sound.play_menu_music()
+	if _session == null:
+		_session = CoopSession.new(WebLink.new())
+		_session.started.connect(_curtain.change.bind(_start_game))
+		_session.closed.connect(_on_session_closed)
+		add_child(_session)
+	_open_screen(LobbyScreen.new(_session), _show_main_menu)
+
+
+## La revancha, con los que quedan. Si se fueron todos, a buscar otros.
+func _restart_team() -> void:
+	if _session.crew.size() > 1:
+		_session.start()
+	else:
+		_session.leave()
+		_curtain.change(_show_lobby)
+
+
+func _on_session_closed() -> void:
+	if _game != null:
+		_curtain.change(_show_lobby)
+
+
+func _end_session() -> void:
+	if _session != null:
+		_session.leave()
+		_session.queue_free()
+		_session = null
 
 
 func _end_game() -> void:

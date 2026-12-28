@@ -7,10 +7,11 @@ description: Probar La Combinada, medir velocidad, memoria y peso, exportarla pa
 
 | Qué | Orden | Tarda |
 |---|---|---|
-| **Pruebas**, balance y clases que faltan en la web | `python herramientas/probar.py` | 3 segundos |
+| **Pruebas**, balance y clases que faltan en la web | `python herramientas/probar.py` | 8 segundos |
 | **Fotos**, y cuánto cambió cada una | `python herramientas/fotos.py [nombres]` | 9 segundos todas |
 | **Velocidad y memoria** en el navegador, con la placa de verdad | `python herramientas/medir.py` | un minuto |
 | Qué parte de la lógica tarda (en Windows, no en la web) | `python herramientas/medir.py motor` | 5 segundos |
+| **Jugar en equipo** con varios navegadores conectados de verdad (necesita internet) | `python herramientas/equipo.py 4` | un minuto |
 | **Exportar** y ver cuánto pesa | `python herramientas/exportar.py web` | 10 segundos |
 
 `probar.py` corre solo al terminar cada respuesta si cambió algo del juego (`.claude/settings.json`). Una prueba suelta: `$G --headless --path . res://tests/tests.tscn -- test_game.gd`, donde `G` es el Godot de `herramientas/oculto.py`.
@@ -25,6 +26,10 @@ Para jugarlo a mano, levantá la configuración `web` de `.claude/launch.json` (
 4. Una diferencia de menos del 10 % en los tiempos es ruido. Repetila antes de creerle.
 
 **Si el cambio es solo para que ande más rápido, el juego tiene que dar exactamente lo mismo.** `python herramientas/balance simular` usa semillas fijas: con el código viejo y el nuevo, las partidas tienen que salir idénticas.
+
+## La red
+
+`tests/test_coop.gd` juega con hasta cuatro computadoras de mentira, con demora y mensajes perdidos, e imprime cuánto viaja en el peor caso. Corre con las demás pruebas. `equipo.py` prueba lo que eso no puede: encontrarse por internet, los navegadores y la pestaña tapada. Si falla con `sin_servidor`, puede ser que las carteleras públicas de `web/red.js` estén caídas.
 
 ## Dónde mirar si anda lento
 

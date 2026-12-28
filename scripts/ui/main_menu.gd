@@ -3,6 +3,7 @@ extends Screen
 ## Menú principal.
 
 signal play_requested
+signal team_requested
 signal instructions_requested
 signal options_requested
 signal credits_requested
@@ -11,7 +12,7 @@ signal exit_requested
 const BUTTON_SIZE := Vector2(300, 60)
 const BUTTON_SPACING := 15.0
 
-var _labels: Array[String] = ["Jugar", "Instrucciones", "Opciones", "Créditos", "Salir"]
+var _labels: Array[String] = ["Jugar", "Jugar en equipo", "Instrucciones", "Opciones", "Créditos", "Salir"]
 var _hovered := -1
 
 
@@ -19,7 +20,10 @@ func _init() -> void:
 	super()
 	# Una página web no se puede cerrar desde el juego
 	if OS.has_feature("web"):
-		_labels.pop_back()
+		_labels.erase("Salir")
+	else:
+		# Las conexiones las hace el navegador
+		_labels.erase("Jugar en equipo")
 
 
 func handle_key(_key: Key) -> void:
@@ -45,16 +49,19 @@ func _gui_input(event: InputEvent) -> void:
 			_hovered = hovered
 			queue_redraw()
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		match _button_at(event.position):
-			0:
+		var pressed := _button_at(event.position)
+		match _labels[pressed] if pressed >= 0 else "":
+			"Jugar":
 				play_requested.emit()
-			1:
+			"Jugar en equipo":
+				team_requested.emit()
+			"Instrucciones":
 				instructions_requested.emit()
-			2:
+			"Opciones":
 				options_requested.emit()
-			3:
+			"Créditos":
 				credits_requested.emit()
-			4:
+			"Salir":
 				exit_requested.emit()
 
 

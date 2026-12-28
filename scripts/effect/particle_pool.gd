@@ -32,7 +32,7 @@ func _init(capacity: int) -> void:
 	multimesh.mesh = _square()
 	multimesh.instance_count = capacity
 	# Sin esto Godot recorre todas las partículas en cada cuadro para calcular cuánto ocupan
-	multimesh.custom_aabb = AABB(Vector3(-1000, -1000, -1), Vector3(GameConfig.WORLD_WIDTH + 2000, GameConfig.WORLD_HEIGHT + 2000, 2))
+	multimesh.custom_aabb = AABB(Vector3(-1000, -1000, -1), Vector3(Arena.size.x + 2000, Arena.size.y + 2000, 2))
 	_rid = multimesh.get_rid()
 	_shader.shader = SHADER
 	material = _shader

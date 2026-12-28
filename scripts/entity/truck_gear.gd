@@ -16,6 +16,8 @@ const JUMP_REACH := 170.0
 var player: Player
 var enemies: EnemyManager
 var effects: EffectLayer
+## En la computadora de un invitado la chapa la maneja el anfitrión.
+var mirrored := false
 
 ## Lugar de cada fuego (x, y) y segundos que le quedan (z), del más viejo al más nuevo.
 var _fires := PackedVector3Array()
@@ -26,7 +28,7 @@ var _struck: Array[Enemy] = []
 
 
 func step(delta: float) -> void:
-	if player.has_special(UpgradeOption.Type.VEHICLE_SHIELD):
+	if player.has_special(UpgradeOption.Type.VEHICLE_SHIELD) and not mirrored:
 		_step_shield(delta)
 	if player.has_special(UpgradeOption.Type.VEHICLE_FIRE_TRAIL):
 		_step_fires(delta)

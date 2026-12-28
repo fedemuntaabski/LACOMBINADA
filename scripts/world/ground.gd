@@ -9,24 +9,49 @@ const SMOOTH_TILE := preload("res://assets/img/asfalto.png")
 const BROKEN_TILE := preload("res://assets/img/asfalto_roto.png")
 const WORLD_MAP := preload("res://assets/img/luces.png")
 const SHADER := preload("res://shaders/ground.gdshader")
-const SIZE := Vector2(GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT)
-const SECTORS := Vector2i(3, 2)
+const SECTOR := Vector2(600, 504)
 
 const BAY_WIDTH := 90.0
 const BAY_DEPTH := 125.0
 const BAYS := 6
 const LINE_WIDTH := 7.0
-## Esquina izquierda y altura central de cada bloque de cocheras.
-const BLOCKS: Array[Vector2] = [Vector2(230, 300), Vector2(230, 708), Vector2(1022, 300), Vector2(1022, 708)]
+## Esquina izquierda y altura central del primer bloque de cocheras. Los demás van cada `Arena.BLOCK`.
+const FIRST_BLOCK := Vector2(230, 300)
 const CURB_DEPTH := 48.0
 
+## Tamaño del mapa, y dónde van las cocheras, las calles que suben y las que cruzan.
+var _size := Vector2.ZERO
+var _blocks: Array[Vector2] = []
+var _avenues: Array[float] = []
+var _streets: Array[float] = []
+var _rows := 0
+var _sector_count := Vector2i.ZERO
 ## Lo que hay que dibujar en cada sector: [región, transformación, tamaño, color].
 var _sectors: Array[Array] = []
 
 
-func _init() -> void:
-	for i in SECTORS.x * SECTORS.y:
+func _init(arena := Arena.size) -> void:
+	_size = arena
+	var columns := 2 + roundi((arena.x - Arena.SOLO.x) / Arena.BLOCK.x)
+	_rows = 2 + roundi((arena.y - Arena.SOLO.y) / Arena.BLOCK.y)
+	for column in columns:
+		for row in _rows:
+			_blocks.append(FIRST_BLOCK + Vector2(column, row) * Arena.BLOCK)
+	for i in columns - 1:
+		_avenues.append(Arena.SOLO.x / 2.0 + i * Arena.BLOCK.x)
+	for i in _rows - 1:
+		_streets.append(Arena.SOLO.y / 2.0 + i * Arena.BLOCK.y)
+	_sector_count = Vector2i((arena / SECTOR).ceil())
+	for i in _sector_count.x * _sector_count.y:
 		_sectors.append([])
+
+
+## Los shaders que pintan según el lugar del mapa (el piso y la noche) usan la misma imagen.
+static func set_world_map(shader: ShaderMaterial, arena: Vector2) -> void:
+	shader.set_shader_parameter("world_map", WORLD_MAP)
+	shader.set_shader_parameter("world_size", arena)
+	shader.set_shader_parameter("map_size", Arena.SOLO)
+	shader.set_shader_parameter("block_size", Arena.BLOCK)
 
 
 func _ready() -> void:
@@ -35,11 +60,10 @@ func _ready() -> void:
 	var material_ := ShaderMaterial.new()
 	material_.shader = SHADER
 	material_.set_shader_parameter("broken", BROKEN_TILE)
-	material_.set_shader_parameter("world_map", WORLD_MAP)
-	material_.set_shader_parameter("world_size", SIZE)
+	set_world_map(material_, _size)
 	asphalt.material = material_
 	asphalt.draw.connect(func() -> void:
-		asphalt.draw_texture_rect_region(SMOOTH_TILE, Rect2(Vector2.ZERO, SIZE), Rect2(Vector2.ZERO, SIZE)))
+		asphalt.draw_texture_rect_region(SMOOTH_TILE, Rect2(Vector2.ZERO, _size), Rect2(Vector2.ZERO, _size)))
 	add_child(asphalt)
 	_place_wear()
 	_place_paint()
@@ -59,8 +83,8 @@ func _draw_sector(sector: Node2D, decals: Array) -> void:
 
 ## Apoya una imagen con el centro en `center`, girada `degrees`.
 func _put(region: Rect2, center: Vector2, degrees := 0.0, scale_ := Vector2.ONE, alpha := 1.0) -> void:
-	var sector := (center / SIZE * Vector2(SECTORS)).floor().clamp(Vector2.ZERO, Vector2(SECTORS - Vector2i.ONE))
-	_sectors[int(sector.y) * SECTORS.x + int(sector.x)].append(
+	var sector := (center / _size * Vector2(_sector_count)).floor().clamp(Vector2.ZERO, Vector2(_sector_count - Vector2i.ONE))
+	_sectors[int(sector.y) * _sector_count.x + int(sector.x)].append(
 			[region, Transform2D(deg_to_rad(degrees), center), region.size * scale_, Color(1, 1, 1, alpha)])
 
 
@@ -74,31 +98,59 @@ func _line(from: Vector2, to: Vector2, yellow := false) -> void:
 
 
 func _place_paint() -> void:
-	for corner in BLOCKS:
+	for corner in _blocks:
 		_line(corner, corner + Vector2(BAY_WIDTH * BAYS, 0))
 		for i in BAYS + 1:
 			var x := corner.x + i * BAY_WIDTH
 			_line(Vector2(x, corner.y - BAY_DEPTH), Vector2(x, corner.y + BAY_DEPTH), i % 3 == 1)
-	for i in 7:
-		_line(Vector2(896, 155 + i * 110), Vector2(896, 215 + i * 110), true)
-	for x: float in [139.0, 1653.0]:
-		_put(GroundAtlas.RAYADO, Vector2(x, 504), 0.0, Vector2(1, 0.9), 0.8)
-	var arrows: Array[Vector3] = [
-		Vector3(806, 240, 0), Vector3(986, 240, 180), Vector3(806, 790, 0), Vector3(986, 790, 180), Vector3(139, 280, 180), Vector3(139, 730, 180),
-		Vector3(1653, 280, 0), Vector3(1653, 730, 0), Vector3(340, 504, 90), Vector3(660, 504, 90), Vector3(1140, 504, 90), Vector3(1430, 504, 90),
-	]
+	for avenue in _avenues:
+		for i in floori((_size.y - 238.0) / 110.0):
+			_line(Vector2(avenue, 155 + i * 110), Vector2(avenue, 215 + i * 110), true)
+	for street in _streets:
+		_put(GroundAtlas.RAYADO, Vector2(139, street), 0.0, Vector2(1, 0.9), 0.8)
+		_put(GroundAtlas.RAYADO, Vector2(_size.x - 139, street), 0.0, Vector2(1, 0.9), 0.8)
+	_place_arrows()
+	for avenue in _avenues:
+		for street in _streets:
+			_put(GroundAtlas.PARE, Vector2(avenue - 90, street + 116))
+			_put(GroundAtlas.PARE, Vector2(avenue + 90, street - 112), 180)
+		_put(GroundAtlas.SALIDA, Vector2(avenue, _size.y - 88))
+		_put(GroundAtlas.SALIDA, Vector2(avenue, 88), 180)
+
+
+## Lugar (x, y) y grados (z) de cada flecha.
+func _place_arrows() -> void:
+	var arrows: Array[Vector3] = []
+	for avenue in _avenues:
+		for row in _rows:
+			var y := _arrow_height(row, 240, 218)
+			arrows.append(Vector3(avenue - 90, y, 0))
+			arrows.append(Vector3(avenue + 90, y, 180))
+	for row in _rows:
+		arrows.append(Vector3(139, _arrow_height(row, 280, 278), 180))
+	for row in _rows:
+		arrows.append(Vector3(_size.x - 139, _arrow_height(row, 280, 278), 0))
+	for street in _streets:
+		for i in _avenues.size() + 1:
+			var x := FIRST_BLOCK.x + i * Arena.BLOCK.x
+			arrows.append(Vector3(x + (118 if i else 110), street, 90))
+			arrows.append(Vector3(x + (408 if i else 430), street, 90))
 	for i in arrows.size():
 		_put(GroundAtlas.FLECHA_A if i % 3 else GroundAtlas.FLECHA_B, Vector2(arrows[i].x, arrows[i].y), arrows[i].z, Vector2(0.9, 0.9))
-	_put(GroundAtlas.PARE, Vector2(806, 620))
-	_put(GroundAtlas.PARE, Vector2(986, 392), 180)
-	_put(GroundAtlas.SALIDA, Vector2(896, 920))
-	_put(GroundAtlas.SALIDA, Vector2(896, 88), 180)
+
+
+## La primera y la última van a esa distancia del borde; las del medio, a la altura de las cocheras.
+func _arrow_height(row: int, from_top: float, from_bottom: float) -> float:
+	if row == 0:
+		return from_top
+	return _size.y - from_bottom if row == _rows - 1 else FIRST_BLOCK.y + row * Arena.BLOCK.y
 
 
 ## Grietas, aceite, frenadas y sangre: siempre en el mismo lugar.
 func _place_wear() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 77
+	var area := _size.x * _size.y / (Arena.SOLO.x * Arena.SOLO.y)
 	var kinds: Array[Array] = [
 		[13, [GroundAtlas.GRIETA_A, GroundAtlas.GRIETA_B, GroundAtlas.GRIETA_C], 0.8, 1.5, 0.75],
 		[10, [GroundAtlas.ACEITE_A, GroundAtlas.ACEITE_B], 0.5, 1.3, 0.8],
@@ -106,36 +158,41 @@ func _place_wear() -> void:
 		[7, [GroundAtlas.SANGRE_A, GroundAtlas.SANGRE_B, GroundAtlas.SANGRE_C], 0.6, 1.25, 0.8],
 	]
 	for kind in kinds:
-		for i in kind[0]:
-			var center := Vector2(random.randf_range(120, SIZE.x - 120), random.randf_range(120, SIZE.y - 120))
+		for i in roundi(kind[0] * area):
+			var center := Vector2(random.randf_range(120, _size.x - 120), random.randf_range(120, _size.y - 120))
 			var stretch := Vector2(random.randf_range(kind[2], kind[3]), random.randf_range(kind[2], kind[3]))
 			_put(kind[1][random.randi() % kind[1].size()], center, random.randf_range(0, 360), stretch, kind[4] * random.randf_range(0.7, 1.0))
 
 
 func _place_objects() -> void:
-	for b in BLOCKS.size():
+	for b in _blocks.size():
 		for i in BAYS:
 			if (i * 7 + b * 3) % 5 != 0:  # faltan algunos topes
 				for side: float in [-1.0, 1.0]:
-					_put(GroundAtlas.TOPE, BLOCKS[b] + Vector2((i + 0.5) * BAY_WIDTH, side * 15.0), (i * 37 + b * 11) % 7 - 3.0, Vector2(0.86, 0.86))
-	for center: Vector2 in [Vector2(896, 404), Vector2(139, 420), Vector2(1653, 392)]:
-		_put(GroundAtlas.TAPA, center, center.x * 0.1, Vector2(0.8, 0.8))
-	for center: Vector2 in [Vector2(896, 690), Vector2(500, 504), Vector2(1290, 504), Vector2(1653, 620)]:
-		_put(GroundAtlas.REJILLA, center, 0.0, Vector2(0.8, 0.8))
+					_put(GroundAtlas.TOPE, _blocks[b] + Vector2((i + 0.5) * BAY_WIDTH, side * 15.0), (i * 37 + b * 11) % 7 - 3.0, Vector2(0.86, 0.86))
+	for street in _streets:
+		for avenue in _avenues:
+			_put(GroundAtlas.TAPA, Vector2(avenue, street - 100), avenue * 0.1, Vector2(0.8, 0.8))
+			_put(GroundAtlas.REJILLA, Vector2(avenue, street + 186), 0.0, Vector2(0.8, 0.8))
+		_put(GroundAtlas.TAPA, Vector2(139, street - 84), 13.9, Vector2(0.8, 0.8))
+		_put(GroundAtlas.TAPA, Vector2(_size.x - 139, street - 112), 165.3, Vector2(0.8, 0.8))
+		_put(GroundAtlas.REJILLA, Vector2(_size.x - 139, street + 116), 0.0, Vector2(0.8, 0.8))
+		for i in _avenues.size() + 1:
+			_put(GroundAtlas.REJILLA, Vector2(500 + i * 790, street), 0.0, Vector2(0.8, 0.8))
 	var random := RandomNumberGenerator.new()
 	random.seed = 5
-	for i in 9:
-		_put(GroundAtlas.PAPELES, Vector2(random.randf_range(90, SIZE.x - 90), random.randf_range(90, SIZE.y - 90)), random.randf_range(0, 360))
+	for i in roundi(9 * _size.x * _size.y / (Arena.SOLO.x * Arena.SOLO.y)):
+		_put(GroundAtlas.PAPELES, Vector2(random.randf_range(90, _size.x - 90), random.randf_range(90, _size.y - 90)), random.randf_range(0, 360))
 
 
 ## Vereda en los cuatro bordes del mapa.
 func _place_curb() -> void:
 	var length := GroundAtlas.CORDON.size.x
 	var thickness := Vector2(1.0, CURB_DEPTH / GroundAtlas.CORDON.size.y)
-	for i in ceili(SIZE.x / length):
+	for i in ceili(_size.x / length):
 		_put(GroundAtlas.CORDON, Vector2((i + 0.5) * length, CURB_DEPTH / 2.0), 180, thickness)
-		_put(GroundAtlas.CORDON, Vector2((i + 0.5) * length, SIZE.y - CURB_DEPTH / 2.0), 0, thickness)
-	for i in ceili((SIZE.y - CURB_DEPTH * 2.0) / length):
+		_put(GroundAtlas.CORDON, Vector2((i + 0.5) * length, _size.y - CURB_DEPTH / 2.0), 0, thickness)
+	for i in ceili((_size.y - CURB_DEPTH * 2.0) / length):
 		var y := CURB_DEPTH + (i + 0.5) * length
 		_put(GroundAtlas.CORDON, Vector2(CURB_DEPTH / 2.0, y), 90, thickness)
-		_put(GroundAtlas.CORDON, Vector2(SIZE.x - CURB_DEPTH / 2.0, y), 270, thickness)
+		_put(GroundAtlas.CORDON, Vector2(_size.x - CURB_DEPTH / 2.0, y), 270, thickness)

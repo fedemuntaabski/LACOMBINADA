@@ -2,6 +2,9 @@ class_name InfectorBoss
 extends Boss
 ## El Infectador: nube tóxica, bombas que dejan pozas y explosión al morir. Furioso, tira varias y llama ayuda.
 
+## Tiró una bomba que va a caer ahí.
+signal bomb_thrown(center: Vector2)
+
 class ToxicPool:
 	var position: Vector2
 	## Cuánto le falta a la bomba para caer.
@@ -45,19 +48,18 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 
 
 func step(delta: float, player_position: Vector2) -> void:
-	_update_pools(delta, player_position)
+	_update_pools(delta)
 	_cool_down(delta)
 	_bomb_cooldown -= delta
 	_time += delta
 	var distance := position.distance_to(player_position)
-	_update_cloud(delta, distance)
+	_update_cloud(delta)
 	if _dying:
 		_death_timer -= delta
 		if _death_timer <= 0.0:
 			if effects != null:
 				effects.toxic_explosion(position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
-			if distance <= GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS:
-				_attack(GameConfig.INFECTOR_DEATH_EXPLOSION_DAMAGE)
+			_strike(GameConfig.INFECTOR_DEATH_EXPLOSION_DAMAGE, position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
 	else:
 		if _bomb_cooldown <= 0.0 and distance < GameConfig.INFECTOR_BOMB_RANGE:
 			_throw_bombs(player_position)
@@ -82,7 +84,7 @@ func _die() -> void:
 		_dying = true
 
 
-func _update_cloud(delta: float, distance: float) -> void:
+func _update_cloud(delta: float) -> void:
 	_fume_timer += delta
 	if _fume_timer >= FUME_TIME:
 		_fume_timer = 0.0
@@ -91,21 +93,42 @@ func _update_cloud(delta: float, distance: float) -> void:
 	_cloud_timer -= delta
 	if _cloud_timer <= 0.0:
 		_cloud_timer = GameConfig.INFECTOR_TOXIC_TICK_RATE
-		if distance <= GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS:
-			_attack(GameConfig.INFECTOR_TOXIC_CLOUD_DAMAGE)
+		_strike(GameConfig.INFECTOR_TOXIC_CLOUD_DAMAGE, position, GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS)
 
 
 func _throw_bombs(target: Vector2) -> void:
 	var count := GameConfig.INFECTOR_FURY_BOMBS if enraged else 1
 	var side := position.direction_to(target).orthogonal() * BOMB_SPREAD
 	for i in count:
-		var pool := ToxicPool.new()
-		pool.position = target + side * (i - (count - 1) / 2.0)
-		pools.append(pool)
+		var center := target + side * (i - (count - 1) / 2.0)
+		add_bomb(center)
+		bomb_thrown.emit(center)
 	_bomb_cooldown = GameConfig.INFECTOR_BOMB_COOLDOWN
 
 
-func _update_pools(delta: float, player_position: Vector2) -> void:
+func add_bomb(center: Vector2) -> void:
+	var pool := ToxicPool.new()
+	pool.position = center
+	pools.append(pool)
+
+
+## Se está muriendo en la computadora del anfitrión.
+func mirror_death() -> void:
+	alive = false
+	_dying = true
+
+
+func follow(delta: float, target: Vector2, blend: float) -> void:
+	super(delta, target, blend)
+	_time += delta
+	_update_pools(delta)
+	_update_cloud(delta)
+	if _dying:
+		_death_timer -= delta
+	queue_redraw()
+
+
+func _update_pools(delta: float) -> void:
 	for pool in pools:
 		if pool.fuse > 0.0:
 			pool.fuse -= delta
@@ -114,9 +137,7 @@ func _update_pools(delta: float, player_position: Vector2) -> void:
 			continue
 		pool.duration -= delta
 		pool.damage_timer -= delta
-		if pool.duration > 0.0 and pool.damage_timer <= 0.0 \
-				and pool.position.distance_to(player_position) <= POOL_RADIUS:
-			_attack(GameConfig.INFECTOR_TOXIC_POOL_DAMAGE)
+		if pool.duration > 0.0 and pool.damage_timer <= 0.0 and _strike(GameConfig.INFECTOR_TOXIC_POOL_DAMAGE, pool.position, POOL_RADIUS):
 			pool.damage_timer = GameConfig.INFECTOR_TOXIC_TICK_RATE
 	for i in range(pools.size() - 1, -1, -1):
 		if pools[i].duration <= 0.0:

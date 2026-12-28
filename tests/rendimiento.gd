@@ -33,7 +33,7 @@ func _ready() -> void:
 	for weapon in _game.weapons.weapons:
 		weapon.upgrade_target_count(1)
 	for i in 100:
-		_game.loot.spawn_xp_orb(Vector2(randf() * GameConfig.WORLD_WIDTH, randf() * GameConfig.WORLD_HEIGHT), 0, XPOrb.Rarity.NORMAL)
+		_game.loot.spawn_xp_orb(Vector2(randf() * Arena.size.x, randf() * Arena.size.y), 0, XPOrb.Rarity.NORMAL)
 
 
 ## Lo mismo que Game.step, anotando cuánto tarda cada parte.
@@ -42,7 +42,7 @@ func _step_in_parts(delta: float, direction: Vector2) -> void:
 	_game.player.step(delta)
 	var target := _game.player.position
 	_measure("botín", func() -> void:
-		_game.loot.step(delta, target)
+		_game.loot.step(delta)
 		_game.loot.collect(_game.player))
 	_measure("enemigos", _game.enemies.step.bind(delta, target))
 	_measure("armas", _game.weapons.step.bind(delta, target, _game.enemies.enemies))
@@ -64,7 +64,7 @@ func _process(_delta: float) -> void:
 		_started = Time.get_ticks_usec()
 	var manager := _game.enemies
 	while manager.enemies.size() < GameConfig.MAX_ENEMIES_ON_MAP:
-		var enemy := manager._create(manager.random_type(12), manager._random_edge_point())
+		var enemy := manager.create(manager.random_type(12), manager._random_edge_point())
 		enemy.max_health = 1500.0
 		enemy.health = 1500.0
 		manager.add_enemy(enemy)

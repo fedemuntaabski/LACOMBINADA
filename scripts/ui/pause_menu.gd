@@ -12,8 +12,11 @@ const STATS := Rect2(360, 160, 560, 280)
 const BUTTON_SIZE := Vector2(250, 60)
 const BUTTON_SPACING := 15.0
 const LABELS: Array[String] = ["REANUDAR", "REINICIAR", "OPCIONES", "MENÚ PRINCIPAL"]
+## En equipo la partida no se frena ni se reinicia.
+const COMPANY_LABELS: Array[String] = ["VOLVER", "", "OPCIONES", "DEJAR AL EQUIPO"]
 const TEXT := Color(220 / 255.0, 210 / 255.0, 200 / 255.0)
 
+var in_company := false
 var player: Player
 var weapons: WeaponManager
 
@@ -90,7 +93,8 @@ func _press(index: int) -> void:
 		0:
 			resume_requested.emit()
 		1:
-			restart_requested.emit()
+			if not in_company:
+				restart_requested.emit()
 		2:
 			options_requested.emit()
 		3:
@@ -115,19 +119,25 @@ func _button_rect(index: int) -> Rect2:
 
 func _button_at(point: Vector2) -> int:
 	for i in LABELS.size():
-		if _button_rect(i).has_point(point):
+		if _button_rect(i).has_point(point) and not _label(i).is_empty():
 			return i
 	return -1
+
+
+func _label(index: int) -> String:
+	return COMPANY_LABELS[index] if in_company else LABELS[index]
 
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color.from_rgba8(0, 0, 0, 200))
 	DrawUtil.plate(self, MENU)
-	DrawUtil.text_centered(self, Fonts.impact, 643, 143, "PAUSA", 56, Color.from_rgba8(0, 0, 0, 200))
-	DrawUtil.text_centered(self, Fonts.impact, 640, 140, "PAUSA", 56, Screen.RED)
+	var title := "LA PARTIDA SIGUE" if in_company else "PAUSA"
+	DrawUtil.text_centered(self, Fonts.impact, 643, 143, title, 56, Color.from_rgba8(0, 0, 0, 200))
+	DrawUtil.text_centered(self, Fonts.impact, 640, 140, title, 56, Screen.RED)
 	DrawUtil.window(self, STATS)
 	for i in LABELS.size():
-		DrawUtil.button(self, _button_rect(i), LABELS[i], i == _selected, 22)
+		if not _label(i).is_empty():
+			DrawUtil.button(self, _button_rect(i), _label(i), i == _selected, 22)
 
 
 func _draw_stats() -> void:

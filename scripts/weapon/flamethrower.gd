@@ -21,7 +21,8 @@ func _init() -> void:
 func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> Array[Projectile]:
 	var targets := _find_targets(origin, enemies)
 	active = not targets.is_empty()
-	Sound.set_flame(active)
+	if not quiet:
+		Sound.set_flame(active)
 	if active:
 		aim_angle = origin.angle_to_point(targets[0].position)
 		nozzle = origin + Vector2.from_angle(aim_angle) * NOZZLE_DISTANCE

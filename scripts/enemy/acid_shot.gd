@@ -24,8 +24,8 @@ func step(delta: float) -> void:
 
 func is_expired() -> bool:
 	return lifetime >= MAX_LIFETIME \
-			or position.x < 0.0 or position.x > GameConfig.WORLD_WIDTH \
-			or position.y < 0.0 or position.y > GameConfig.WORLD_HEIGHT
+			or position.x < 0.0 or position.x > Arena.size.x \
+			or position.y < 0.0 or position.y > Arena.size.y
 
 
 func draw_on(item: CanvasItem) -> void:

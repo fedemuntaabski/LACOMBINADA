@@ -1,0 +1,324 @@
+extends TestCase
+## Partidas en equipo completas, con una red de mentira en el medio.
+
+var _wire: FakeLink.Wire
+var _sessions: Array[CoopSession] = []
+var _games: Array[Game] = []
+
+
+## Las demás pruebas son de a uno.
+func _exit_tree() -> void:
+	Arena.fit(1)
+
+
+## Arma un equipo de `count` y arranca la partida en todas las computadoras.
+func _connect_crew(count: int, lag := 0.06, loss := 0.05) -> void:
+	seed(7)
+	_wire = FakeLink.Wire.new()
+	_wire.random.seed = 7
+	_wire.lag = lag
+	_wire.loss = loss
+	for i in count:
+		var session := CoopSession.new(FakeLink.new(_wire))
+		session.set_process(false)
+		add_child(session)
+		_sessions.append(session)
+		_games.append(null)
+		session.started.connect(_start_game.bind(i))
+		session.link.deliver(NetLink.Kind.STATUS, 0, ("unido:%d" % i if i > 0 else "anfitrion:ABCDE").to_utf8_buffer())
+		if i > 0:
+			_sessions[0].link.deliver(NetLink.Kind.JOINED, i, PackedByteArray())
+	_run(0.5)
+	_sessions[0].start()
+
+
+func _start_game(index: int) -> void:
+	if _games[index] != null:
+		_games[index].queue_free()
+	Arena.fit(_sessions[index].crew.size())
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.session = _sessions[index]
+	game.crew = _sessions[index].crew.duplicate()
+	game.my_slot = _sessions[index].slot
+	add_child(game)
+	game.set_process(false)
+	game.enemies._random.seed = 7
+	_games[index] = game
+
+
+## Todas las computadoras avanzan a la vez. `drive` dice hacia dónde maneja cada una.
+func _run(seconds: float, drive := func(_slot: int, _time: float) -> Vector2: return Vector2.ZERO) -> void:
+	for frame in roundi(seconds / FRAME):
+		_wire.now += FRAME
+		for i in _sessions.size():
+			_sessions[i]._process(FRAME)
+			if _games[i] != null and is_instance_valid(_games[i]):
+				_games[i]._sync.process(FRAME)
+				_games[i].step(FRAME, drive.call(i, frame * FRAME))
+
+
+func _circles(slot: int, time: float) -> Vector2:
+	return Vector2.from_angle(floorf(time / 0.7 + slot) * PI / 2.0).round()
+
+
+func _immortal() -> void:
+	for truck in _games[0].trucks:
+		truck.player.god_mode = true
+
+
+func _pick_everything() -> void:
+	for game in _games:
+		while game.upgrade_menu.visible:
+			game.handle_key(KEY_1)
+
+
+func test_packet_round_trip() -> void:
+	var packet := Packet.new()
+	packet.add_byte(200)
+	packet.add_short(54321)
+	packet.add_int(3_000_000)
+	packet.add_ratio(0.001)
+	packet.add_angle(-1.0)
+	packet.add_point(Vector2(1234.5, 777.7))
+	var copy := Packet.from(packet.bytes)
+	check_equal(copy.read_byte(), 200, "un byte")
+	check_equal(copy.read_short(), 54321, "dos bytes")
+	check_equal(copy.read_int(), 3_000_000, "cuatro bytes")
+	check(copy.read_ratio() > 0.0, "lo que no es cero no se redondea a cero")
+	check_near(copy.read_angle(), TAU - 1.0, 0.001, "ángulo")
+	check_near(copy.read_point().distance_to(Vector2(1234.5, 777.7)), 0.0, 0.7, "lugar del mapa")
+	check(copy.is_finished() and not copy.broken, "se leyó justo todo")
+	copy.read_short()
+	check(copy.broken, "leer de más se nota")
+	check(Packet.is_newer(3, 65530), "el reloj da la vuelta")
+
+
+func test_everyone_sees_the_same_game() -> void:
+	_connect_crew(4)
+	_run(1.0)
+	_immortal()
+	for i in 30:
+		_run(0.5, _circles)
+		_pick_everything()
+	_wire.loss = 0.0
+	_run(1.0)
+	_pick_everything()
+	_run(1.0)
+	var host := _games[0]
+	check(host.enemies.total_kills > 5, "el equipo mata zombis: %d" % host.enemies.total_kills)
+	for guest in _games.slice(1):
+		check_equal(guest.trucks.size(), 4, "camionetas")
+		check_equal(guest.player.level, host.player.level, "nivel")
+		check_equal(guest.enemies.current_wave, host.enemies.current_wave, "oleada")
+		check(absi(guest.loot.orbs.size() - host.loot.orbs.size()) <= 2, "orbes: %d y %d" % [guest.loot.orbs.size(), host.loot.orbs.size()])
+		check_equal(guest.loot.fuel, _rounded(host.loot.fuel), "combustible")
+		check(absi(guest.enemies.enemies.size() - host.enemies.enemies.size()) <= 3, "cantidad de zombis: %d y %d" % [guest.enemies.enemies.size(), host.enemies.enemies.size()])
+		var errors := PackedFloat32Array()
+		for zombie in guest.enemies.enemies:
+			for original in host.enemies.enemies:
+				if original.net_id == zombie.net_id:
+					errors.append(original.position.distance_to(zombie.position))
+		errors.sort()
+		check(errors.size() > 0 and errors[errors.size() / 2] < 15.0, "distancia típica entre un zombi y su reflejo: %s" % errors)
+		for truck in guest.trucks:
+			var original := host.truck_at(truck.slot)
+			check_near(truck.player.position.distance_to(original.player.position), 0.0, 6.0, "lugar de la %s" % Truck.NAMES[truck.slot])
+			check_equal(truck.weapons.weapons.size(), original.weapons.weapons.size(), "armas de la %s" % Truck.NAMES[truck.slot])
+			check_equal(truck.player.specials, original.player.specials, "especiales de la %s" % Truck.NAMES[truck.slot])
+			check_near(truck.player.max_health, original.player.max_health, 0.01, "blindaje de la %s" % Truck.NAMES[truck.slot])
+
+
+## Como queda un lugar del mapa después de viajar.
+func _rounded(points: Array[Vector2]) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for point in points:
+		var packet := Packet.new()
+		packet.add_point(point)
+		result.append(Packet.from(packet.bytes).read_point())
+	return result
+
+
+func test_own_truck_answers_at_once() -> void:
+	_connect_crew(2, 0.15)
+	_run(1.5)
+	var guest := _games[1]
+	var x := guest.player.position.x
+	_run(0.1, func(slot: int, _time: float) -> Vector2: return Vector2.RIGHT if slot == 1 else Vector2.ZERO)
+	check_near(guest.player.position.x - x, GameConfig.PLAYER_SPEED * 0.1, 0.5, "avanza sin esperar al anfitrión")
+	_run(1.0)
+	check_near(_games[0].truck_at(1).player.position.distance_to(guest.player.position), 0.0, 1.5, "el anfitrión la ve en el mismo lugar")
+
+
+func test_cheating_speed_is_capped() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	var original := _games[0].truck_at(1).player
+	var before := original.position
+	_games[1].player.position += Vector2(600, 0)
+	_run(0.5)
+	check(original.position.distance_to(before) <= GameConfig.PLAYER_SPEED * Player.CATCH_UP * 0.5 + 1.0, "no puede saltar")
+
+
+func test_mate_lifts_the_fallen() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	for game in _games:
+		game.enemies.spawn_enabled = false
+	_games[0].enemies.clear_all()
+	var fallen := _games[0].truck_at(1).player
+	fallen.damage(9999.0)
+	_run(1.0)
+	check(not _games[1].player.alive, "el invitado se entera de que cayó")
+	check(_games[1].player.repair > 0.05, "y ve cuánto falta para que lo levanten")
+	check(not _games[0].is_lost(), "la partida sigue")
+	_run(GameConfig.COOP_REPAIR_TIME)
+	check(fallen.alive and _games[1].player.alive, "el compañero la levantó")
+	check_near(_games[1].player.health, fallen.health, 0.2, "blindaje con el que vuelve")
+
+
+func test_losing_and_rematch() -> void:
+	_connect_crew(3)
+	_run(1.5)
+	for truck in _games[0].trucks:
+		truck.player.damage(9999.0)
+	_run(1.0)
+	for game in _games:
+		check(game.is_lost(), "perdieron todos")
+	var old := _games.duplicate()
+	_games[0].restart_requested.connect(_sessions[0].start)
+	_games[0].handle_key(KEY_R)
+	_run(2.0)
+	for i in 3:
+		check(_games[i] != old[i] and not _games[i].waiting and not _games[i].is_lost(), "revancha en la computadora %d" % i)
+	_run(0.5, _circles)
+	_run(0.5)
+	check_near(_games[0].truck_at(2).player.position.distance_to(_games[2].player.position), 0.0, 2.0, "el anfitrión sigue a los invitados")
+
+
+func test_slow_player_does_not_block_the_crew() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	_games[0].loot.orbs.clear()
+	for truck in _games[0].trucks:
+		truck.player.add_xp(truck.player.xp_to_next_level)
+	_run(0.5)
+	check(_games[0].upgrade_menu.visible and _games[1].upgrade_menu.visible, "eligen los dos")
+	_games[0].handle_key(KEY_1)
+	_run(1.0)
+	check(_games[0].is_paused(), "se espera al que falta")
+	# La cuenta del menú la lleva su propio reloj, que en la prueba no corre
+	_run(GameConfig.COOP_CHOICE_TIME + HostSync.CHOICE_GRACE + 1.0)
+	check(not _games[0].is_paused() and not _games[1].is_paused(), "pero no para siempre")
+	check_equal(_games[0].truck_at(1).weapons.weapons.size() + _games[0].truck_at(1).player.specials.size(),
+			_games[1].weapons.weapons.size() + _games[1].player.specials.size(), "al que tardó se le elige sola")
+
+
+func test_experience_is_shared() -> void:
+	_connect_crew(3)
+	_run(1.5)
+	for game in _games:
+		game.enemies.spawn_enabled = false
+	_games[0].loot.orbs.append(XPOrb.new(_games[0].truck_at(2).player.position, 50, XPOrb.Rarity.NORMAL))
+	_run(1.0)
+	for truck in _games[0].trucks:
+		check_equal(truck.player.current_xp, 50, "la que juntó una es de la %s" % Truck.NAMES[truck.slot])
+	for game in _games:
+		check_equal(game.player.current_xp, 50, "y todos la ven")
+
+
+func test_leaving() -> void:
+	_connect_crew(3)
+	_run(1.5)
+	_sessions[1].leave()
+	_games[1].free()
+	_games[1] = null
+	_run(1.0)
+	check_equal(_games[0].trucks.size(), 2, "el anfitrión saca la camioneta")
+	check_equal(_games[2].trucks.size(), 2, "y el otro invitado también")
+	check(not _games[0].is_paused(), "la partida sigue")
+	var closed := [0]
+	_sessions[2].closed.connect(func() -> void: closed[0] += 1)
+	_sessions[0].leave()
+	_games[0].free()
+	_games[0] = null
+	_run(0.5)
+	check_equal(closed[0], 1, "sin anfitrión se termina")
+	check_equal(_sessions[2].problem, CoopSession.PROBLEMS["cortado"], "aviso")
+
+
+func test_bosses_travel() -> void:
+	for wave: int in [5, 10]:
+		_connect_crew(2)
+		_run(1.5)
+		_immortal()
+		var manager := _games[0].enemies
+		manager.spawn_enabled = false
+		manager.current_wave = wave
+		manager.boss = Boss.create(wave, _games[0].player.position + Vector2(500, 0), manager.toughness)
+		manager.add_enemy(manager.boss)
+		var states := {}
+		var bombs := 0
+		for i in 60:
+			_run(0.25, _circles)
+			_pick_everything()
+			var mirror := _games[1].enemies.boss
+			if mirror is BruiserBoss:
+				states[mirror.state] = true
+			elif mirror is InfectorBoss:
+				bombs = maxi(bombs, mirror.pools.size())
+		check(_games[1].enemies.boss != null, "el invitado ve al jefe de la oleada %d" % wave)
+		check(states.size() > 1 if wave == 5 else bombs > 0, "y sus ataques: %s, %d charcos" % [states, bombs])
+		manager.boss.take_damage(1e9)
+		for i in 8:
+			_run(0.5)
+			_pick_everything()
+		check(_games[1].enemies.boss == null and _games[0].enemies.boss == null, "cuando muere, muere en todos lados")
+		for i in _sessions.size():
+			_games[i].free()
+			_sessions[i].free()
+		_games.clear()
+		_sessions.clear()
+
+
+func test_garbage_does_not_break_anything() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	var random := RandomNumberGenerator.new()
+	random.seed = 3
+	for i in 400:
+		var bytes := PackedByteArray([random.randi_range(0, 8), _sessions[0].round_number])
+		for j in random.randi_range(0, 60):
+			bytes.append(random.randi_range(0, 255))
+		_sessions[i % 2].link.deliver(NetLink.Kind.DATA, 1 - i % 2, bytes, _wire.now)
+		if i % 20 == 0:
+			_run(0.1, _circles)
+	check(true, "llegó hasta acá")
+
+
+func test_network_is_light() -> void:
+	_connect_crew(4, 0.06, 0.0)
+	_run(1.0)
+	_immortal()
+	# Lo peor que puede pasar: el mapa lleno de zombis que no se mueren
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	for i in GameConfig.COOP_MAX_ENEMIES:
+		var zombie := manager.create(i % 4 as Enemy.Type, manager._random_edge_point())
+		zombie.health = 1e9
+		zombie.max_health = 1e9
+		manager.add_enemy(zombie)
+	_run(3.0, _circles)
+	_pick_everything()
+	_wire.sent = 0
+	_wire.messages = 0
+	_wire.biggest = 0
+	_wire.guest_sent = 0
+	var most := 0
+	_run(5.0, _circles)
+	most = _games[1].enemies.enemies.size()
+	var per_guest := _wire.sent / 3.0 / 5.0
+	print("    red: %d zombis, %.1f KB/s a cada invitado en %.0f mensajes/s, el más grande %d bytes; cada invitado manda %.2f KB/s" % [
+			most, per_guest / 1000.0, _wire.messages / 15.0, _wire.biggest, _wire.guest_sent / 3.0 / 5.0 / 1000.0])
+	check(per_guest < 15000.0, "bytes por segundo a cada invitado: %.0f" % per_guest)
+	check(_wire.biggest < 1150, "la foto entra en un solo paquete de internet: %d" % _wire.biggest)

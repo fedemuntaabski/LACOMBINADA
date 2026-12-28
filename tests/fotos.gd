@@ -20,7 +20,7 @@ func _ready() -> void:
 		"pistola": _weapon.bind(Weapon.Type.PISTOL, 3, 230), "ametralladora": _weapon.bind(Weapon.Type.LIGHT_MACHINE_GUN, 36, 205),
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
-		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "mapa": _map,
+		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
 		print("FOTOS ", " ".join(scenes.keys()))
@@ -32,6 +32,7 @@ func _ready() -> void:
 			print("No existe la foto «%s». Opciones: %s" % [scene_name, ", ".join(scenes.keys())])
 			continue
 		seed(11)  # la misma suerte, se saque sola o con las demás
+		Arena.fit(1)
 		var node: Node = scenes[scene_name].call()
 		await _save(scene_name)
 		node.free()
@@ -75,7 +76,7 @@ func _add(game: Game, type: Enemy.Type, center: Vector2, health := 0.0) -> Enemy
 			enemy = InfectorBoss.new(center)
 			game.enemies.boss = enemy
 		_:
-			enemy = game.enemies._create(type, center)
+			enemy = game.enemies.create(type, center)
 	enemy.position = center
 	if health > 0.0:
 		enemy.max_health = health
@@ -206,6 +207,39 @@ func _defeat() -> Game:
 
 
 ## El mapa entero, achicado para que entre en la ventana.
+## La arena más grande, entera.
+func _arena() -> Game:
+	Arena.fit(4)
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.crew.assign(range(4))
+	add_child(game)
+	game.set_process(false)
+	game.world.position = Vector2.ZERO
+	game.world.scale = Vector2.ONE * minf(Game.VIEW_SIZE.x / Arena.size.x, Game.VIEW_SIZE.y / Arena.size.y)
+	game.day.hide()
+	game.hud.hide()
+	return game
+
+
+## Tres en pie y una caída que están levantando.
+func _crew() -> Game:
+	Arena.fit(4)
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.crew.assign(range(4))
+	add_child(game)
+	game.set_process(false)
+	game.day.moment = NIGHT
+	game.player.position = Arena.size / 2.0
+	game.trucks[1].player.position = game.player.position + Vector2(190, -60)
+	game.trucks[2].player.position = game.player.position + Vector2(-330, 120)
+	game.trucks[1].player.damage(9999.0)
+	game.trucks[2].player.damage(40.0)
+	for i in 80:
+		game.trucks[2].direction = Vector2.UP
+		game.step(DT, Vector2.UP if i < 8 else Vector2.ZERO)
+	return game
+
+
 func _map() -> Game:
 	var game := _game(NOON)
 	game.world.position = Vector2.ZERO

@@ -48,7 +48,7 @@ func step(delta: float) -> void:
 	position += velocity * delta
 	_range_left -= advance
 	_travelled += advance
-	var world := Rect2(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT)
+	var world := Rect2(Vector2.ZERO, Arena.size)
 	if _range_left <= 0.0 or not world.has_point(position):
 		active = false
 

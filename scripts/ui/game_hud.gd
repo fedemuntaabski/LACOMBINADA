@@ -14,6 +14,10 @@ const BOSS := Vector2(396, 52)
 const SLOT := Vector2(1200, 640)
 const SLOT_STEP := 70.0
 const CENTER := 640.0
+## La lista de compañeros, y hasta dónde llegan las flechas que los señalan.
+const CREW := Vector2(20, 16)
+const CREW_STEP := 24.0
+const POINTER_AREA := Rect2(30, 110, 1220, 430)
 
 ## Ventanas de las chapas, en píxeles de la chapa.
 const HEALTH_BAR := Rect2(82, 18, 80, 12)
@@ -36,10 +40,13 @@ const BANNER_TIME := 2.4
 const DEFEAT_WAIT := 0.6
 const DEFEAT_FADE := 0.7
 
+var game: Game
 var player: Player
 var enemies: EnemyManager
 var weapons: WeaponManager
 var day: DayCycle
+## Todas las camionetas. Con más de una se muestra cómo están los compañeros.
+var trucks: Array[Truck] = []
 
 var _plates := _layer(_draw_plates, true)
 var _dials := _layer(_draw_dials, true)
@@ -47,6 +54,7 @@ var _texts := _layer(_draw_texts)
 var _vignette := _layer(_draw_vignette)
 var _banner := _layer(_draw_banner)
 var _notices := _layer(_draw_notices)
+var _crew := _layer(_draw_crew)
 
 var _plates_state := 0
 var _dials_state := 0
@@ -64,7 +72,7 @@ var _defeat_time := 0.0
 
 
 func _ready() -> void:
-	for layer: Control in [_vignette, _plates, _dials, _texts, _banner, _notices]:
+	for layer: Control in [_vignette, _crew, _plates, _dials, _texts, _banner, _notices]:
 		add_child(layer)
 	_vignette.hide()
 	_banner.hide()
@@ -85,7 +93,12 @@ func _process(delta: float) -> void:
 		_lagging_health = player.health
 	_update_hurt(delta)
 	_update_banner(delta)
-	if not player.alive:
+	if trucks.size() > 1:
+		_crew.queue_redraw()
+	elif _crew.visible:
+		_crew.hide()
+	var is_lost := _is_lost()
+	if is_lost:
 		_defeat_time += delta
 		_notices.modulate.a = 1.0 if FadeIn.instant else clampf((_defeat_time - DEFEAT_WAIT) / DEFEAT_FADE, 0.0, 1.0)
 	var health := ceili(player.health)
@@ -100,7 +113,20 @@ func _process(delta: float) -> void:
 		levels = levels * 64 + weapon.type * 100 + weapon.level
 	_texts_state = _refresh(_texts, _texts_state, hash(Vector4i(health * 10000 + int(player.max_health), player.level * 1000 + enemies.current_wave,
 			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 if enemies.boss else 0))
-	_notices_state = _refresh(_notices, _notices_state, 1 + int(player.alive) + int(player.has_fuel()) * 2 + blink * 4 * int(not player.alive or not player.has_fuel()))
+	_notices_state = _refresh(_notices, _notices_state, 1 + int(is_lost) + int(player.has_fuel()) * 2 + blink * 4 * int(is_lost or not player.has_fuel())
+			+ int(player.alive) * 8 + int(_is_waiting()) * 16)
+
+
+func _is_lost() -> bool:
+	for truck in trucks:
+		if truck.player.alive:
+			return false
+	return true
+
+
+## Falta que los demás carguen, o que elijan su mejora.
+func _is_waiting() -> bool:
+	return game != null and game.session != null and game.is_paused() and not game.upgrade_menu.visible
 
 
 ## Redibuja la capa si cambió lo que muestra.
@@ -127,17 +153,17 @@ func _update_banner(delta: float) -> void:
 	if enemies.current_wave != _announced_wave:
 		_announced_wave = enemies.current_wave
 		var is_boss := Boss.type_for_wave(_announced_wave) >= 0
-		_announce("OLEADA %d%s" % [_announced_wave, " · JEFE" if is_boss else ""])
+		announce("OLEADA %d%s" % [_announced_wave, " · JEFE" if is_boss else ""])
 	elif day.is_night() != _was_night:
 		_was_night = day.is_night()
-		_announce("CAE LA NOCHE" if _was_night else "AMANECE")
+		announce("CAE LA NOCHE" if _was_night else "AMANECE")
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		_banner.visible = _banner_left > 0.0 and player.alive
 		_banner.modulate.a = clampf(minf(_banner_left / 0.7, (BANNER_TIME - _banner_left) / 0.2), 0.0, 1.0)
 
 
-func _announce(text: String) -> void:
+func announce(text: String) -> void:
 	_banner_text = text
 	_banner_left = BANNER_TIME
 	_banner.queue_redraw()
@@ -261,8 +287,13 @@ func _draw_banner(layer: Control) -> void:
 
 
 func _draw_notices(layer: Control) -> void:
-	if not player.alive:
+	if _is_lost():
 		_draw_game_over(layer)
+	elif _is_waiting():
+		_text_outlined(layer, 330, "ESPERANDO AL EQUIPO…", 36, AMBER)
+	elif not player.alive:
+		_text_outlined(layer, 600, "QUEDASTE FUERA DE COMBATE", 34, RED.lightened(0.25))
+		_text_outlined(layer, 634, "Un compañero te levanta si se queda cerca", 20, BONE)
 	elif not player.has_fuel() and _blink_on():
 		_text_outlined(layer, 610, "¡SIN COMBUSTIBLE!", 30, RED.lightened(0.15))
 
@@ -271,16 +302,59 @@ func _draw_game_over(layer: Control) -> void:
 	layer.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.72))
 	DrawUtil.text_centered(layer, Fonts.impact, CENTER + 4, 314, "GAME OVER", 84, Screen.DARK_RED)
 	DrawUtil.text_centered(layer, Fonts.impact, CENTER, 310, "GAME OVER", 84, Screen.RED)
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 362, "La camioneta no aguantó más", 22, Screen.TEXT)
+	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 362, "La camioneta no aguantó más" if trucks.size() == 1 else "No quedó ninguna camioneta en pie", 22, Screen.TEXT)
 	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 400, "OLEADA %d   ·   %d BAJAS   ·   NIVEL %d" % [
 			enemies.current_wave, enemies.total_kills, player.level], 24, AMBER)
-	if _blink_on():
+	if game != null and game.session != null:
+		var hint := "EL ANFITRIÓN PUEDE EMPEZAR LA REVANCHA"
+		if game.session.is_host():
+			hint = "PRESIONÁ R PARA LA REVANCHA" if trucks.size() > 1 else "PRESIONÁ R PARA BUSCAR OTRO EQUIPO"
+		DrawUtil.text_centered(layer, Fonts.plate, CENTER, 460, hint, 22, BONE)
+		DrawUtil.text_centered(layer, Fonts.plate, CENTER, 494, "ESC PARA SALIR", 18, Screen.MUTED_TEXT)
+	elif _blink_on():
 		DrawUtil.text_centered(layer, Fonts.plate, CENTER, 460, "PRESIONÁ R PARA VOLVER A EMPEZAR", 22, BONE)
 
 
-func _text(layer: Control, at: Vector2, text: String, font_size: int) -> void:
+## Cómo está cada compañero, y una flecha hacia los que no se ven o están caídos.
+func _draw_crew(layer: Control) -> void:
+	var y := CREW.y
+	for truck in trucks:
+		if truck.player == player:
+			continue
+		var mate := truck.player
+		var color := mate.paint.clamp().lightened(0.15)
+		layer.draw_rect(Rect2(CREW.x - 8, y - 4, 200 if mate.alive else 252, 24), Color(0.04, 0.05, 0.04, 0.72))
+		_text(layer, Vector2(CREW.x, y + 14), Truck.NAMES[truck.slot], 16, color)
+		var bar := Rect2(CREW.x + 72, y + 3, 110, 10)
+		layer.draw_rect(bar.grow(2), Color(0, 0, 0, 0.6))
+		if mate.alive:
+			var ratio := clampf(mate.health / mate.max_health, 0.0, 1.0)
+			layer.draw_rect(Rect2(bar.position, Vector2(bar.size.x * ratio, bar.size.y)), RED if ratio < LOW_HEALTH else GREEN)
+		else:
+			layer.draw_rect(Rect2(bar.position, Vector2(bar.size.x * mate.repair, bar.size.y)), AMBER)
+			_text(layer, Vector2(CREW.x + 190, y + 14), "CAÍDA", 16, RED.lightened(0.25))
+		_draw_pointer(layer, mate, color)
+		y += CREW_STEP
+
+
+func _draw_pointer(layer: Control, mate: Player, color: Color) -> void:
+	var place := mate.position - Game.camera_for(player.position)
+	if Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
+		if not mate.alive:
+			var reach := GameConfig.COOP_REPAIR_REACH
+			DrawUtil.disc(layer, place, reach, Color(AMBER, 0.1))
+			layer.draw_arc(place, 62.0, -PI / 2.0, -PI / 2.0 + TAU * mate.repair, 32, AMBER, 7.0)
+			DrawUtil.text_centered(layer, Fonts.plate, place.x, place.y - 70, "ACERCATE PARA LEVANTARLA", 16, AMBER)
+		return
+	var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
+	var way := edge.direction_to(place)
+	var side := way.orthogonal() * 11.0
+	layer.draw_colored_polygon(PackedVector2Array([edge + way * 20.0, edge + side, edge - side]), color if mate.alive or _blink_on() else RED)
+
+
+func _text(layer: Control, at: Vector2, text: String, font_size: int, color := BONE) -> void:
 	layer.draw_string(Fonts.plate, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))
-	layer.draw_string(Fonts.plate, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, BONE)
+	layer.draw_string(Fonts.plate, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _text_right(layer: Control, at: Vector2, text: String, font_size: int) -> void:

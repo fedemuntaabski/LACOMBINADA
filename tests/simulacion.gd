@@ -25,7 +25,8 @@ const GROUP: Array[Vector2] = [Vector2.ZERO, Vector2(34, 20), Vector2(-30, 26), 
 
 var _driver: Dictionary = DRIVERS["normal"]
 var _random := RandomNumberGenerator.new()
-var _wander := Vector2.ZERO
+## Hacia dónde pasea cada camioneta cuando no hay nada que juntar.
+var _wander := PackedVector2Array()
 
 
 func _ready() -> void:
@@ -35,8 +36,9 @@ func _ready() -> void:
 		_report(_measure_weapons())
 	else:
 		_driver = DRIVERS[args[2]]
+		var crew := int(args[3]) if args.size() > 3 else 1
 		for i in int(args[1]):
-			_report(await _play(int(args[0]) + i))
+			_report(await _play(int(args[0]) + i, crew))
 	get_tree().quit()
 
 
@@ -44,17 +46,22 @@ func _report(data: Dictionary) -> void:
 	print("RESULTADO " + JSON.stringify(data))
 
 
-func _play(game_seed: int) -> Dictionary:
+## Con más de una camioneta, a todas las maneja el mismo tipo de conductor.
+func _play(game_seed: int, crew: int) -> Dictionary:
 	seed(game_seed)
 	_random.seed = game_seed
-	_wander = Vector2(GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT) / 2.0
+	Arena.fit(crew)
+	_wander.resize(crew)
+	_wander.fill(Arena.size / 2.0)
 	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.crew.assign(range(crew))
 	add_child(game)
 	game.set_process(false)
 	game.enemies._random.seed = game_seed
 	game.enemies.effects = null
-	game.weapons.effects = null
-	game._gear.effects = null
+	for truck in game.trucks:
+		truck.weapons.effects = null
+		truck.gear.effects = null
 	var first_weapon: Weapon.Type = 1 + game_seed % (Weapon.Type.size() - 1) as Weapon.Type
 	var time := 0.0
 	var no_fuel_time := 0.0
@@ -67,12 +74,16 @@ func _play(game_seed: int) -> Dictionary:
 	var bosses := {}
 	var last_boss := 0
 	var wounds := {}
-	game.player.hurt.connect(func(amount: float, source: StringName) -> void: wounds[source] = wounds.get(source, 0.0) + amount)
+	for truck in game.trucks:
+		truck.player.hurt.connect(func(amount: float, source: StringName) -> void: wounds[source] = wounds.get(source, 0.0) + amount)
 	var direction := Vector2.ZERO
 	var frame := 0
-	while game.player.alive and time < MAX_TIME:
+	while not game.is_lost() and time < MAX_TIME:
 		if game.upgrade_menu.visible:
-			var option := _choose(game, game.upgrade_menu._options)
+			for truck in game.trucks:
+				if truck.slot != game.my_slot:
+					game.choose(truck.slot, _choose(truck, UpgradeManager.generate_options(truck.player, truck.weapons)))
+			var option := _choose(game.trucks[0], game.upgrade_menu._options)
 			if choices.is_empty():
 				# La primera mejora es siempre un arma, y se van turnando: así se compara cuánto ayuda cada una
 				option = UpgradeOption.new(UpgradeOption.Type.NEW_WEAPON, "", "", first_weapon)
@@ -81,7 +92,10 @@ func _play(game_seed: int) -> Dictionary:
 			game.upgrade_menu.option_chosen.emit(option)
 			continue
 		if frame % _driver.reaction == 0:
-			direction = _decide(game)
+			direction = _decide(game, game.trucks[0])
+			for truck in game.trucks:
+				if truck.slot != game.my_slot:
+					truck.direction = _decide(game, truck)
 		game.step(DT, direction)
 		if game.enemies.current_wave > wave_starts.size():
 			wave_starts.append(snappedf(time, 0.1))
@@ -101,7 +115,7 @@ func _play(game_seed: int) -> Dictionary:
 		"bajas": game.enemies.total_kills, "a_la_vez": crowd / maxi(1, frame), "punteria": snappedf(game.weapons.accuracy(), 0.1),
 		"sin_combustible": roundi(no_fuel_time), "poco_combustible": roundi(low_fuel_time), "inicios": wave_starts, "niveles": levels,
 		"jefes": bosses, "jefe_vivo": last_boss if game.enemies.boss != null else 0, "heridas": wounds,
-		"primera_arma": Weapon.NAMES[first_weapon], "mejoras": choices, "sobrevivio": game.player.alive,
+		"primera_arma": Weapon.NAMES[first_weapon], "mejoras": choices, "sobrevivio": not game.is_lost(),
 	}
 	game.queue_free()
 	await get_tree().process_frame
@@ -116,7 +130,7 @@ func _describe(option: UpgradeOption) -> String:
 
 
 ## El que planea junta armas y especiales primero, y después potencia la que más pega.
-func _choose(game: Game, options: Array[UpgradeOption]) -> UpgradeOption:
+func _choose(truck: Truck, options: Array[UpgradeOption]) -> UpgradeOption:
 	if not _driver.plans:
 		return options[_random.randi() % options.size()]
 	var best := options[0]
@@ -126,9 +140,9 @@ func _choose(game: Game, options: Array[UpgradeOption]) -> UpgradeOption:
 		if option.type == UpgradeOption.Type.NEW_WEAPON or option.is_special():
 			score += 4.0
 		elif option.type == UpgradeOption.Type.WEAPON_DAMAGE or option.type == UpgradeOption.Type.WEAPON_FIRE_RATE:
-			score += 2.0 + game.weapons.get_weapon(option.weapon_type).level * 0.4
+			score += 2.0 + truck.weapons.get_weapon(option.weapon_type).level * 0.4
 		elif option.type == UpgradeOption.Type.VEHICLE_HEALTH:
-			score += 3.0 if game.player.level % 3 == 0 else 1.5
+			score += 3.0 if truck.player.level % 3 == 0 else 1.5
 		if score > best_score:
 			best_score = score
 			best = option
@@ -136,9 +150,9 @@ func _choose(game: Game, options: Array[UpgradeOption]) -> UpgradeOption:
 
 
 ## Prueba las ocho direcciones (y quedarse quieto) y elige la que deja en mejor lugar.
-func _decide(game: Game) -> Vector2:
-	var player := game.player
-	var goal := _goal(game)
+func _decide(game: Game, truck: Truck) -> Vector2:
+	var player := truck.player
+	var goal := _goal(game, truck)
 	var best := Vector2.ZERO
 	var best_score := -INF
 	var fear: float = _driver.fear
@@ -150,7 +164,7 @@ func _decide(game: Game) -> Vector2:
 		for ahead in LOOK_AHEAD:
 			var next := player.position + direction.normalized() * player.speed * ahead
 			score -= next.distance_to(goal) * 0.008
-			var wall := minf(minf(next.x, GameConfig.WORLD_WIDTH - next.x), minf(next.y, GameConfig.WORLD_HEIGHT - next.y))
+			var wall := minf(minf(next.x, Arena.size.x - next.x), minf(next.y, Arena.size.y - next.y))
 			score -= maxf(0.0, _driver.wall - wall) * 0.012
 			if reads_warning:
 				score -= _acid_danger(game.enemies, next, ahead) * 2.5
@@ -197,8 +211,11 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2) -> float:
 
 
 ## Lo que más necesita: chatarra si está golpeado, combustible si le queda poco, y si no la experiencia más cercana.
-func _goal(game: Game) -> Vector2:
-	var player := game.player
+func _goal(game: Game, truck: Truck) -> Vector2:
+	var player := truck.player
+	for mate in game.trucks:
+		if not mate.player.alive and player.health > player.max_health * 0.3:
+			return mate.player.position
 	if player.health < player.max_health * 0.65 and not game.loot.scrap.is_empty():
 		return _closest(game.loot.scrap, player.position)
 	if player.fuel < player.max_fuel * 0.45 and not game.loot.fuel.is_empty():
@@ -208,9 +225,9 @@ func _goal(game: Game) -> Vector2:
 		orbs.append(orb.position)
 	if not orbs.is_empty():
 		return _closest(orbs, player.position)
-	if player.position.distance_to(_wander) < 200.0:
-		_wander = Vector2(_random.randf_range(0.2, 0.8) * GameConfig.WORLD_WIDTH, _random.randf_range(0.27, 0.73) * GameConfig.WORLD_HEIGHT)
-	return _wander
+	if player.position.distance_to(_wander[truck.slot]) < 200.0:
+		_wander[truck.slot] = Vector2(_random.randf_range(0.2, 0.8) * Arena.size.x, _random.randf_range(0.27, 0.73) * Arena.size.y)
+	return _wander[truck.slot]
 
 
 func _closest(points: Array[Vector2], center: Vector2) -> Vector2:
@@ -229,7 +246,7 @@ func _measure_weapons() -> Dictionary:
 		for count: int in [1, GROUP.size()]:
 			var manager := WeaponManager.new()
 			manager.weapons = [Weapon.create(type)]
-			var origin := Vector2(GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT) / 2.0
+			var origin := Arena.size / 2.0
 			var enemies: Array[Enemy] = []
 			for i in count:
 				var enemy := FastZombie.new(Vector2.ZERO)

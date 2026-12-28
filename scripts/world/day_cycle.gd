@@ -29,10 +29,9 @@ var _shader := ShaderMaterial.new()
 var _hour := 0.0
 
 
-func _init() -> void:
+func _init(arena := Arena.size) -> void:
 	_shader.shader = SHADER
-	_shader.set_shader_parameter("world_map", Ground.WORLD_MAP)
-	_shader.set_shader_parameter("world_size", Ground.SIZE)
+	Ground.set_world_map(_shader, arena)
 	material = _shader
 	_update_light()
 

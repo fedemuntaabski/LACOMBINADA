@@ -3,6 +3,13 @@ extends TestCase
 const CENTER := Vector2(900, 500)
 
 
+## Un contador de los golpes que recibe la camioneta.
+func _count_hits(player: Player) -> Array:
+	var hits := [0]
+	player.hurt.connect(func(_amount: float, _source: StringName) -> void: hits[0] += 1)
+	return hits
+
+
 func test_boss_contact_does_not_kill_at_once() -> void:
 	var player := create_player(CENTER)
 	var manager := create_manager(player)
@@ -57,9 +64,10 @@ func test_toxic_cloud_is_measured_from_the_center() -> void:
 		for inside: bool in [true, false]:
 			var boss := InfectorBoss.new(CENTER)
 			add_child(boss)
-			var hits := [0]
-			boss.hurt_player.connect(func(_damage: float) -> void: hits[0] += 1)
-			boss.step(0.001, boss.position + Vector2.from_angle(angle) * (radius + (-2.0 if inside else 2.0)))
+			var player := create_player(boss.position + Vector2.from_angle(angle) * (radius + (-2.0 if inside else 2.0)))
+			boss.players = [player]
+			var hits := _count_hits(player)
+			boss.step(0.001, player.position)
 			check_equal(hits[0] > 0, inside, "golpe de la nube a %d grados" % rad_to_deg(angle))
 
 
@@ -94,7 +102,6 @@ func test_aura_boosts_acid_and_explosion() -> void:
 		var manager := create_manager(player)
 		var zombie := ExplosiveZombie.new(CENTER)
 		manager.add_enemy(zombie)
-		manager._target = zombie.position
 		zombie.apply_buff(0.0, bonus, 10.0)
 		player.max_health = 1000.0
 		player.health = 1000.0
@@ -200,13 +207,15 @@ func test_charge_warns_and_can_be_dodged() -> void:
 	var boss := BruiserBoss.new(Vector2(300, 500))
 	add_child(boss)
 	boss._charge_cooldown = 0.0
-	var hits := [0]
-	boss.hurt_player.connect(func(_damage: float) -> void: hits[0] += 1)
+	var player := create_player(CENTER)
+	boss.players = [player]
+	var hits := _count_hits(player)
 	boss.step(FRAME, CENTER)
 	check_equal(boss.state, BruiserBoss.State.AIMING, "primero avisa")
 	for i in 120:
 		var dodged := boss._state_timer < BruiserBoss.LOCK_TIME or boss.state != BruiserBoss.State.AIMING
-		boss.step(FRAME, CENTER + Vector2(0, 300 if dodged else 0))
+		player.position = CENTER + Vector2(0, 300 if dodged else 0)
+		boss.step(FRAME, player.position)
 	check_equal(hits[0], 0, "golpes al que se corre")
 
 
@@ -214,9 +223,10 @@ func test_chemical_bomb_hurts_only_after_landing() -> void:
 	var boss := InfectorBoss.new(Vector2(300, 500))
 	add_child(boss)
 	boss._bomb_cooldown = 0.0
-	var hits := [0]
-	boss.hurt_player.connect(func(_damage: float) -> void: hits[0] += 1)
 	var target := boss.position + Vector2(400, 0)
+	var player := create_player(target)
+	boss.players = [player]
+	var hits := _count_hits(player)
 	for i in int(GameConfig.INFECTOR_BOMB_FUSE * 60) - 2:
 		boss.step(FRAME, target)
 	check_equal(hits[0], 0, "golpes con la bomba en el aire")

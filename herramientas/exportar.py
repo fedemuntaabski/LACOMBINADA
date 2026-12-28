@@ -62,10 +62,11 @@ def web(nombre="Web"):
     for archivo in ("index.wasm", "index.pck"):
         (carpeta / f"{archivo}.gz").write_bytes(gzip.compress((carpeta / archivo).read_bytes(), 9, mtime=0))
         (carpeta / archivo).unlink()
+    shutil.copy(RAIZ / "web/red.js", carpeta)
     shutil.copytree(RAIZ / "music", carpeta / "music", ignore=shutil.ignore_patterns("*.import"))
     # La versión va en la dirección de cada archivo: al actualizar el juego nadie se queda con uno viejo guardado
     huella = hashlib.sha256()
-    for nombre in ("index.js", "index.pck.gz", "index.wasm.gz"):
+    for nombre in ("index.js", "index.pck.gz", "index.wasm.gz", "red.js"):
         huella.update((carpeta / nombre).read_bytes())
     pagina = carpeta / "index.html"
     pagina.write_text(pagina.read_text(encoding="utf-8").replace("VERSION_DEL_JUEGO", huella.hexdigest()[:12]),

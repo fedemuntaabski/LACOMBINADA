@@ -4,9 +4,6 @@ extends Node2D
 ##
 ## `position` es el centro. Cada tipo carga sus valores en `_init` y llama a `_spawn`.
 
-## El enemigo daña a la camioneta a distancia (explosión, terremoto, nube tóxica).
-signal hurt_player(damage: float)
-
 enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR }
 
 ## En el orden de Type.
@@ -25,7 +22,7 @@ const FLANK := 0.4
 const DRAW_MARGIN := 200.0
 
 ## Parte del mundo que se ve: lo de afuera no hace falta redibujarlo.
-static var view := Rect2(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT)
+static var view := Rect2(Vector2.ZERO, Arena.SOLO)
 
 var type := Type.FAST
 var health := 0.0
@@ -51,6 +48,11 @@ var blood := Color(0.5, 0.06, 0.05)
 
 ## Tiene un destello o un aumento que hay que hacer avanzar con `update_buff`.
 var timers_running := false
+
+## En la computadora de un invitado los zombis son un reflejo: se mueven con `follow` y los golpes solo se ven.
+var mirrored := false
+## Número con el que viaja por la red, de 1 a 255. Cero si todavía no tiene.
+var net_id := 0
 
 var _damage_cooldown := 0.0
 var _base_speed := 0.0
@@ -90,7 +92,7 @@ static func closest(enemies: Array[Enemy], point: Vector2, reach: float, exclude
 ## `scales` multiplica la vida (x), la velocidad (y) y el daño (z).
 func _spawn(corner: Vector2, scales: Vector3) -> void:
 	_low_limit = Vector2(size, size) / 2.0
-	_high_limit = Vector2(GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT) - _low_limit
+	_high_limit = Arena.size - _low_limit
 	position = clamped_to_world(corner + _low_limit)
 	max_health *= scales.x
 	health = max_health
@@ -118,7 +120,8 @@ func step(delta: float, player_position: Vector2) -> void:
 
 
 func take_damage(amount: float) -> void:
-	health -= amount
+	if not mirrored:
+		health -= amount
 	if _flash_timer <= 0.0:
 		modulate = HIT_COLOR
 	_flash_timer = HIT_TIME
@@ -155,7 +158,7 @@ func ignite(damage_per_second: float, duration: float) -> void:
 
 ## Empujón de un golpe. Los jefes no se mueven.
 func push(way: Vector2) -> void:
-	if not is_boss:
+	if not is_boss and not mirrored:
 		position = clamped_to_world(position + way)
 
 
@@ -213,6 +216,14 @@ func contact_damage() -> float:
 	return boosted(damage)
 
 
+func is_chilled() -> bool:
+	return _chill_timer > 0.0
+
+
+func is_burning() -> bool:
+	return _burn_timer > 0.0
+
+
 func can_damage() -> bool:
 	return _damage_cooldown <= 0.0
 
@@ -248,6 +259,19 @@ func _animate_walk(way: Vector2, distance: float) -> void:
 		_direction = direction
 		if view.has_point(position):
 			queue_redraw()
+
+
+## Hace avanzar el reflejo hacia `target`, donde está según el anfitrión. `blend` es qué parte de lo que falta recorre.
+func follow(_delta: float, target: Vector2, blend: float) -> void:
+	var way := target - position
+	position += way * blend
+	if alive:
+		_animate_walk(_facing(way), way.length() * blend)
+
+
+## Hacia dónde mira un reflejo que se mueve hacia `way`.
+func _facing(way: Vector2) -> Vector2:
+	return way
 
 
 func _die() -> void:

@@ -40,6 +40,18 @@ func step(delta: float, player_position: Vector2) -> void:
 		burst.emit(position, _brood_scales)
 
 
+## Se está hinchando en la computadora del anfitrión.
+func mirror_death() -> void:
+	alive = false
+
+
+func follow(delta: float, target: Vector2, blend: float) -> void:
+	super(delta, target, blend)
+	if not alive:
+		_death_timer += delta
+		queue_redraw()
+
+
 func can_be_removed() -> bool:
 	return not alive and _has_burst
 

@@ -113,7 +113,7 @@ def web(segundos):
             navegador = navegador_oculto(p)
             datos, errores, pagina = prueba(navegador, f"http://127.0.0.1:{servidor.server_port}", segundos)
             if titulo == "partida":
-                datos["descarga"] = sum((carpeta / f).stat().st_size for f in ("index.html", "index.js", "index.pck.gz", "index.wasm.gz")) / 1e6
+                datos["descarga"] = sum((carpeta / f).stat().st_size for f in ("index.html", "index.js", "index.pck.gz", "index.wasm.gz", "red.js")) / 1e6
             if errores:
                 print(f"ERRORES en {titulo}:\n  " + "\n  ".join(errores[:10]))
             pagina.screenshot(path=MEDIDAS / f"{version}.png")

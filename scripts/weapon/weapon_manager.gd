@@ -9,6 +9,12 @@ var weapons: Array[Weapon] = [Weapon.create(Weapon.Type.PISTOL)]
 var effects: EffectLayer
 ## Cuánto más rápido disparan todas (1 = normal).
 var fire_rate := 1.0
+## Son de otra camioneta: disparan sin sonido.
+var quiet := false:
+	set(value):
+		quiet = value
+		for weapon in weapons:
+			weapon.quiet = value
 var shots_fired := 0
 var shots_hit := 0
 
@@ -66,7 +72,9 @@ func _count_hit(projectile: Projectile) -> void:
 func add_weapon(type: Weapon.Type) -> bool:
 	if not can_add_weapon() or get_weapon(type) != null:
 		return false
-	weapons.append(Weapon.create(type))
+	var weapon := Weapon.create(type)
+	weapon.quiet = quiet
+	weapons.append(weapon)
 	return true
 
 

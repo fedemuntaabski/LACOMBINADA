@@ -13,8 +13,9 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Dos jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas.
 - **Trece mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Las armas tienen prioridad: las de la camioneta salen de vez en cuando y entran tres.
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos.
+- **En equipo.** Hasta cuatro camionetas, cada una desde su navegador. La experiencia es de todos, la arena crece y vienen más zombis.
 - **Combustible.** Se gasta al andar. Sin nafta, la camioneta va a la mitad de la velocidad.
-- **Liviano.** Son 6,3 MB de descarga antes de empezar; la música se baja mientras se juega.
+- **Liviano.** Son 6,4 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |
 |---|---|
@@ -34,6 +35,24 @@ Hace falta un teclado.
 
 En el piso aparecen bidones, que cargan combustible, y chatarra, que repara la camioneta.
 
+### En equipo
+
+Desde **Jugar en equipo**, en la versión del navegador:
+
+| Opción | Qué hace |
+|---|---|
+| Buscar partida | Te suma a una sala abierta. Si no hay ninguna, abre una y espera. Empieza sola a los 12 segundos de que haya dos |
+| Crear sala privada | Da un código de cinco letras y un enlace para mandarles a tus amigos. Empieza cuando quiere quien la creó |
+| Entrar con un código | Para sumarse a una sala privada |
+
+- Lo que junta uno le da experiencia a todos: suben de nivel a la vez y cada uno elige su mejora, con 15 segundos para decidir.
+- A una camioneta caída la levanta un compañero que se quede cerca cuatro segundos. Se pierde cuando no queda ninguna en pie.
+- Nadie puede pausar. Si se va quien creó la sala, la partida se termina.
+
+![Cuatro camionetas de noche: una está caída y dos compañeros la levantan](docs/img/equipo.jpg)
+
+GitHub Pages solo entrega archivos, así que no hay servidor: los navegadores se conectan directo y decide la computadora de quien creó la sala. Para encontrarse usan dos servicios públicos y gratuitos, que no dan garantías. **A algunas personas no les va a conectar**, porque su red no lo permite. Y al conectarse directo, los demás podrían ver tu dirección de internet (IP).
+
 ## Abrirlo en Windows
 
 | Doble clic en | Qué hace |
@@ -48,7 +67,7 @@ Los dos abren una ventana negra que hay que dejar abierta mientras se usan. Nece
 1. Instalá [Godot 4.8](https://godotengine.org/download).
 2. Importá `project.godot` y apretá F5.
 
-Las herramientas usan Python 3.11 o más nuevo, y buscan Godot en la variable de entorno `GODOT`. `arte` necesita además Pillow y NumPy, y `arte figuras`, [Blender](https://www.blender.org/download/) 5.2. `medir.py` usa Edge o Chrome y necesita Playwright (`python -m pip install playwright`). `fotos.py`, `medir.py` y las simulaciones de balance solo andan en Windows.
+Las herramientas usan Python 3.11 o más nuevo, y buscan Godot en la variable de entorno `GODOT`. `arte` necesita además Pillow y NumPy, y `arte figuras`, [Blender](https://www.blender.org/download/) 5.2. `medir.py` y `equipo.py` usan Edge o Chrome y necesitan Playwright (`python -m pip install playwright`). `fotos.py`, `medir.py` y las simulaciones de balance solo andan en Windows.
 
 | Para | Comando |
 |---|---|
@@ -60,6 +79,7 @@ Las herramientas usan Python 3.11 o más nuevo, y buscan Godot en la variable de
 | Volver a dibujar zombis, jefes y camioneta | `python herramientas/arte figuras` |
 | Sacar fotos del juego | `python herramientas/fotos.py noche granada` |
 | Medir velocidad y memoria en el navegador | `python herramientas/medir.py` |
+| Jugar en equipo con varios navegadores a la vez, para probar la red | `python herramientas/equipo.py 4` |
 | Exportar | `python herramientas/exportar.py web` (o `windows`) |
 
 ### Balance
@@ -79,7 +99,7 @@ Los cambios hechos hasta ahora y sus resultados están en [docs/BALANCE.md](docs
 | `music/` | La música |
 | `herramientas/` | Los comandos de la tabla de arriba |
 | `tests/` | Pruebas, medición, fotos y simulación |
-| `web/` | La página que carga el juego y el motor recortado |
+| `web/` | La página que carga el juego, la conexión entre jugadores (`red.js`) y el motor recortado |
 | `docs/` | [Glosario e investigación](docs/GLOSARIO.md), [balance](docs/BALANCE.md) e imágenes |
 | `.claude/` | Instrucciones para trabajar en el proyecto con Claude Code |
 
@@ -91,14 +111,16 @@ Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py`, 
 |---|---:|---:|
 | Desde que se abre hasta ver el menú | 6,3 s | 2,0 s |
 | Memoria de la placa de video | 56 MB | 13 MB |
-| Memoria del motor | 55 MB | 34 MB |
+| Memoria del motor | 55 MB | 38 MB |
 | Memoria de toda la pestaña | 186 MB | 162 MB |
 | Procesador por cuadro, jugando | 1,7 ms | 1,1 ms |
 | Procesador por cuadro, con 100 zombis y 4 armas | 3,7 ms | 2,4 ms |
 | En ese caso, el 99 % de los cuadros tarda menos de | 8,4 ms | 5,0 ms |
-| Descarga antes de jugar | 6,3 MB | 6,3 MB |
+| Descarga antes de jugar | 6,3 MB | 6,4 MB |
 
 Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
+
+En equipo, a cada invitado le llegan entre 2 y 6 KB por segundo, y 14 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado.
 
 `web/motor.zip` es Godot compilado solo con lo que usa el juego. Si hace falta una clase que no trae, `exportar.py` avisa cuál es. Lleva además unos cambios propios, que están en `web/motor.patch`. Cómo recompilarlo está explicado en `web/motor.py`.
 
