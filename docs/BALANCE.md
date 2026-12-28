@@ -20,7 +20,17 @@ Cien partidas por conductor, con las mismas semillas:
 | Le ganan al primer jefe | 0 % → 2 % | 61 % → 43 % | 71 % → 47 % |
 | Pierden antes del primer jefe | 45 % → 59 % | 4 % → 2 % | 1 % → 2 % |
 
-**El juego quedó más difícil**, porque esas mejoras también lastimaban y protegían. Con 25 de cada 100 da casi lo mismo (8,4 oleadas y 49 %), dentro de lo que cambia por suerte. Si a Fede le resulta demasiado, conviene bajar un poco `BRUISER_BOSS_HEALTH` antes que devolver las especiales.
+**El juego quedó más difícil**, porque esas mejoras también lastimaban y protegían. Con 25 de cada 100 da casi lo mismo (8,4 oleadas y 49 %), dentro de lo que cambia por suerte.
+
+Para compensar, Fede pidió bajar un poco al primer jefe: `BRUISER_BOSS_HEALTH`, 2600 → 2300. Cien partidas del conductor normal:
+
+| Vida del jefe | 2600 | **2300** | 2000 |
+|---|---:|---:|---:|
+| Le ganan al primer jefe | 43 % | **48 %** | 50 % |
+| Segundos que dura | 47 | **43** | 40 |
+| Oleada promedio | 8,2 | **8,6** | 8,9 |
+
+Recupera solo una parte de lo perdido. Bajarle más vida casi no ayuda: si sigue difícil, lo próximo para probar es cuánto pega, no cuánto aguanta.
 
 ## Segunda versión, después de que Fede la probara
 

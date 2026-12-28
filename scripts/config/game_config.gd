@@ -420,7 +420,7 @@ const BOSS_FURY_HELP := 8
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
 ## Salud del Aplastador (muy alta)
-const BRUISER_BOSS_HEALTH := 2600.0
+const BRUISER_BOSS_HEALTH := 2300.0
 ## Velocidad del Aplastador (baja-media)
 const BRUISER_BOSS_SPEED := 80.0
 ## Tamaño del Aplastador
