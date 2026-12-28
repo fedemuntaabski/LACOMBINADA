@@ -10,7 +10,12 @@ enum Flag { CHILLED = 8, BURNING = 16, DYING = 32, ENRAGED = 64, WOUNDED = 128 }
 enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32 }
 
 ## Hasta cuánto se adivina dónde está algo cuando no llegan noticias, en segundos.
-const MAX_GUESS := 0.3
+const MAX_GUESS := 0.45
+## Los zombis lejanos se reparten en tantos grupos (según el resto de su número) y en cada foto va uno solo.
+const GROUPS := 3
+## Con más zombis que estos en el grupo, sus números viajan como una lista de sí o no: once bytes para todos.
+const MAX_LISTED := 11
+const GROUP_MASK_BYTES := 11
 
 var game: Game
 var session: CoopSession

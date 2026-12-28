@@ -128,6 +128,16 @@ func test_everyone_sees_the_same_game() -> void:
 			check_near(truck.player.max_health, original.player.max_health, 0.01, "blindaje de la %s" % Truck.NAMES[truck.slot])
 
 
+## Distancia entre cada zombi y su reflejo en la computadora de un invitado.
+func _add_errors(errors: Array[float]) -> void:
+	var originals := {}
+	for original in _games[0].enemies.enemies:
+		originals[original.net_id] = original.position
+	for zombie in _games[1].enemies.enemies:
+		if zombie.net_id in originals:
+			errors.append(zombie.position.distance_to(originals[zombie.net_id]))
+
+
 ## Como queda un lugar del mapa después de viajar.
 func _rounded(points: Array[Vector2]) -> Array[Vector2]:
 	var result: Array[Vector2] = []
@@ -227,6 +237,45 @@ func test_experience_is_shared() -> void:
 		check_equal(game.player.current_xp, 50, "y todos la ven")
 
 
+## Conexión mala: tarda, pierde uno de cada cuatro mensajes y a mitad de camino se corta dos segundos.
+func test_bad_connection_catches_up() -> void:
+	_connect_crew(4, 0.15, 0.25)
+	_run(1.0)
+	_immortal()
+	_games[0].enemies.current_wave = 6
+	_run(8.0, _circles)
+	_wire.loss = 1.0
+	_run(2.0, _circles)
+	_wire.loss = 0.25
+	_run(4.0, _circles)
+	_games[0].enemies.spawn_enabled = false
+	# Si había una mejora para elegir, la partida está frenada y nadie se acomoda
+	for i in 10:
+		for game in _games:
+			game.skip_undecided()
+		_run(1.0)
+	check(not _games[0].is_choosing(), "todos eligieron")
+	var host := _games[0]
+	var alive := {}
+	for enemy in host.enemies.enemies:
+		alive[enemy.net_id] = enemy.type
+	for i in range(1, 4):
+		var guest := _games[i]
+		var strange := 0
+		for enemy in guest.enemies.enemies:
+			strange += int(alive.get(enemy.net_id, -1) != enemy.type)
+		# Lo que cambió recién todavía está en viaje
+		check(strange <= 3, "la %d no ve zombis que no existen: %d" % [i, strange])
+		check(absi(guest.enemies.enemies.size() - host.enemies.enemies.size()) <= 3, "ni le faltan")
+		check(absi(guest.loot.orbs.size() - host.loot.orbs.size()) <= 3, "los mismos orbes")
+		check_equal(guest.loot.fuel.size(), host.loot.fuel.size(), "los mismos bidones")
+		check_equal(guest.loot.scrap.size(), host.loot.scrap.size(), "la misma chatarra")
+		check_equal(guest.player.level, host.player.level, "el mismo nivel")
+		check_equal(guest.enemies.current_wave, host.enemies.current_wave, "la misma oleada")
+		for truck in host.trucks:
+			check(guest.truck_at(truck.slot).player.position.distance_to(truck.player.position) < 40.0, "las camionetas en su lugar")
+
+
 func test_leaving() -> void:
 	_connect_crew(3)
 	_run(1.5)
@@ -315,6 +364,7 @@ func test_network_is_light() -> void:
 	_wire.biggest = 0
 	_wire.guest_sent = 0
 	var most := 0
+	var errors: Array[float] = []
 	_run(5.0, _circles)
 	most = _games[1].enemies.enemies.size()
 	var per_guest := _wire.sent / 3.0 / 5.0
@@ -322,3 +372,10 @@ func test_network_is_light() -> void:
 			most, per_guest / 1000.0, _wire.messages / 15.0, _wire.biggest, _wire.guest_sent / 3.0 / 5.0 / 1000.0])
 	check(per_guest < 15000.0, "bytes por segundo a cada invitado: %.0f" % per_guest)
 	check(_wire.biggest < 1150, "la foto entra en un solo paquete de internet: %d" % _wire.biggest)
+	_run(5.0, func(slot: int, time: float) -> Vector2:
+		if slot == 0 and roundi(time / FRAME) % 15 == 0:
+			_add_errors(errors)
+		return _circles(slot, time))
+	errors.sort()
+	print("    reflejos: la mitad a menos de %.1f px, el 95 %% a menos de %.1f px" % [errors[errors.size() / 2], errors[errors.size() * 95 / 100]])
+	check(errors[errors.size() * 95 / 100] < 30.0, "los invitados ven a los zombis donde están")

@@ -5,10 +5,14 @@ extends GameSync
 ## Entre una foto y la siguiente los zombis siguen caminando a la misma velocidad; cuando llega la próxima, la
 ## diferencia se corrige de a poco. Por eso alcanzan quince fotos por segundo y no se nota la demora.
 
-## Cada cuánto avisa dónde está. Si cambia de dirección avisa en el acto.
-const DRIVE_TIME := 1.0 / 20.0
+## Cada cuánto avisa dónde está, andando y quieto. Si cambia de dirección avisa en el acto.
+const DRIVE_TIME := 1.0 / 10.0
+const STILL_TIME := 1.0 / 4.0
 ## Qué tan rápido se corrige un reflejo (partes por segundo).
 const BLEND := 14.0
+## Cuánto dura el hielo o el fuego de un reflejo si no llegan noticias: más que la vuelta de un grupo entero, para
+## que no parpadee aunque se pierda una foto.
+const EFFECT_TIME := 0.45
 ## Más lejos que esto no se corrige de a poco: salta.
 const JUMP := 260.0
 const MAX_SPEED := 700.0
@@ -16,9 +20,9 @@ const MAX_SPEED := 700.0
 var _enemies: Array[Enemy] = []
 var _points := PackedVector2Array()
 var _speeds := PackedVector2Array()
-## En qué foto apareció por última vez cada número.
-var _seen := PackedInt32Array()
-var _snapshot_count := 0
+## La hora de la última foto en la que vino cada número, y los que vinieron en la que se está leyendo.
+var _when := PackedInt32Array()
+var _ids := PackedByteArray()
 var _time := -1
 ## Segundos desde la última foto.
 var _age := 0.0
@@ -33,7 +37,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_enemies.resize(HostSync.MAX_ID + 1)
 	_points.resize(HostSync.MAX_ID + 1)
 	_speeds.resize(HostSync.MAX_ID + 1)
-	_seen.resize(HostSync.MAX_ID + 1)
+	_when.resize(HostSync.MAX_ID + 1)
 	_truck_points.resize(CoopSession.MAX_CREW)
 	for truck in game.trucks:
 		_truck_points[truck.slot] = truck.player.position
@@ -49,7 +53,8 @@ func process(delta: float) -> void:
 	_clock += delta
 	_drive_timer += delta
 	var direction := game.player_direction
-	if _drive_timer < DRIVE_TIME and direction == _last_direction:
+	var wait := STILL_TIME if direction == Vector2.ZERO else DRIVE_TIME
+	if _drive_timer < wait and direction == _last_direction:
 		return
 	_drive_timer = 0.0
 	_last_direction = direction
@@ -72,7 +77,9 @@ func step(delta: float) -> void:
 			truck.player.follow(delta, _truck_points[truck.slot] + truck.direction * speed * guess, truck.direction)
 	for enemy in game.enemies.enemies:
 		var id := enemy.net_id
-		enemy.follow(delta, enemy.clamped_to_world(_points[id] + _speeds[id] * guess), blend)
+		# Los que no vinieron en la última foto llevan más tiempo caminando
+		var late := (_time - _when[id] & 0xffff) / 1000.0
+		enemy.follow(delta, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
 		_keep_out(enemy)
 	game.enemies.step_mirror(delta)
 
@@ -153,10 +160,24 @@ func _read_snapshot(packet: Packet) -> void:
 	var time := packet.read_short()
 	if _time >= 0 and not Packet.is_newer(time, _time):
 		return
-	var elapsed := (time - _time & 0xffff) / 1000.0 if _time >= 0 else 0.0
 	_time = time
 	_age = 0.0
-	_snapshot_count += 1
+	var header := packet.read_byte()
+	var group := header & 3
+	if group == 0:
+		_read_board(packet)
+	for i in mini(header >> 4, CoopSession.MAX_CREW):
+		_read_truck(packet)
+	for i in packet.read_byte():
+		var gone := packet.read_byte()
+		if _enemies[gone] != null:
+			_remove(gone)
+	for i in packet.read_byte():
+		_read_enemy(packet, packet.read_byte())
+	_read_group(packet, group)
+
+
+func _read_board(packet: Packet) -> void:
 	game.enemies.current_wave = packet.read_byte()
 	game.enemies.total_kills = packet.read_short()
 	game.day.moment = packet.read_short() / 65536.0
@@ -167,12 +188,29 @@ func _read_snapshot(packet: Packet) -> void:
 		truck.player.level = level
 		truck.player.current_xp = xp
 		truck.player.xp_to_next_level = xp_needed
-	for i in mini(packet.read_byte(), CoopSession.MAX_CREW):
-		_read_truck(packet)
-	while not packet.is_finished():
-		_read_enemy(packet, elapsed)
-	if not packet.broken:
-		_remove_missing()
+
+
+## El grupo viene completo: el que falta es porque se murió.
+func _read_group(packet: Packet, group: int) -> void:
+	_ids.clear()
+	var count := packet.read_byte()
+	if count > MAX_LISTED:
+		for i in GROUP_MASK_BYTES:
+			var mask := packet.read_byte()
+			for bit in 8:
+				var id := (i * 8 + bit) * GROUPS + group
+				if mask & 1 << bit and id <= HostSync.MAX_ID:
+					_ids.append(id)
+	else:
+		for i in count:
+			_ids.append(packet.read_byte())
+	for id in _ids:
+		_read_enemy(packet, id)
+	if packet.broken:
+		return
+	for id in range(group, _enemies.size(), GROUPS):
+		if _enemies[id] != null and _when[id] != _time:
+			_remove(id)
 
 
 func _read_truck(packet: Packet) -> void:
@@ -207,8 +245,7 @@ func _read_truck(packet: Packet) -> void:
 		player.position = point
 
 
-func _read_enemy(packet: Packet, elapsed: float) -> void:
-	var id := packet.read_byte()
+func _read_enemy(packet: Packet, id: int) -> void:
 	var header := packet.read_byte()
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
@@ -221,19 +258,20 @@ func _read_enemy(packet: Packet, elapsed: float) -> void:
 		enemy = null
 	if enemy == null:
 		enemy = _create(id, type, point)
-	elif elapsed > 0.0 and elapsed < 1.0:
+	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
+	if elapsed > 0.0 and elapsed < 1.0:
 		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(MAX_SPEED)
 	_points[id] = point
-	_seen[id] = _snapshot_count
+	_when[id] = _time
 	if enemy.position.distance_to(point) > JUMP:
 		enemy.position = point
 	if enemy.health != ratio * enemy.max_health:
 		enemy.health = ratio * enemy.max_health
 		enemy.queue_redraw()
 	if header & Flag.CHILLED:
-		enemy.chill(0.25)
+		enemy.chill(EFFECT_TIME)
 	if header & Flag.BURNING:
-		enemy.ignite(0.0, 0.25)
+		enemy.ignite(0.0, EFFECT_TIME)
 	if header & Flag.DYING and enemy.alive:
 		if enemy is BroodCarrier or enemy is InfectorBoss:
 			enemy.mirror_death()
@@ -258,18 +296,13 @@ func _create(id: int, type: Enemy.Type, point: Vector2) -> Enemy:
 	enemy.net_id = id
 	enemy.position = point
 	_enemies[id] = enemy
+	_points[id] = point
+	_when[id] = _time
 	_speeds[id] = Vector2.ZERO
 	game.enemies.add_enemy(enemy)
 	if enemy is Boss:
 		game.enemies.boss = enemy
 	return enemy
-
-
-## El que ya no viene en la foto se murió.
-func _remove_missing() -> void:
-	for id in range(1, _enemies.size()):
-		if _enemies[id] != null and _seen[id] != _snapshot_count:
-			_remove(id)
 
 
 func _remove(id: int) -> void:

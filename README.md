@@ -120,7 +120,7 @@ Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py`, 
 
 Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
 
-En equipo, a cada invitado le llegan entre 2 y 6 KB por segundo, y 14 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado.
+En equipo, a cada invitado le llegan entre 1 y 2 KB por segundo al empezar, y 6 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado. Los zombis cercanos se actualizan quince veces por segundo y los lejanos, cinco.
 
 `web/motor.zip` es Godot compilado solo con lo que usa el juego. Si hace falta una clase que no trae, `exportar.py` avisa cuál es. Lleva además unos cambios propios, que están en `web/motor.patch`. Cómo recompilarlo está explicado en `web/motor.py`.
 
