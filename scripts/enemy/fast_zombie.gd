@@ -11,5 +11,5 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	damage = GameConfig.FAST_ZOMBIE_DAMAGE
 	xp = GameConfig.XP_FAST_ZOMBIE
 	xp_rarity = XPOrb.Rarity.NORMAL
-	sprite = Atlas.FAST_ZOMBIE
+	figure = Figure.fast
 	_spawn(corner, scales)

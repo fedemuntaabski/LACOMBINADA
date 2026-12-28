@@ -4,9 +4,14 @@ Lo usan las pruebas con imagen: para sacar una foto, Godot necesita una ventana 
 """
 import ctypes
 import msvcrt
+import os
 import subprocess
 import tempfile
 from ctypes import wintypes as w
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+GODOT = os.environ.get("GODOT", "G:/Godot/Godot_v4.8-stable_win64_console.exe")
 
 _k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 _u32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -53,3 +58,8 @@ def correr(args, timeout=900):
             _k32.CloseHandle(p.proceso)
         f.seek(0)
         return f.read().decode("utf-8", "replace")
+
+
+def godot(*args, timeout=900):
+    """Corre el proyecto en Godot, con dibujo pero sin ventana a la vista."""
+    return correr([GODOT, "--path", str(RAIZ), *args], timeout)

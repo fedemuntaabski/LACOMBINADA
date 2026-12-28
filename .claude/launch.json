@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8060", "--bind", "127.0.0.1", "--directory", "build/web"], "port": 8060 }
+    {"name": "web", "runtimeExecutable": "python", "runtimeArgs": ["herramientas/jugar.py", "--sin-abrir"], "port": 8060},
+    {"name": "balance", "runtimeExecutable": "python", "runtimeArgs": ["herramientas/balance", "panel", "--sin-abrir"], "port": 8077}
   ]
 }

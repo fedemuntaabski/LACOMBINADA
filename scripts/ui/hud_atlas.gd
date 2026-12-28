@@ -1,0 +1,20 @@
+class_name HUDAtlas
+## Dónde está cada pieza dentro de hud.png. Lo escribe herramientas/arte.
+
+const TEXTURE := preload("res://assets/img/hud.png")
+const BOSS := Rect2(150, 188, 244, 16)
+const DASHBOARD := Rect2(166, 2, 172, 76)
+const ICON_ENGINE := Rect2(486, 96, 11, 8)
+const ICON_FUEL := Rect2(501, 66, 9, 9)
+const ICON_LIGHTS := Rect2(486, 108, 10, 7)
+const ICON_MOON := Rect2(486, 66, 11, 11)
+const ICON_SKULL := Rect2(501, 79, 9, 9)
+const ICON_SUN := Rect2(486, 81, 11, 11)
+const PLATE := Rect2(2, 2, 160, 160)
+const SLOT := Rect2(474, 2, 32, 32)
+const UPGRADES := Rect2(2, 166, 480, 18)
+const VIGNETTE := Rect2(342, 2, 128, 72)
+const WAVE := Rect2(342, 78, 88, 44)
+const WEAPONS := Rect2(2, 188, 144, 18)
+const WINDOW := Rect2(474, 38, 24, 24)
+const XP := Rect2(150, 208, 236, 16)

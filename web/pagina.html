@@ -6,13 +6,13 @@
 <meta name="description" content="Sobreviví con tu camioneta a las oleadas de zombis.">
 <title>$GODOT_PROJECT_NAME</title>
 <link rel="preload" href="index.wasm.gz?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
-<link rel="preload" href="index.pck?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
+<link rel="preload" href="index.pck.gz?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
 <style>
-html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0a14; color: #dcdcc8; font: 18px Arial, sans-serif; touch-action: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0a14; color: #cfc7b3; font: 18px Arial, sans-serif; touch-action: none; }
 canvas { display: block; outline: none; }
 #carga { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; background: #0f0a14; }
 #carga h1 { margin: 0; color: #b41e1e; font: 64px Impact, sans-serif; text-shadow: 4px 4px #3c0a0a; }
-#carga progress { width: 300px; accent-color: #b41e1e; }
+#carga progress { width: 300px; accent-color: #eba438; }
 #carga p { max-width: 80vw; margin: 0; text-align: center; }
 </style>
 $GODOT_HEAD_INCLUDE
@@ -25,16 +25,23 @@ $GODOT_HEAD_INCLUDE
 	<p id="aviso" role="status">Cargando…</p>
 </div>
 <script>
-// El motor viaja comprimido y se descomprime acá: así pesa poco aunque el hosting no comprima.
+// El motor y los recursos viajan comprimidos y se descomprimen acá: así pesan poco aunque el hosting no comprima.
 const fetchOriginal = window.fetch;
 window.fetch = async (recurso, opciones) => {
 	const url = String(recurso.url ?? recurso);
-	if (url.endsWith('.pck')) return fetchOriginal(url + '?v=VERSION_DEL_JUEGO', opciones);
-	if (!url.endsWith('.wasm')) return fetchOriginal(recurso, opciones);
+	if (!/\.(wasm|pck)$/.test(url)) return fetchOriginal(recurso, opciones);
 	const respuesta = await fetchOriginal(url + '.gz?v=VERSION_DEL_JUEGO', opciones);
 	if (!respuesta.ok) return respuesta;
-	return new Response(respuesta.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+	return new Response(respuesta.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
 };
+</script>
+<script>
+// En pantallas 4K o de celular el juego se dibuja a 2560x1440 como mucho y el navegador lo agranda: casi no se nota y cuida la placa.
+const densidadReal = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')?.get?.bind(window) ?? (() => 1);
+Object.defineProperty(window, 'devicePixelRatio', {
+	configurable: true,
+	get: () => Math.min(densidadReal(), Math.sqrt(2560 * 1440 / Math.max(1, window.innerWidth * window.innerHeight))),
+});
 </script>
 <script src="$GODOT_URL?v=VERSION_DEL_JUEGO"></script>
 <script>

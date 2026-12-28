@@ -29,6 +29,8 @@ func is_expired() -> bool:
 
 
 func draw_on(item: CanvasItem) -> void:
-	DrawUtil.disc(item, position, SIZE / 2.0, Color.from_rgba8(180, 255, 50))
-	DrawUtil.disc(item, position, SIZE / 4.0, Color.from_rgba8(220, 255, 100))
-	DrawUtil.disc(item, position - velocity * 0.05, SIZE / 3.0, Color.from_rgba8(180, 255, 50, 100))
+	# Gotas cada vez más chicas atrás, y un reflejo adelante
+	for i in 4:
+		DrawUtil.disc(item, position - velocity * 0.022 * (4 - i), SIZE * (0.2 + i * 0.08), Color(0.42, 0.66, 0.12, 0.25 + i * 0.16))
+	DrawUtil.disc(item, position, SIZE * 0.55, Color(0.45, 0.7, 0.12))
+	DrawUtil.disc(item, position - Vector2(1.5, 1.8), SIZE * 0.2, Color(0.88, 1.0, 0.6))

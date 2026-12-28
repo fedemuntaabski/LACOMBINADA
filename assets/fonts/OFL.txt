@@ -1,9 +1,8 @@
 Fuentes recortadas a los caracteres que usa el juego. Todas tienen la licencia SIL OFL 1.1, salvo Simbolos.ttf (DejaVu Sans, ver DejaVu.txt).
 
-Arimo: Copyright 2026 The Arimo Project Authors (https://github.com/googlefonts/arimo)
+Arimo: Copyright 2020 The Arimo Project Authors (https://github.com/googlefonts/arimo)
 Cousine: Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
 Anton: Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
-Archivo Black: Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
 Noto Emoji (Camioneta.ttf): Copyright 2013 Google LLC
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

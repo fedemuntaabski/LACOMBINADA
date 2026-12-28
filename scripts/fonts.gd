@@ -5,9 +5,10 @@ static var regular := _with_symbols(preload("res://assets/fonts/Arimo-Regular.tt
 static var bold := _with_symbols(preload("res://assets/fonts/Arimo-Bold.ttf"))
 static var italic := _with_symbols(preload("res://assets/fonts/Arimo-Italic.ttf"))
 static var bold_italic := _with_symbols(preload("res://assets/fonts/Arimo-BoldItalic.ttf"))
-## Más anchas y gruesas que las originales, para que midan lo mismo que Impact y Arial Black en negrita.
+## Más ancha y gruesa que la original, para que mida lo mismo que Impact.
 static var impact := _widened(preload("res://assets/fonts/Anton-Regular.ttf"), 0.7, 5, Vector2(1.08, 0.93))
-static var black := _widened(preload("res://assets/fonts/ArchivoBlack-Regular.ttf"), 0.4, 1, Vector2.ONE)
+## La de las chapas del tablero.
+static var plate: Font = preload("res://assets/fonts/Anton-Regular.ttf")
 static var mono: Font = preload("res://assets/fonts/Cousine-Regular.ttf")
 
 

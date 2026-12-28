@@ -4,6 +4,10 @@
 # Juego exportado y capturas de prueba
 /build/
 /.capturas/
+/.medidas/
+
+# Modelos y texturas que baja herramientas/arte figuras
+/.fuentes/
 
 __pycache__/
 *.tmp

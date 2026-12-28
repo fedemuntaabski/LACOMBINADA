@@ -1,6 +1,6 @@
 extends TestCase
 
-const CENTER := Vector2(1280, 720)
+const CENTER := Vector2(900, 500)
 
 
 func test_boss_contact_does_not_kill_at_once() -> void:
@@ -46,8 +46,7 @@ func test_bosses_stay_inside_the_world() -> void:
 func test_boss_bar_is_above_the_sprite() -> void:
 	var boss := BruiserBoss.new(CENTER)
 	add_child(boss)
-	var sprite_top := (BruiserBoss.SPRITE_TOP - 0.5) * boss.size * Enemy.SPRITE_SCALE
-	check(boss.bar_top() + 8.0 <= sprite_top, "la barra no tapa la cabeza")
+	check(boss.bar_top() + 8.0 <= boss.figure.head, "la barra no tapa la cabeza")
 	boss.position.y = boss.size / 2.0
 	check(boss.position.y + boss.bar_top() >= 18.0, "la barra entra en el mapa")
 
@@ -175,3 +174,77 @@ func test_boss_waves() -> void:
 		manager._spawn_next()
 		check(manager.boss != null and manager.enemies[0].is_boss, "aparece el jefe")
 		check(not manager.enemies[1].is_boss, "aparece uno solo")
+
+
+func test_bosses_come_back_stronger() -> void:
+	check_equal(Boss.type_for_wave(GameConfig.BRUISER_BOSS_WAVE - 1), -1, "sin jefe")
+	var again := GameConfig.BRUISER_BOSS_WAVE + GameConfig.BOSS_REPEAT_WAVES
+	check_equal(Boss.type_for_wave(again), Enemy.Type.BOSS_BRUISER, "vuelve el Aplastador")
+	var boss := Boss.create(again, CENTER)
+	add_child(boss)
+	check_near(boss.max_health, GameConfig.BRUISER_BOSS_HEALTH * GameConfig.BOSS_REPEAT_HEALTH, 0.01, "vida al volver")
+
+
+func test_boss_gets_furious_once_and_calls_help() -> void:
+	var manager := create_manager()
+	var boss := InfectorBoss.new(CENTER)
+	manager.add_enemy(boss)
+	var speed := boss.speed
+	boss.take_damage(boss.max_health * 0.6)
+	boss.take_damage(1.0)
+	check_near(boss.speed, speed * GameConfig.BOSS_FURY_SPEED, 0.01, "velocidad furioso")
+	check_equal(manager._pending.size(), GameConfig.BOSS_FURY_HELP, "zombis que llama")
+
+
+func test_charge_warns_and_can_be_dodged() -> void:
+	var boss := BruiserBoss.new(Vector2(300, 500))
+	add_child(boss)
+	boss._charge_cooldown = 0.0
+	var hits := [0]
+	boss.hurt_player.connect(func(_damage: float) -> void: hits[0] += 1)
+	boss.step(FRAME, CENTER)
+	check_equal(boss.state, BruiserBoss.State.AIMING, "primero avisa")
+	for i in 120:
+		var dodged := boss._state_timer < BruiserBoss.LOCK_TIME or boss.state != BruiserBoss.State.AIMING
+		boss.step(FRAME, CENTER + Vector2(0, 300 if dodged else 0))
+	check_equal(hits[0], 0, "golpes al que se corre")
+
+
+func test_chemical_bomb_hurts_only_after_landing() -> void:
+	var boss := InfectorBoss.new(Vector2(300, 500))
+	add_child(boss)
+	boss._bomb_cooldown = 0.0
+	var hits := [0]
+	boss.hurt_player.connect(func(_damage: float) -> void: hits[0] += 1)
+	var target := boss.position + Vector2(400, 0)
+	for i in int(GameConfig.INFECTOR_BOMB_FUSE * 60) - 2:
+		boss.step(FRAME, target)
+	check_equal(hits[0], 0, "golpes con la bomba en el aire")
+	for i in 10:
+		boss.step(FRAME, target)
+	check(hits[0] > 0, "la poza lastima")
+
+
+func test_cold_and_fire_wear_off() -> void:
+	var zombie := SlowZombie.new(CENTER)
+	add_child(zombie)
+	var speed := zombie.speed
+	zombie.chill(1.0)
+	zombie.ignite(10.0, 2.0)
+	check_near(zombie.speed, speed * GameConfig.CHILLED_SPEED, 0.01, "velocidad congelado")
+	for i in 150:
+		zombie.update_buff(FRAME)
+	check_near(zombie.speed, speed, 0.01, "velocidad normal")
+	check_near(zombie.max_health - zombie.health, 20.0, 3.1, "quemadura")
+	check(not zombie.timers_running and zombie.modulate == Color.WHITE, "vuelve a la normalidad")
+
+
+func test_zombies_appear_out_of_sight() -> void:
+	var game := create_game()
+	for center: Vector2 in [Vector2(100, 100), CENTER, Vector2(1700, 900)]:
+		game.player.position = center
+		game._update_camera()
+		var screen := Rect2(game.camera_offset, Game.VIEW_SIZE)
+		for i in 60:
+			check(not screen.has_point(game.enemies._random_edge_point()), "aparece fuera de la pantalla")
+	Enemy.view = Rect2(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT)

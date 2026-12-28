@@ -13,7 +13,7 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	damage = GameConfig.EXPLOSIVE_ZOMBIE_DAMAGE
 	xp = GameConfig.XP_EXPLOSIVE_ZOMBIE
 	xp_rarity = XPOrb.Rarity.NORMAL
-	sprite = Atlas.EXPLOSIVE_ZOMBIE
+	figure = Figure.explosive
 	_spawn(corner, scales)
 
 

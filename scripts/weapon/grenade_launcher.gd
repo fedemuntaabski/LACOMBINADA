@@ -9,4 +9,6 @@ func _init() -> void:
 
 
 func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
-	return Grenade.new(origin, target, damage, attack_range, impact_area)
+	var grenade := Grenade.new(origin, target, damage, attack_range, impact_area)
+	grenade.is_cluster = special
+	return grenade

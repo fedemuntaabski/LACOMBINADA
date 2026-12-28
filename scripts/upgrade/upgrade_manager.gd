@@ -4,21 +4,64 @@ class_name UpgradeManager
 const OPTION_COUNT := 3
 
 
-static func generate_options(weapons: WeaponManager) -> Array[UpgradeOption]:
+## Al menos dos de las tres son de las armas, y una es un arma nueva o la especial de un arma mientras quede alguna.
+## Las especiales de la camioneta aparecen de vez en cuando.
+static func generate_options(player: Player, weapons: WeaponManager) -> Array[UpgradeOption]:
+	var unique := _unique_weapon_options(weapons)
+	unique.shuffle()
+	var options := unique.slice(0, 1)
+	var specials := _vehicle_specials(player)
+	var has_vehicle := not specials.is_empty() and randf() < GameConfig.VEHICLE_SPECIAL_CHANCE
+	if has_vehicle:
+		options.append(specials.pick_random())
+	var others := _common_options(weapons) + unique.slice(1)
+	others.shuffle()
+	for option: UpgradeOption in others:
+		if options.size() == OPTION_COUNT:
+			break
+		if option.is_vehicle_upgrade():
+			if has_vehicle:
+				continue
+			has_vehicle = true
+		options.append(option)
+	options.shuffle()
+	return options
+
+
+static func _common_options(weapons: WeaponManager) -> Array[UpgradeOption]:
 	var options: Array[UpgradeOption] = [
 		UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Blindaje +",
 				"+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT),
 		UpgradeOption.new(UpgradeOption.Type.VEHICLE_SPEED, "Motor Mejorado",
 				"+%d Velocidad" % GameConfig.UPGRADE_SPEED_AMOUNT),
 	]
+	for weapon in weapons.weapons:
+		options.append_array(_weapon_options(weapon))
+	return options
+
+
+static func _unique_weapon_options(weapons: WeaponManager) -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
 	if weapons.can_add_weapon():
 		for type in weapons.available_types():
 			options.append(UpgradeOption.new(UpgradeOption.Type.NEW_WEAPON, Weapon.NAMES[type],
 					Weapon.DESCRIPTIONS[type], type))
 	for weapon in weapons.weapons:
-		options.append_array(_weapon_options(weapon))
-	options.shuffle()
-	return options.slice(0, OPTION_COUNT)
+		if weapon.level >= GameConfig.SPECIAL_WEAPON_LEVEL and not weapon.special:
+			var texts: Array = UpgradeOption.WEAPON_SPECIALS[weapon.type]
+			options.append(_weapon_option(weapon, UpgradeOption.Type.WEAPON_SPECIAL, texts[0], texts[1]))
+	return options
+
+
+static func _vehicle_specials(player: Player) -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
+	if player.specials.size() >= GameConfig.MAX_VEHICLE_SPECIALS:
+		return options
+	for type in UpgradeOption.VEHICLE_SPECIALS:
+		if not player.has_special(type):
+			var texts: Array = UpgradeOption.VEHICLE_SPECIALS[type]
+			options.append(UpgradeOption.new(type, texts[0], texts[1]))
+	return options
 
 
 ## Devuelve si la mejora se pudo aplicar.
@@ -32,6 +75,11 @@ static func apply(option: UpgradeOption, player: Player, weapons: WeaponManager)
 			return true
 		UpgradeOption.Type.NEW_WEAPON:
 			return weapons.add_weapon(option.weapon_type)
+	if option.type in UpgradeOption.VEHICLE_SPECIALS:
+		if player.has_special(option.type):
+			return false
+		player.add_special(option.type)
+		return true
 	var weapon := weapons.get_weapon(option.weapon_type)
 	if weapon == null or not _upgrade_weapon(option.type, weapon):
 		return false
@@ -51,6 +99,10 @@ static func _upgrade_weapon(type: UpgradeOption.Type, weapon: Weapon) -> bool:
 			return weapon.upgrade_target_count(GameConfig.UPGRADE_WEAPON_TARGET_COUNT)
 		UpgradeOption.Type.WEAPON_CONE_ANGLE:
 			return weapon.upgrade_cone_angle(GameConfig.UPGRADE_FLAMETHROWER_CONE_ANGLE)
+		UpgradeOption.Type.WEAPON_SPECIAL:
+			if weapon.special:
+				return false
+			weapon.special = true
 	return true
 
 

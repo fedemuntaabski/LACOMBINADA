@@ -6,12 +6,9 @@ var game: Game:
 	set(value):
 		game = value
 		overlay.game = value
-		_apply_wave_info()
 
 var console := DebugConsole.new()
 var overlay := DebugOverlay.new()
-
-var _show_wave_info := false
 
 
 func _init() -> void:
@@ -26,8 +23,6 @@ func _init() -> void:
 func handle_event(event: InputEventKey) -> bool:
 	if event.keycode == KEY_F3 and not event.echo:
 		overlay.visible = not overlay.visible
-		_show_wave_info = overlay.visible
-		_apply_wave_info()
 	elif event.keycode == KEY_F1 and not event.echo:
 		console.toggle()
 	elif console.visible:
@@ -40,12 +35,6 @@ func handle_event(event: InputEventKey) -> bool:
 func close() -> void:
 	overlay.hide()
 	console.hide()
-	_show_wave_info = false
-
-
-func _apply_wave_info() -> void:
-	if game != null:
-		game.hud.show_wave_info = _show_wave_info
 
 
 func _register_display_commands() -> void:
@@ -68,8 +57,6 @@ func _register_flag(flag: String, description: String, label: String) -> void:
 func _register_all(command: String, description: String, enabled: bool) -> void:
 	console.register(command, description, func(_args: PackedStringArray) -> void:
 		overlay.set_all(enabled)
-		_show_wave_info = enabled
-		_apply_wave_info()
 		console.print_line("All debug options %s" % ("enabled" if enabled else "disabled")))
 
 

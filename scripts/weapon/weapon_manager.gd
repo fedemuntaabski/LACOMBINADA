@@ -2,32 +2,65 @@ class_name WeaponManager
 extends Node2D
 ## Las armas de la camioneta y sus proyectiles.
 
+## Cada cuántos píxeles el francotirador deja un tramo de estela.
+const SNIPER_TRAIL_PIECE := 70.0
+
 var weapons: Array[Weapon] = [Weapon.create(Weapon.Type.PISTOL)]
 var effects: EffectLayer
+## Cuánto más rápido disparan todas (1 = normal).
+var fire_rate := 1.0
 var shots_fired := 0
 var shots_hit := 0
 
 var _projectiles: Array[Projectile] = []
+## Granadas chicas que nacen durante el recorrido: se suman al terminarlo.
+var _fragments: Array[Projectile] = []
 
 
 func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 	for weapon in weapons:
-		var shots := weapon.step(delta, origin, enemies)
+		var shots := weapon.step(delta * fire_rate, origin, enemies)
 		shots_fired += shots.size()
 		for shot in shots:
-			if shot is Grenade:
-				shot.exploded.connect(_on_grenade_exploded)
-			_projectiles.append(shot)
-		if weapon is Flamethrower and effects != null:
-			effects.flame.aim(weapon)
+			_add_projectile(shot)
+		if effects != null:
+			_show_shots(weapon, origin, shots, delta)
 	for projectile in _projectiles:
 		projectile.step(delta)
 		if projectile.active and projectile.check_hits(enemies) and not projectile is Grenade:
-			shots_hit += 1
-		if not projectile.active and projectile.finish(enemies):
-			shots_hit += 1
-	_projectiles = _projectiles.filter(func(projectile: Projectile) -> bool: return projectile.active)
-	queue_redraw()
+			_count_hit(projectile)
+			if effects != null:
+				effects.hit(projectile.position, projectile.velocity.angle(), projectile.last_hit.blood)
+		if effects != null:
+			_show_trail(projectile, delta)
+		if not projectile.active:
+			if projectile.finish(enemies):
+				_count_hit(projectile)
+			if projectile is Grenade and projectile.is_cluster:
+				for i in GameConfig.GRENADE_CLUSTER_COUNT:
+					_fragments.append(projectile.fragment(i))
+	for fragment in _fragments:
+		_add_projectile(fragment)
+	_fragments.clear()
+	# Se redibuja también al quedar vacío, para borrar la última bala
+	if not _projectiles.is_empty():
+		queue_redraw()
+	for i in range(_projectiles.size() - 1, -1, -1):
+		if not _projectiles[i].active:
+			_projectiles.remove_at(i)
+
+
+func _add_projectile(projectile: Projectile) -> void:
+	if projectile is Grenade or projectile is SniperShot:
+		projectile.exploded.connect(_on_exploded)
+	_projectiles.append(projectile)
+
+
+## Una bala que atraviesa o rebota cuenta como un solo acierto.
+func _count_hit(projectile: Projectile) -> void:
+	if not projectile.counted:
+		projectile.counted = true
+		shots_hit += 1
 
 
 func add_weapon(type: Weapon.Type) -> bool:
@@ -66,7 +99,32 @@ func accuracy() -> float:
 	return 100.0 * shots_hit / shots_fired if shots_fired > 0 else 0.0
 
 
-func _on_grenade_exploded(center: Vector2, radius: float) -> void:
+func _show_shots(weapon: Weapon, origin: Vector2, shots: Array[Projectile], delta: float) -> void:
+	if weapon is Flamethrower:
+		effects.flame(weapon, delta)
+	elif weapon is Shotgun and not shots.is_empty():
+		effects.shot(weapon.type, _muzzle(origin, weapon.aim_angle), weapon.aim_angle)
+	else:
+		for shot in shots:
+			var angle := shot.velocity.angle()
+			effects.shot(weapon.type, _muzzle(origin, angle), angle)
+
+
+func _show_trail(projectile: Projectile, delta: float) -> void:
+	if projectile is Grenade:
+		if projectile.smokes(delta):
+			effects.grenade_trail(projectile.position)
+	elif projectile is SniperShot and (not projectile.active
+			or projectile.trail_start.distance_squared_to(projectile.position) > SNIPER_TRAIL_PIECE ** 2):
+		effects.sniper_trail(projectile.trail_start, projectile.position)
+		projectile.trail_start = projectile.position
+
+
+func _muzzle(origin: Vector2, angle: float) -> Vector2:
+	return origin + Vector2.from_angle(angle) * Projectile.MUZZLE_DISTANCE
+
+
+func _on_exploded(center: Vector2, radius: float) -> void:
 	if effects != null:
 		effects.add_explosion(center, radius)
 	Sound.play_explosion()

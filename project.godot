@@ -14,11 +14,12 @@ config/name="La Combinada"
 config/description="Juego de supervivencia contra oleadas de zombis en un estacionamiento."
 config/version="1.0.0"
 run/main_scene="res://scenes/main.tscn"
+run/main_scene.medir="res://tests/rendimiento.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.0588235, 0.0392157, 0.0784314, 1)
+boot_splash/show_image=false
 config/icon="res://assets/img/icon.png"
 config/windows_native_icon="res://assets/img/icon.ico"
-boot_splash/show_image=false
-boot_splash/bg_color=Color(0.0588235, 0.0392157, 0.0784314, 1)
 
 [autoload]
 
@@ -30,7 +31,6 @@ Sound="*res://scripts/sound/sound.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
 
 [physics]
 
@@ -42,3 +42,5 @@ textures/canvas_textures/default_texture_filter=2
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+gl_compatibility/item_buffer_size=2048
+limits/global_shader_variables/buffer_size=1024

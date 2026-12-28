@@ -27,6 +27,10 @@ var impact_area := 0.0
 var target_count := 1
 var multi_target_upgrades := 0
 var level := 1
+## Ya tiene su mejora especial (UpgradeOption.WEAPON_SPECIALS).
+var special := false
+## Hacia dónde apuntó por última vez.
+var aim_angle := 0.0
 
 var _cooldown := 0.0
 
@@ -67,6 +71,7 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> Array[Project
 	var targets := _find_targets(origin, enemies)
 	if targets.is_empty():
 		return shots
+	aim_angle = origin.angle_to_point(targets[0].position)
 	shots = _shoot(origin, targets)
 	_play_shot()
 	_cooldown = fire_delay

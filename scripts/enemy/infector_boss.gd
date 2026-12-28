@@ -1,53 +1,73 @@
 class_name InfectorBoss
-extends Enemy
-## El Infectador, jefe de la oleada 10: nube tóxica, pozas a distancia y explosión al morir.
+extends Boss
+## El Infectador: nube tóxica, bombas que dejan pozas y explosión al morir. Furioso, tira varias y llama ayuda.
 
 class ToxicPool:
 	var position: Vector2
+	## Cuánto le falta a la bomba para caer.
+	var fuse := GameConfig.INFECTOR_BOMB_FUSE
 	var duration := GameConfig.INFECTOR_TOXIC_POOL_DURATION
 	var damage_timer := 0.0
 
-const MOVING := preload("res://assets/img/infector_moving.png")
-const DEATH := preload("res://assets/img/infector_death.png")
 const DEATH_TIME := 1.0
+const FUME_TIME := 0.09
+const GAS_COLOR := Color(0.5, 0.85, 0.25)
+const SWOLLEN := Color(1.08, 1.25, 0.85)
+## Separación entre las bombas que tira juntas.
+const BOMB_SPREAD := 125.0
 const POOL_RADIUS := GameConfig.INFECTOR_CHEMICAL_BOMB_RADIUS
 
 var pools: Array[ToxicPool] = []
 
 var _cloud_timer := 0.0
 var _bomb_cooldown := 2.0
+var _help_cooldown := 0.0
+var _fume_timer := 0.0
+var _time := 0.0
 var _dying := false
 var _death_timer := DEATH_TIME
 
 
-func _init(corner: Vector2) -> void:
+func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	type = Type.BOSS_INFECTOR
 	is_boss = true
+	blood = Color(0.25, 0.5, 0.1)
 	max_health = GameConfig.INFECTOR_BOSS_HEALTH
 	speed = GameConfig.INFECTOR_BOSS_SPEED
 	size = GameConfig.INFECTOR_BOSS_SIZE
 	damage = GameConfig.INFECTOR_BOSS_CONTACT_DAMAGE
 	xp = GameConfig.XP_INFECTOR_BOSS
 	xp_rarity = XPOrb.Rarity.UNIQUE
-	_spawn(corner, Vector3.ONE)
+	figure = Figure.infector
+	marks_ground = true
+	_strength = scales.z
+	_spawn(corner, scales)
 
 
 func step(delta: float, player_position: Vector2) -> void:
 	_update_pools(delta, player_position)
 	_cool_down(delta)
 	_bomb_cooldown -= delta
-	animation_time += delta
+	_time += delta
 	var distance := position.distance_to(player_position)
-	_face(player_position)
 	_update_cloud(delta, distance)
 	if _dying:
 		_death_timer -= delta
-		if _death_timer <= 0.0 and distance <= GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS:
-			hurt_player.emit(boosted(GameConfig.INFECTOR_DEATH_EXPLOSION_DAMAGE))
+		if _death_timer <= 0.0:
+			if effects != null:
+				effects.toxic_explosion(position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
+			if distance <= GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS:
+				_attack(GameConfig.INFECTOR_DEATH_EXPLOSION_DAMAGE)
 	else:
-		if _bomb_cooldown <= 0.0 and distance > 100.0 and distance < 300.0:
-			_throw_bomb(player_position)
+		if _bomb_cooldown <= 0.0 and distance < GameConfig.INFECTOR_BOMB_RANGE:
+			_throw_bombs(player_position)
+		if enraged:
+			_help_cooldown -= delta
+			if _help_cooldown <= 0.0:
+				_help_cooldown = GameConfig.INFECTOR_HELP_COOLDOWN
+				help_called.emit(GameConfig.INFECTOR_HELP_COUNT)
 		position += position.direction_to(player_position) * speed * delta
+		_animate_walk(player_position - position, speed * delta)
 	_clamp_to_world()
 	queue_redraw()
 
@@ -60,76 +80,81 @@ func _die() -> void:
 	super()
 	if not _dying:
 		_dying = true
-		animation_time = 0.0
 
 
 func _update_cloud(delta: float, distance: float) -> void:
+	_fume_timer += delta
+	if _fume_timer >= FUME_TIME:
+		_fume_timer = 0.0
+		if effects != null:
+			effects.fumes(position, GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS)
 	_cloud_timer -= delta
 	if _cloud_timer <= 0.0:
 		_cloud_timer = GameConfig.INFECTOR_TOXIC_TICK_RATE
 		if distance <= GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS:
-			hurt_player.emit(boosted(GameConfig.INFECTOR_TOXIC_CLOUD_DAMAGE))
+			_attack(GameConfig.INFECTOR_TOXIC_CLOUD_DAMAGE)
 
 
-func _throw_bomb(target: Vector2) -> void:
-	var pool := ToxicPool.new()
-	pool.position = target
-	pools.append(pool)
+func _throw_bombs(target: Vector2) -> void:
+	var count := GameConfig.INFECTOR_FURY_BOMBS if enraged else 1
+	var side := position.direction_to(target).orthogonal() * BOMB_SPREAD
+	for i in count:
+		var pool := ToxicPool.new()
+		pool.position = target + side * (i - (count - 1) / 2.0)
+		pools.append(pool)
 	_bomb_cooldown = GameConfig.INFECTOR_BOMB_COOLDOWN
 
 
 func _update_pools(delta: float, player_position: Vector2) -> void:
 	for pool in pools:
+		if pool.fuse > 0.0:
+			pool.fuse -= delta
+			if pool.fuse <= 0.0 and effects != null:
+				effects.toxic_splash(pool.position, POOL_RADIUS)
+			continue
 		pool.duration -= delta
 		pool.damage_timer -= delta
 		if pool.duration > 0.0 and pool.damage_timer <= 0.0 \
 				and pool.position.distance_to(player_position) <= POOL_RADIUS:
-			hurt_player.emit(boosted(GameConfig.INFECTOR_TOXIC_POOL_DAMAGE))
+			_attack(GameConfig.INFECTOR_TOXIC_POOL_DAMAGE)
 			pool.damage_timer = GameConfig.INFECTOR_TOXIC_TICK_RATE
-	pools = pools.filter(func(pool: ToxicPool) -> bool: return pool.duration > 0.0)
+	for i in range(pools.size() - 1, -1, -1):
+		if pools[i].duration <= 0.0:
+			pools.remove_at(i)
+
+
+func draw_ground(item: CanvasItem) -> void:
+	for pool in pools:
+		if pool.fuse > 0.0:
+			var progress := 1.0 - pool.fuse / GameConfig.INFECTOR_BOMB_FUSE
+			_draw_warning(item, pool.position, POOL_RADIUS, progress)
+			var bomb := position.lerp(pool.position, progress) - Vector2(0, sin(progress * PI) * 90.0)
+			DrawUtil.disc(item, bomb, 11.0, Color(0.16, 0.28, 0.05))
+			DrawUtil.disc(item, bomb - Vector2(2, 3), 6.0, Color(0.6, 0.9, 0.3))
+			continue
+		var age := GameConfig.INFECTOR_TOXIC_POOL_DURATION - pool.duration
+		DrawUtil.puddle(item, pool.position, POOL_RADIUS, age, minf(1.0, pool.duration / 2.0))
+	if _dying:
+		_draw_warning(item, position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS, 1.0 - _death_timer / DEATH_TIME)
+	# Dos nubes encimadas que giran al revés
+	var side := GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS * 2.0
+	var area := Rect2(-side / 2.0, -side / 2.0, side, side)
+	item.draw_set_transform(position, _time * 0.5)
+	DrawUtil.sprite(item, Atlas.GAS, area, Color(GAS_COLOR, 0.42))
+	item.draw_set_transform(position, -_time * 0.35)
+	DrawUtil.sprite(item, Atlas.GAS, area, Color(GAS_COLOR, 0.34))
+	item.draw_set_transform(Vector2.ZERO)
 
 
 func _draw() -> void:
-	for pool in pools:
-		_draw_pool(pool)
 	if _dying:
-		_draw_death_explosion()
-	_draw_cloud()
-	if _dying:
-		_draw_frame(DEATH, Rect2(Vector2.ZERO, DEATH.get_size()), 10, mini(int(animation_time / 0.15), 9), size * DEATH.get_height() / MOVING.get_height())
-	else:
-		_draw_frame(MOVING, Rect2(Vector2.ZERO, MOVING.get_size()), 6, int(animation_time / 0.12) % 6, size)
-	for i in 3:
-		var drop := fmod(Time.get_ticks_msec() / 50.0 + i * 20.0, 20.0)
-		var corner := Vector2(-size / 4.0 + i * 15.0, size / 2.0 - 5.0 + drop)
-		DrawUtil.oval(self, Rect2(corner, Vector2(4, 6)), Color.from_rgba8(120, 200, 50, 180))
-	var top := -size / 2.0
-	_draw_boss_bar(top - 20.0, top - 25.0, Color.from_rgba8(80, 180, 40), "☣ INFECTADOR ☣", Color.from_rgba8(100, 200, 50))
-
-
-func _draw_pool(pool: ToxicPool) -> void:
-	var center := pool.position - position
-	var alpha := 150.0 / 255.0 * minf(1.0, pool.duration / 2.0)
-	DrawUtil.disc(self, center, POOL_RADIUS, Color(Color.from_rgba8(80, 180, 40), alpha))
-	DrawUtil.ring(self, center, POOL_RADIUS, Color(Color.from_rgba8(50, 120, 30), alpha), 3.0)
-	for i in 3:
-		var bubble := Vector2(randf_range(-0.5, 0.5), randf_range(-0.5, 0.5)) * POOL_RADIUS
-		DrawUtil.disc(self, center + bubble, randf_range(2.5, 7.5), Color(Color.from_rgba8(120, 220, 60), alpha / 2.0))
-
-
-func _draw_cloud() -> void:
-	var radius := GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS
-	DrawUtil.disc(self, Vector2.ZERO, radius, Color.from_rgba8(100, 200, 50, 30))
-	DrawUtil.disc(self, Vector2.ZERO, radius * 0.7, Color.from_rgba8(100, 200, 50, 50))
-	# En el original las cinco burbujas quedaban siempre encimadas y saltaban de lugar cada 128 segundos
-	var bubble := Vector2.from_angle(snappedf(Time.get_unix_time_from_system(), 128.0)) * radius * 0.5
-	for i in 5:
-		DrawUtil.disc(self, bubble, 8.0, Color.from_rgba8(80, 180, 40, 80))
-
-
-func _draw_death_explosion() -> void:
-	var progress := clampf(1.0 - _death_timer / DEATH_TIME, 0.0, 1.0)
-	var radius := GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS * progress
-	var alpha := 200.0 / 255.0 * (1.0 - progress)
-	DrawUtil.disc(self, Vector2.ZERO, radius, Color(Color.from_rgba8(80, 200, 40), alpha))
-	DrawUtil.ring(self, Vector2.ZERO, radius, Color(Color.from_rgba8(150, 255, 50), alpha / 2.0), 5.0)
+		# Se hincha, tiembla y se aclara hasta reventar
+		var progress := clampf(1.0 - _death_timer / DEATH_TIME, 0.0, 1.0)
+		figure.draw_shadow(self)
+		draw_set_transform(Vector2(sin(_time * 60.0), cos(_time * 47.0)) * 4.0 * progress, 0.0, Vector2.ONE * (1.0 + progress * 0.35))
+		figure.draw(self, _direction, _frame, Vector2.ZERO, Color.WHITE.lerp(SWOLLEN, progress))
+		draw_set_transform(Vector2.ZERO)
+		return
+	_draw_figure(FURY if enraged else Color.WHITE)
+	var top := figure.head
+	_draw_boss_bar(top - 14.0, top - 19.0, Color.from_rgba8(80, 180, 40), "☣ INFECTADOR ☣", Color.from_rgba8(100, 200, 50))

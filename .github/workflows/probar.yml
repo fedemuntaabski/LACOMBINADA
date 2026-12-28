@@ -6,12 +6,18 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Lo usa publicar.yml, que además necesita guardar el juego exportado
+  workflow_call:
+    inputs:
+      guardar:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: probar-${{ github.ref }}
+  group: probar-${{ github.workflow }}-${{ github.ref }}
 
 env:
   GODOT_VERSION: 4.8-stable
@@ -34,5 +40,11 @@ jobs:
         run: '"$GODOT" --headless --import'
       - name: Probar
         run: '"$GODOT" --headless res://tests/tests.tscn'
+      - name: Revisar el balance
+        run: python3 herramientas/balance revisar
       - name: Exportar
         run: python3 herramientas/exportar.py web
+      - if: inputs.guardar
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web

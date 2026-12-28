@@ -5,15 +5,23 @@ func test_xp_carries_over() -> void:
 	var player := create_player(Vector2(500, 500))
 	var levels := []
 	player.leveled_up.connect(func(level: int) -> void: levels.append(level))
-	player.add_xp(800)
+	player.add_xp(_xp_for(5) + 7)
 	check_equal(levels, [2, 3, 4, 5, 6], "niveles")
-	check_equal(player.current_xp, 144, "experiencia que sobra")
-	check_equal(player.xp_to_next_level, 244, "próximo nivel")
+	check_equal(player.current_xp, 7, "experiencia que sobra")
+	check_equal(player.xp_to_next_level, _xp_for(6) - _xp_for(5), "próximo nivel")
+
+
+## La experiencia que hace falta para subir tantos niveles desde el primero.
+func _xp_for(levels: int) -> int:
+	var total := 0
+	for i in levels:
+		total += int(GameConfig.XP_BASE_TO_LEVEL_UP * pow(GameConfig.XP_LEVEL_SCALING, i))
+	return total
 
 
 func test_each_level_gives_one_upgrade() -> void:
 	var game := create_game()
-	game.player.add_xp(800)
+	game.player.add_xp(_xp_for(5))
 	var choices := 0
 	while game.upgrade_menu.visible and choices < 20:
 		game.handle_key(KEY_1)
@@ -27,7 +35,7 @@ func test_leveling_up_stops_the_frame() -> void:
 	var zombie := FastZombie.new(Vector2(200, 200))
 	game.enemies.add_enemy(zombie)
 	var before := zombie.position
-	game.loot.orbs.append(XPOrb.new(game.player.position, 100, XPOrb.Rarity.NORMAL))
+	game.loot.orbs.append(XPOrb.new(game.player.position, _xp_for(1), XPOrb.Rarity.NORMAL))
 	game.step(FRAME, Vector2.ZERO)
 	check(game.upgrade_menu.visible, "se abre el menú de mejoras")
 	check_equal(zombie.position, before, "posición del zombi")
@@ -54,6 +62,14 @@ func test_pause_and_restart() -> void:
 	check_equal(restarts[0], 1, "reinicios desde la pausa")
 
 
+func test_hidden_game_hides_its_hud() -> void:
+	var game := create_game()
+	game.hide()
+	check(not game.hud.is_visible_in_tree(), "el tablero no queda encima de las opciones")
+	game.show()
+	check(game.hud.is_visible_in_tree(), "y vuelve con la partida")
+
+
 func test_restart_with_r_only_after_dying() -> void:
 	var game := create_game()
 	var restarts := [0]
@@ -66,20 +82,67 @@ func test_restart_with_r_only_after_dying() -> void:
 	check_equal(restarts[0], 1, "reinicios")
 
 
-func test_loops_stop_when_the_player_dies() -> void:
+func test_death_is_in_slow_motion() -> void:
 	var game := create_game()
-	game.weapons.add_weapon(Weapon.Type.LIGHT_MACHINE_GUN)
-	game.enemies.add_enemy(SlowZombie.new(game.player.position + Vector2(100, 0)))
-	game.step(FRAME, Vector2.ZERO)
-	check(Sound.is_looping(Weapon.Type.LIGHT_MACHINE_GUN), "suena la ametralladora")
+	var zombie := SlowZombie.new(game.player.position + Vector2(400, 0))
+	game.enemies.add_enemy(zombie)
 	game.player.damage(99999.0)
 	game.step(FRAME, Vector2.ZERO)
-	check(not Sound.is_looping(Weapon.Type.LIGHT_MACHINE_GUN), "se calla al morir")
+	check(not game.effects.is_idle(), "la camioneta explota")
+	for i in 300:
+		game.step(FRAME, Vector2.RIGHT)
+	var position := zombie.position
+	var player_position := game.player.position
+	game.step(FRAME, Vector2.RIGHT)
+	check_equal(zombie.position, position, "al final todo queda quieto")
+	check_equal(game.player.position, player_position, "muerto no se maneja")
+
+
+func test_curtain_acts_in_the_dark_and_only_once() -> void:
+	var curtain := Curtain.new()
+	add_child(curtain)
+	curtain.set_process(false)
+	for i in 60:
+		curtain._process(FRAME)
+	check(not curtain.visible, "empieza abriéndose")
+	var changes := [0]
+	var change := func() -> void:
+		changes[0] += 1
+		check_near(curtain._cover.modulate.a, 1.0, 0.001, "cambia con todo negro")
+	curtain.change(change)
+	curtain.change(change)
+	check(curtain.is_closing(), "se está cerrando")
+	for i in 60:
+		curtain._process(FRAME)
+	check_equal(changes[0], 1, "cambios")
+	check(not curtain.visible, "vuelve a abrirse")
+
+
+func test_fade_in_survives_a_long_frame() -> void:
+	var fade := FadeIn.new()
+	add_child(fade)
+	fade.appear()
+	fade._process(2.0)
+	check(fade.modulate.a > 0.0 and fade.modulate.a < 0.5, "un cuadro larguísimo no se come la animación")
+	for i in 30:
+		fade._process(FRAME)
+	check_equal(fade.modulate.a, 1.0, "termina entera")
+
+
+func test_flame_sound_stops_when_the_player_dies() -> void:
+	var game := create_game()
+	game.weapons.add_weapon(Weapon.Type.FLAMETHROWER)
+	game.enemies.add_enemy(SlowZombie.new(game.player.position + Vector2(100, 0)))
+	game.step(FRAME, Vector2.ZERO)
+	check(Sound.is_flame_on(), "suena el lanzallamas")
+	game.player.damage(99999.0)
+	game.step(FRAME, Vector2.ZERO)
+	check(not Sound.is_flame_on(), "se calla al morir")
 
 
 func test_new_game_has_no_old_effects() -> void:
 	create_game().effects.add_explosion(Vector2(100, 100), 50.0)
-	check_equal(create_game().effects.active_count(), 0, "efectos")
+	check(create_game().effects.is_idle(), "la partida nueva empieza sin efectos")
 
 
 func test_settings_survive_and_reject_garbage() -> void:
@@ -132,3 +195,41 @@ func test_debug_commands() -> void:
 		tools.console._execute()
 	check(game.player.god_mode, "modo invulnerable")
 	check_equal(game.player.current_xp, 5, "experiencia")
+
+
+func test_truck_gear() -> void:
+	var game := create_game()
+	for type in UpgradeOption.VEHICLE_SPECIALS:
+		game.player.add_special(type)
+	game.player.damage(30.0)
+	check_equal(game.player.health, game.player.max_health, "la chapa frena el primer golpe")
+	game.player.damage(30.0)
+	check_equal(game.player.health, game.player.max_health - 30.0, "el segundo entra")
+	var near := SlowZombie.new(Vector2.ZERO)
+	game.enemies.add_enemy(near)
+	near.position = game.player.position + Vector2(200, 0)
+	game._gear._tesla_timer = GameConfig.TESLA_COOLDOWN
+	game._gear.step(FRAME)
+	check(near.health < near.max_health, "el rayo le pega")
+	near.health = near.max_health
+	game._gear._tesla_timer = -100.0
+	near.position = game.player.position + TruckGear.EXHAUST
+	game.player.set_movement(Vector2.UP)
+	for i in 20:
+		game._gear.step(FRAME)
+	check(near.health < near.max_health, "el escape lo quema")
+	game.player.health = 10.0
+	check(game.player.has_adrenaline(), "motor al límite")
+
+
+func test_bumper_runs_over_only_ahead() -> void:
+	for ahead: bool in [true, false]:
+		var player := create_player(Vector2(900, 500))
+		player.add_special(UpgradeOption.Type.VEHICLE_BUMPER)
+		player.set_movement(Vector2.UP)
+		var manager := create_manager(player)
+		var zombie := SlowZombie.new(Vector2.ZERO)
+		manager.add_enemy(zombie)
+		zombie.position = player.position + Vector2(0, -80 if ahead else 80)
+		manager._check_player_contact()
+		check_equal(zombie.health < zombie.max_health, ahead, "atropella")

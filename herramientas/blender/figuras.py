@@ -1,0 +1,273 @@
+"""Zombis y jefes en 3D, fotografiados caminando en cinco direcciones (las otras tres son el reflejo).
+
+Lo corre herramientas/arte/figuras.py: blender -b -P figuras.py -- fuentes destino [--prueba] [tipos]
+"""
+import math
+import random
+import sys
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).parent))
+import cuerpo as c
+import escena
+import materiales as m
+
+DIRECCIONES = 5  # abajo, abajo-derecha, derecha, arriba-derecha, arriba
+CUADROS = 6
+ELEVACION = 48
+
+
+def ojos(armazon, material, radio=.0145):
+    for x in (-.034, .034):
+        c.bola((x, -.146, 1.582), radio, material, armazon, "cabeza")
+
+
+def base():
+    figura = c.cargar_cuerpo(FUENTES / "human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend", 1)
+    c.anotar_reposo(figura.data)
+    return figura, c.esqueleto(figura)
+
+
+def vestir(figura, material):
+    figura.data.materials.clear()
+    figura.data.materials.append(material)
+    for poligono in figura.data.polygons:
+        poligono.use_smooth = True
+
+
+def repartir(cantidad, semilla, elegir, radios):
+    """Lugares al azar sobre la piel, sin encimarse. `elegir(punto en reposo)` dice dónde pueden ir."""
+    azar = random.Random(semilla)
+    figura = bpy.data.objects["GEO-body_male_realistic"]
+    reposo = figura.data.attributes["reposo"].data
+    candidatos = [v for v in figura.data.vertices if elegir(reposo[v.index].vector)]
+    puestos = []
+    for _ in range(4000):
+        v, radio = azar.choice(candidatos), azar.uniform(*radios)
+        if all((v.co - p).length > (radio + r) * .8 for p, _, r in puestos):
+            puestos.append((v.co.copy(), v.normal.copy(), radio))
+            if len(puestos) == cantidad:
+                break
+    return puestos
+
+
+def hueso_en(z):
+    return "cadera" if z < 1.0 else "panza" if z < 1.18 else "pecho" if z < 1.42 else "cabeza"
+
+
+def pollera(armazon, material, alto=1.0, bajo=.16):
+    """Cono de tela con pliegues y borde deshilachado, de la cintura para abajo."""
+    vueltas, filas = 96, 18
+    azar = random.Random(4)
+    dientes = [azar.uniform(0, .16) for _ in range(vueltas)]
+    lugares = []
+    for f in range(filas):
+        t = f / (filas - 1)
+        for v in range(vueltas):
+            a = math.tau * v / vueltas
+            pliegue = 1 + t * (.10 * math.sin(a * 9) + .05 * math.sin(a * 17 + 1))
+            lugares.append((math.sin(a) * (.17 + .19 * t) * pliegue, math.cos(a) * (.13 + .20 * t) * pliegue,
+                            alto - (alto - bajo - dientes[v]) * t))
+    caras = [(f * vueltas + v, f * vueltas + (v + 1) % vueltas, (f + 1) * vueltas + (v + 1) % vueltas, (f + 1) * vueltas + v)
+             for f in range(filas - 1) for v in range(vueltas)]
+    malla = bpy.data.meshes.new("pollera")
+    malla.from_pydata(lugares, [], caras)
+    c.anotar_reposo(malla)
+    for poligono in malla.polygons:
+        poligono.use_smooth = True
+    malla.materials.append(material)
+    objeto = bpy.data.objects.new("pollera", malla)
+    bpy.context.scene.collection.objects.link(objeto)
+    bpy.context.view_layer.update()
+    c.pegar(objeto, armazon, "cadera")
+
+
+def rapido():
+    figura, armazon = base()
+    c.contextura(figura, dict(panza=.86, pecho=.9, brazo=.78, antebrazo=.8, muslo=.8, pierna=.8, cuello=.85, mano=1.15, cabeza=1.12))
+    vestir(figura, m.piel("piel", (.15, .175, .085), (.07, .085, .045), sangre=.6))
+    c.prenda(figura, armazon, "remera", c.remera(manga=1.16), .012, .02, m.tela("remera", "cotton_jersey", (.20, .13, .08), sangre=.8), roto=.6)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.2), .012, .02, m.tela("jean", "denim_fabric", (.20, .24, .30), semilla=4), roto=.45, semilla=2)
+    c.prenda(figura, armazon, "zapatos", c.zapatos, .014, 0, m.liso("zapatos", (.018, .014, .011)), roto=0, alisar=12)
+    ojos(armazon, m.brillo("ojos", (1, .55, .2), (.8, .1, .03), 1.12))
+    return armazon, dict(paso=30, rodilla=52, encorvado=26, brazos=(82, 4), brazo_derecho=(66, 10), codo=18, agachado=10, vaiven=8, rengo=.15), .85
+
+
+def gordo():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.5, panza=1.55, pecho=1.36, brazo=1.6, antebrazo=1.4, mano=1.3, muslo=1.45, pierna=1.3, cuello=1.7, cabeza=1.12, pie=1.15),
+                 [((0, -.05, 1.02), .42, .17)])
+    vestir(figura, m.piel("piel", (.175, .19, .10), (.085, .10, .05), sangre=.45, pelo=.35, semilla=2))
+    c.prenda(figura, armazon, "musculosa", c.remera(manga=1.27, bajo=1.0, escote=.13), .014, .025, m.tela("musculosa", "cotton_jersey", (.33, .28, .19), mugre=.75, sangre=.9, semilla=3), roto=.35)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.16, alto=.93), .014, .025, m.tela("pantalon", "denim_fabric", (.23, .19, .15), semilla=6), roto=.3, semilla=2)
+    c.prenda(figura, armazon, "zapatos", c.zapatos, .014, 0, m.liso("zapatos", (.018, .014, .011)), roto=0, alisar=12)
+    ojos(armazon, m.brillo("ojos", (1, .45, .15), (.7, .08, .03), 0.9))
+    return armazon, dict(paso=17, rodilla=22, abierto=7, encorvado=8, brazos=(20, 16), codo=26, balanceo=14, vaiven=8, cabeza_ladeada=5), .85
+
+
+def explosivo():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.25, panza=1.4, pecho=1.15, brazo=.95, antebrazo=.95, muslo=1.0, cuello=1.2, cabeza=1.12, mano=1.1),
+                 [((0, -.06, 1.08), .40, .21)])
+    vestir(figura, m.piel("piel", (.26, .24, .12), (.16, .12, .06), sangre=.5, venas=(1.0, .28, .03), brillo_venas=.9, pelo=.3, semilla=5))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.2, alto=.94), .012, .02, m.tela("pantalon", "denim_fabric", (.30, .20, .14), semilla=3), roto=.5, semilla=2)
+    c.prenda(figura, armazon, "camisa", lambda q: min(c.remera(manga=1.15, bajo=.98)(q), abs(q[0]) - .055 if q[1] < .02 else 1), .016, .025,
+             m.tela("camisa", "cotton_jersey", (.20, .055, .04), mugre=.8, sangre=.2, semilla=1), roto=.6)
+    ampolla = m.brillo("ampolla", (1.0, .62, .08), (.55, .10, .01), .38)
+    for centro, _, radio in repartir(17, 3, lambda q: .95 < q.z < 1.3 and q.y < -.02 and abs(q.x) < .17, (.022, .058)):
+        c.bola(centro, radio, ampolla, armazon, "panza")
+    for centro, _, radio in repartir(9, 8, lambda q: 1.2 < q.z < 1.42 and q.y > .02 and abs(q.x) < .2, (.025, .05)):
+        c.bola(centro, radio, ampolla, armazon, "pecho")
+    ojos(armazon, m.brillo("ojos", (1, .8, .3), (1, .3, .05), 1.35))
+    return armazon, dict(paso=20, rodilla=30, abierto=4, encorvado=-4, brazos=(24, 24), codo=34, vaiven=9), .85
+
+
+def escupidor():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=.8, panza=.7, pecho=.86, brazo=.62, antebrazo=.68, muslo=.66, pierna=.7, cuello=1.25, mano=1.3, cabeza=1.16),
+                 [((0, -.09, 1.43), .15, .06)])
+    vestir(figura, m.piel("piel", (.16, .25, .09), (.07, .13, .04), sangre=.1, venas=(.35, 1.0, .06), brillo_venas=.55, pelo=.15, semilla=7))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.42, alto=.95), .012, .02, m.tela("pantalon", "brown_leather", (.35, .27, .18), semilla=2), roto=.7, semilla=5)
+    acido = m.brillo("acido", (.45, .85, .08), (.12, .38, .02), .55)
+    c.bola((0, -.15, 1.505), .03, acido, armazon, "cabeza", 1.35)
+    for i, (x, z, r) in enumerate(((-.012, 1.455, .012), (.014, 1.43, .010), (.0, 1.40, .008))):
+        c.bola((x, -.165, z), r, acido, armazon, "cabeza", 1.8)
+    for centro, _, radio in repartir(10, 4, lambda q: 1.32 < q.z < 1.46 and q.y < .06 and abs(q.x) < .1, (.018, .036)):
+        c.bola(centro, radio, acido, armazon, "cuello")
+    ojos(armazon, m.brillo("ojos", (.85, 1, .3), (.3, .8, .05), 1.35))
+    return armazon, dict(paso=24, rodilla=40, encorvado=40, agachado=14, brazos=(38, 20), codo=48, mano=30, vaiven=6, cabeceo=6), .85
+
+
+def potenciador():
+    figura, armazon = base()
+    c.contextura(figura, dict(panza=.8, pecho=.9, brazo=.7, antebrazo=.75, mano=1.25, cuello=.8, cabeza=1.12))
+    vestir(figura, m.piel("piel", (.30, .24, .34), (.15, .10, .20), sangre=.15, venas=(.72, .20, 1.0), brillo_venas=.8, pelo=0, semilla=11))
+    tunica = m.tela("tunica", "cotton_jersey", (.17, .07, .25), mugre=.5, sangre=.0, semilla=8)
+
+    def manto(q):
+        cara = math.dist(q, (0, -.17, 1.56)) - .115
+        return min(q[2] - .88, cara, q[2] - .98 if abs(q[0]) > .25 else 1)
+    c.prenda(figura, armazon, "tunica", manto, .025, .035, tunica, roto=.35)
+    pollera(armazon, tunica)
+    luz = m.brillo("luz", (.85, .45, 1.0), (.45, .08, .9), 1.1)
+    for x, z in ((0, 1.24), (.07, 1.19), (-.07, 1.19), (0, 1.12)):
+        c.bola((x, -.165, z), .017, luz, armazon, "pecho")
+    for lado in (-1, 1):
+        c.bola((.445 * lado, -.14, .73), .04, luz, armazon, "mano.L" if lado > 0 else "mano.R")
+    ojos(armazon, luz, .017)
+    return armazon, dict(paso=16, rodilla=20, encorvado=8, brazos=(70, 38), codo=52, mano=-10, balanceo=6, vaiven=4, rengo=0), .85
+
+
+def portador():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.3, panza=1.35, pecho=1.3, brazo=1.0, antebrazo=1.15, mano=1.35, muslo=1.05, cuello=1.4, cabeza=1.05),
+                 [((0, .06, 1.24), .36, .15), ((0, -.05, 1.0), .33, .11)])
+    vestir(figura, m.piel("piel", (.27, .16, .12), (.14, .07, .055), sangre=.5, venas=(.10, .015, .02), pelo=.2, semilla=13))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.35, alto=.93), .012, .02, m.tela("pantalon", "brown_leather", (.25, .20, .16), semilla=9), roto=.6, semilla=3)
+    huevo = m.brillo("huevo", (.42, .17, .085), (.17, .02, .018), .12, .15)
+    for centro, normal, radio in repartir(26, 5, lambda q: 1.06 < q.z < 1.42 and q.y > .03 and abs(q.x) < .2, (.035, .085)):
+        c.bola(centro + normal * radio * .3, radio, huevo, armazon, hueso_en(centro.z), 1.15)
+    for centro, normal, radio in repartir(9, 6, lambda q: .95 < q.z < 1.2 and q.y < -.05 and abs(q.x) < .13, (.025, .05)):
+        c.bola(centro, radio, huevo, armazon, "panza")
+    ojos(armazon, m.brillo("ojos", (1, .4, .25), (.8, .05, .03), 1.35))
+    return armazon, dict(paso=18, rodilla=26, agachado=14, abierto=6, encorvado=46, brazos=(34, 14), codo=30, vaiven=7), .85
+
+
+def aplastador():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.3, panza=1.45, pecho=1.75, brazo=2.2, antebrazo=2.7, mano=1.75, muslo=1.8, pierna=1.7, pie=1.35, cuello=2.3, cabeza=1.22),
+                 [((0, .02, 1.30), .36, .06), ((.2, .03, 1.33), .22, .08), ((-.2, .03, 1.33), .22, .08)])
+    c.rugosidad(figura, .018, 11)
+    vestir(figura, m.piel("piel", (.135, .15, .115), (.05, .06, .05), sangre=.6, venas=(.14, .015, .012), pelo=0, semilla=17))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.45, alto=.93), .015, .03, m.tela("pantalon", "denim_fabric", (.13, .13, .16), mugre=.75, semilla=5), roto=.7, semilla=4)
+    hueso = m.liso("hueso", (.36, .29, .19), .5)
+    espalda = repartir(7, 2, lambda q: 1.0 < q.z < 1.44 and q.y > .05 and abs(q.x) < .012, (.034, .05))
+    hombros = repartir(16, 12, lambda q: 1.22 < q.z < 1.42 and .13 < abs(q.x) < .25, (.018, .036))
+    for centro, normal, radio in espalda + hombros:
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=radio, radius2=0, depth=radio * 4, location=centro + normal * radio * 1.4,
+                                        rotation=normal.to_track_quat("Z", "Y").to_euler())
+        pua = bpy.context.object
+        bpy.ops.object.shade_smooth()
+        pua.data.materials.append(hueso)
+        bpy.context.view_layer.update()
+        c.pegar(pua, armazon, "pecho" if centro.z > 1.18 else "panza")
+    ojos(armazon, m.brillo("ojos", (1, .35, .1), (1, .1, .03), 2.2), .019)
+    return armazon, dict(paso=22, rodilla=30, agachado=14, abierto=9, encorvado=24, mirada=26, brazos=(20, 24), codo=30, mano=8, balanceo=20, vaiven=9, cabeza_ladeada=0, rengo=0), .82
+
+
+def infectador():
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.65, panza=1.8, pecho=1.6, brazo=1.75, antebrazo=1.7, mano=1.6, muslo=1.55, pierna=1.45, pie=1.35, cuello=2.0, cabeza=1.15),
+                 [((0, -.05, 1.04), .46, .22), ((0, .10, 1.28), .34, .13)])
+    c.rugosidad(figura, .02, 7, 3)
+    vestir(figura, m.piel("piel", (.17, .26, .09), (.07, .13, .05), sangre=.1, venas=(.4, .95, .08), brillo_venas=.3, pelo=0, semilla=19))
+    traje = m.tela("traje", "cotton_jersey", (.80, .58, .05), escala=1.5, mugre=.85, sangre=.15, semilla=12)
+    c.prenda(figura, armazon, "traje", lambda q: min(c.pantalon(bajo=.10, alto=1.02)(q), 1), .02, .035, traje, roto=.4)
+    c.prenda(figura, armazon, "chaqueta", lambda q: min(c.remera(manga=1.10, bajo=.97, escote=.12)(q), abs(q[0]) - .075 if q[1] < .02 else 1), .022, .035, traje, roto=.75, semilla=3)
+    ampolla = m.brillo("ampolla", (.36, .58, .07), (.07, .20, .02), .22, .12)
+    pus = m.brillo("pus", (.70, .56, .14), (.30, .20, .03), .2, .12)
+    for i, (centro, normal, radio) in enumerate(repartir(34, 21, lambda q: 1.12 < q.z < 1.45 and q.y > -.02 and abs(q.x) < .24, (.03, .09))):
+        c.bola(centro + normal * radio * .2, radio, pus if i % 4 == 0 else ampolla, armazon, hueso_en(centro.z))
+    for i, (centro, _, radio) in enumerate(repartir(16, 22, lambda q: .98 < q.z < 1.3 and q.y < -.05 and abs(q.x) < .16, (.025, .06))):
+        c.bola(centro, radio, pus if i % 3 == 0 else ampolla, armazon, "panza")
+    for lado in ("L", "R"):
+        signo = 1 if lado == "L" else -1
+        for centro, _, radio in repartir(6, 23, lambda q: 1.1 > q.z > .88 and q.x * signo > .25, (.02, .045)):
+            c.bola(centro, radio, ampolla, armazon, "antebrazo." + lado)
+    ojos(armazon, m.brillo("ojos", (1, 1, .4), (.8, .7, .1), 1.35), .017)
+    return armazon, dict(paso=15, rodilla=20, agachado=8, abierto=9, encorvado=18, brazos=(28, 24), codo=36, vaiven=9, cabeceo=5), .85
+
+
+# nombre: (función, píxeles de la foto, metros que entran en ella). arte/figuras.py la achica a la mitad
+FIGURAS = {
+    "fast_zombie": (rapido, 272, 2.15), "slow_zombie": (gordo, 360, 2.15), "explosive_zombie": (explosivo, 292, 2.15),
+    "spitter_zombie": (escupidor, 300, 2.15), "buffer_zombie": (potenciador, 312, 2.15), "brood_carrier": (portador, 360, 2.15),
+    "bruiser_boss": (aplastador, 680, 2.45), "infector_boss": (infectador, 544, 2.35),
+}
+
+
+def retrato(destino):
+    """Un zombi de frente, de los hombros para arriba: el ícono del juego."""
+    escena.limpiar()
+    armazon, estilo, _ = gordo()
+    c.caminar(armazon, 0, c.ESTILO | estilo | dict(encorvado=6, mirada=4, cabeza_ladeada=11, brazos=(0, 8)))
+    escena.ambiente((.62, .68, .78), .3)
+    escena.sol((-.5, .8, -.7), 3.6, (1, .93, .8))
+    escena.sol((1, -.5, -.3), 4, (1, .32, .16), 8)
+    escena.sol((-1, -.6, -.3), 3, (.4, .75, 1), 8)
+    escena.camara((0, 0, 1.47), 6, .56, 512)
+    escena.foto(destino / "icono.png")
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:]
+    global FUENTES
+    FUENTES, destino = Path(args[0]), Path(args[1])
+    m.PH = FUENTES
+    if "icono" in args:
+        return retrato(destino)
+    prueba = "--prueba" in args
+    for nombre in [a for a in args[2:] if a != "--prueba"] or FIGURAS:
+        crear, lado, ancho = FIGURAS[nombre]
+        escena.limpiar()
+        armazon, estilo, centro = crear()
+        # Luz pareja de los dos lados: así el reflejo de una dirección no cambia de iluminación
+        escena.ambiente((.62, .68, .78), .22)
+        escena.sol((0, .75, -1), 2.7, (1, .95, .86))
+        escena.sol((.9, -.8, -.75), 1.7, (.62, .76, 1), 8)
+        escena.sol((-.9, -.8, -.75), 1.7, (.62, .76, 1), 8)
+        eje = bpy.data.objects.new("eje", None)
+        bpy.context.scene.collection.objects.link(eje)
+        armazon.parent = eje
+        escena.camara((0, 0, centro), ELEVACION, ancho, 420 if prueba else lado)
+        for direccion in (0, 1, 2, 4) if prueba else range(DIRECCIONES):
+            eje.rotation_euler.z = math.radians(45 * direccion)
+            for cuadro in (1,) if prueba else range(CUADROS):
+                c.caminar(armazon, cuadro / CUADROS, c.ESTILO | estilo)
+                escena.foto(destino / f"{nombre}_{direccion}_{cuadro}.png")
+        print("LISTO", nombre, flush=True)
+
+
+main()

@@ -1,24 +1,30 @@
 class_name UpgradeMenu
-extends Control
+extends FadeIn
 ## Las tres tarjetas que aparecen al subir de nivel.
 
 signal option_chosen(option: UpgradeOption)
 
-const ICONS := preload("res://assets/img/upgrade_icons.png")
-const ICON_FRAME := 144.0
-const ICON_SIZE := 48.0
-const CARD_SIZE := Vector2(280, 150)
-const CARD_SPACING := 30.0
+const CARD_SIZE := Vector2(290, 210)
+const CARD_SPACING := 26.0
+const ICON_WINDOW := Rect2(16, 16, 112, 72)
 const MAX_LINES := 2
-const GOLD := Color(1.0, 215 / 255.0, 0.0)
+## Desde cuánto más abajo sube cada tarjeta, y cuánto espera a la anterior (parte de la animación).
+const RISE := 46.0
+const STAGGER := 0.2
 const GRAY := Color(180 / 255.0, 180 / 255.0, 180 / 255.0)
 
 var _options: Array[UpgradeOption] = []
 var _selected := 0
 var _level := 0
+## Van aparte para que los píxeles de los íconos queden nítidos.
+var _icons := Control.new()
 
 
 func _init() -> void:
+	_icons.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_icons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_icons.draw.connect(_draw_icons)
+	add_child(_icons)
 	hide()
 
 
@@ -26,8 +32,18 @@ func open(options: Array[UpgradeOption], new_level: int) -> void:
 	_options = options
 	_level = new_level
 	_selected = 0
-	show()
+	appear()
+	_redraw()
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	_redraw()
+
+
+func _redraw() -> void:
 	queue_redraw()
+	_icons.queue_redraw()
 
 
 func handle_key(key: Key) -> void:
@@ -48,53 +64,81 @@ func _choose(index: int) -> void:
 	option_chosen.emit(_options[index])
 
 
-func _draw() -> void:
-	draw_rect(Rect2(0, 0, 1280, 720), Color.from_rgba8(0, 0, 0, 220))
-	DrawUtil.text_centered(self, Fonts.bold, 642, 102, "¡SUBISTE DE NIVEL!", 36, Color.BLACK)
-	DrawUtil.text_centered(self, Fonts.bold, 640, 100, "¡SUBISTE DE NIVEL!", 36, GOLD)
-	DrawUtil.text_centered(self, Fonts.bold, 640, 140, "Nivel %d" % _level, 24, Color.WHITE)
-	DrawUtil.text_centered(self, Fonts.italic, 640, 170, "Usa ← → o A/D para navegar, ENTER o 1-2-3 para seleccionar", 14, GRAY)
+func _corner(index: int) -> Vector2:
 	var total := CARD_SIZE.x * _options.size() + CARD_SPACING * (_options.size() - 1)
+	var late := index * STAGGER
+	var rise := RISE * ease(1.0 - clampf((shown - late) / (1.0 - 2.0 * STAGGER), 0.0, 1.0), 3.0)
+	return Vector2((1280.0 - total) / 2.0 + index * (CARD_SIZE.x + CARD_SPACING), 260.0 + rise)
+
+
+func _draw() -> void:
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.78))
+	DrawUtil.text_centered(self, Fonts.impact, 643, 133, "¡SUBISTE DE NIVEL!", 50, Color.BLACK)
+	DrawUtil.text_centered(self, Fonts.impact, 640, 130, "¡SUBISTE DE NIVEL!", 50, GameHUD.AMBER)
+	DrawUtil.text_centered(self, Fonts.plate, 640, 178, "NIVEL %d" % _level, 26, GameHUD.BONE)
+	DrawUtil.text_centered(self, Fonts.italic, 640, 214, "Elegí con ← → o A/D y ENTER, o directamente con 1, 2 y 3", 15, GRAY)
 	for i in _options.size():
-		_draw_card(i, Vector2((1280.0 - total) / 2.0 + i * (CARD_SIZE.x + CARD_SPACING), (720.0 - CARD_SIZE.y) / 2.0))
+		_draw_card(i, _corner(i))
+
+
+func _draw_icons() -> void:
+	for i in _options.size():
+		var area := ICON_WINDOW
+		area.position += _corner(i)
+		var region := _icon(_options[i])
+		var icon_size := region.size * 4.0
+		_icons.draw_texture_rect_region(HUDAtlas.TEXTURE, Rect2(area.get_center() - icon_size / 2.0, icon_size), region)
 
 
 func _draw_card(index: int, corner: Vector2) -> void:
 	var option := _options[index]
 	var selected := index == _selected
-	DrawUtil.round_rect(self, Rect2(corner, CARD_SIZE), 7.5, Color.from_rgba8(60, 60, 80) if selected else Color.from_rgba8(40, 40, 50),
-			GOLD if selected else Color.from_rgba8(100, 100, 120), 1)
+	var card := Rect2(corner, CARD_SIZE)
 	if selected:
-		DrawUtil.round_rect(self, Rect2(corner, CARD_SIZE).grow(1), 7.5, Color.TRANSPARENT, GOLD, 1)
-	draw_string(Fonts.bold, corner + Vector2(10, 25), "[%d]" % (index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GOLD if selected else GRAY)
-	draw_texture_rect_region(ICONS, Rect2(corner + Vector2(CARD_SIZE.x - ICON_SIZE - 10, 8), Vector2(ICON_SIZE, ICON_SIZE)),
-			Rect2(_icon_index(option) * ICON_FRAME, 0, ICON_FRAME, ICON_FRAME))
-	var center := corner.x + CARD_SIZE.x / 2.0
-	var max_width := CARD_SIZE.x - 20.0
-	var title := option.title
-	if Fonts.bold.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x > max_width:
-		title = _ellipsize(title, Fonts.bold, 18, max_width)
-	DrawUtil.text_centered(self, Fonts.bold, center, corner.y + 75, title, 18, Color.WHITE)
-	var baseline := corner.y + 100
-	for line in wrap_text(option.description, Fonts.regular, 14, max_width):
-		DrawUtil.text_centered(self, Fonts.regular, center, baseline, line, 14, GRAY)
-		baseline += 18
-	var kind := "⚔ Mejora de Arma"
-	var color := Color.from_rgba8(255, 100, 100)
-	if option.type == UpgradeOption.Type.NEW_WEAPON:
-		kind = "★ Nueva Arma"
-		color = GOLD
+		draw_rect(card.grow(5), GameHUD.AMBER)
+	DrawUtil.plate(self, card, selected)
+	DrawUtil.window(self, Rect2(corner + ICON_WINDOW.position, ICON_WINDOW.size))
+	draw_string(Fonts.plate, corner + Vector2(CARD_SIZE.x - 40, 52), str(index + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 36,
+			GameHUD.AMBER if selected else GRAY)
+	var kind := "MEJORA DE ARMA"
+	var color := Color(0.95, 0.45, 0.36)
+	if option.is_special():
+		kind = "ESPECIAL"
+		color = Color(0.82, 0.62, 1.0)
+		draw_rect(card.grow(-3), Color(color, 0.8), false, 2.0)
+	elif option.type == UpgradeOption.Type.NEW_WEAPON:
+		kind = "ARMA NUEVA"
+		color = GameHUD.AMBER
 	elif option.is_vehicle_upgrade():
-		kind = "🚗 Mejora de Vehículo"
-		color = Color.from_rgba8(100, 200, 255)
-	DrawUtil.text_centered(self, Fonts.italic, center, corner.y + CARD_SIZE.y - 15, kind, 12, color)
+		kind = "CAMIONETA"
+		color = Color(0.5, 0.76, 0.95)
+	draw_string(Fonts.plate, corner + Vector2(140, 84), kind, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color)
+	var text_width := CARD_SIZE.x - 36.0
+	# "Arma: mejora" va en dos renglones
+	var baseline := corner.y + 120.0
+	for line in wrap_text(option.title, Fonts.plate, 20, text_width):
+		_draw_shadowed(Fonts.plate, Vector2(corner.x + 18, baseline), line, 20, Color.WHITE)
+		baseline += 25.0
+	for line in wrap_text(option.description, Fonts.regular, 15, text_width):
+		_draw_shadowed(Fonts.regular, Vector2(corner.x + 18, baseline), line, 15, GameHUD.BONE)
+		baseline += 19.0
 
 
-## En la tira van primero los íconos de las mejoras y después los de las armas.
-func _icon_index(option: UpgradeOption) -> int:
+func _draw_shadowed(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:
+	draw_string(font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+
+static func _icon(option: UpgradeOption) -> Rect2:
 	if option.type == UpgradeOption.Type.NEW_WEAPON:
-		return UpgradeOption.Type.size() - 1 + option.weapon_type
-	return option.type if option.type < UpgradeOption.Type.NEW_WEAPON else option.type - 1
+		return GameHUD.weapon_icon(option.weapon_type)
+	return special_icon(option.type, option.weapon_type if option.type == UpgradeOption.Type.WEAPON_SPECIAL else 0)
+
+
+## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva; al final va uno por arma.
+static func special_icon(type: UpgradeOption.Type, weapon_type := 0) -> Rect2:
+	var index := (type if type < UpgradeOption.Type.NEW_WEAPON else type - 1) + weapon_type
+	return Rect2(HUDAtlas.UPGRADES.position + Vector2(index * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 
 
 ## Reparte el texto en dos renglones como mucho; lo que no entra termina en puntos suspensivos.

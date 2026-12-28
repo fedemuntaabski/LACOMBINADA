@@ -1,24 +1,36 @@
 class_name Atlas
-## Dónde está cada imagen dentro de atlas.png. Lo escribe herramientas/armar_atlas.py.
+## Dónde está cada imagen dentro de atlas.png. Lo escribe herramientas/arte.
+## De los que caminan están los 6 cuadros de cada dirección, y en _AT dónde van respecto del centro.
 
 const TEXTURE := preload("res://assets/img/atlas.png")
-const BROOD_IDLE := Rect2(8, 752, 240, 120)
-const BROOD_MOVING := Rect2(264, 752, 480, 120)
-const BUFFER_IDLE := Rect2(8, 888, 192, 96)
-const BUFFER_MOVING := Rect2(216, 888, 384, 96)
-const BULLET := Rect2(878, 752, 80, 80)
-const DASHED_RING := Rect2(8, 8, 456, 456)
-const DIAMOND := Rect2(986, 480, 24, 36)
-const DISC := Rect2(8, 480, 256, 256)
-const EXPLOSIVE_ZOMBIE := Rect2(280, 480, 168, 168)
-const FAST_ZOMBIE := Rect2(826, 480, 144, 144)
-const FUEL := Rect2(648, 480, 162, 162)
-const ORB_NORMAL := Rect2(696, 888, 48, 48)
-const ORB_SPECIAL := Rect2(760, 888, 48, 48)
-const ORB_UNIQUE := Rect2(824, 888, 48, 48)
-const PLAYER := Rect2(480, 8, 288, 288)
-const SCRAP := Rect2(760, 752, 102, 102)
-const SLOW_ZOMBIE := Rect2(784, 8, 216, 216)
-const SMALL_DISC := Rect2(616, 888, 64, 64)
-const SPITTER_ZOMBIE := Rect2(464, 480, 168, 168)
-const WHITE := Rect2(986, 764, 8, 8)
+const DISC := Rect2(1492, 879, 64, 64)
+const FUEL := Rect2(1587, 375, 108, 108)
+const GAS := Rect2(726, 2, 160, 160)
+const ORB_NORMAL := Rect2(982, 880, 48, 48)
+const ORB_SPECIAL := Rect2(623, 889, 48, 48)
+const ORB_UNIQUE := Rect2(392, 899, 48, 48)
+const PLAYER := Rect2(286, 2, 256, 256)
+const PUDDLE := Rect2(546, 2, 176, 176)
+const RUNES := Rect2(2, 2, 280, 280)
+const SCRAP := Rect2(1737, 593, 96, 96)
+const SHADOW := Rect2(2, 890, 96, 48)
+const TRACER := Rect2(444, 899, 96, 16)
+const WHITE := Rect2(2022, 885, 8, 8)
+const BROOD_CARRIER: Array[Rect2] = [Rect2(1932, 790, 88, 79), Rect2(986, 694, 87, 91), Rect2(1830, 693, 87, 93), Rect2(176, 791, 88, 79), Rect2(2, 714, 88, 89), Rect2(1519, 694, 89, 90), Rect2(1837, 593, 89, 96), Rect2(882, 694, 100, 92), Rect2(316, 694, 98, 92), Rect2(97, 615, 86, 95), Rect2(1504, 488, 78, 100), Rect2(1281, 488, 79, 100), Rect2(200, 286, 70, 111), Rect2(586, 304, 86, 110), Rect2(1933, 375, 86, 108), Rect2(809, 289, 70, 111), Rect2(2, 401, 90, 106), Rect2(1699, 376, 90, 107), Rect2(1835, 2, 86, 123), Rect2(1256, 2, 75, 127), Rect2(1519, 2, 78, 126), Rect2(1632, 132, 89, 120), Rect2(1535, 256, 106, 115), Rect2(1933, 255, 104, 116), Rect2(1835, 129, 88, 122), Rect2(1165, 2, 87, 127), Rect2(1428, 2, 87, 126), Rect2(1927, 129, 88, 122), Rect2(980, 2, 89, 128), Rect2(1335, 2, 89, 126)]
+const BROOD_CARRIER_AT: Array[Vector2] = [Vector2(-45, -34), Vector2(-39, -33), Vector2(-38, -34), Vector2(-43, -34), Vector2(-49, -34), Vector2(-50, -34), Vector2(-34, -37), Vector2(-47, -36), Vector2(-47, -37), Vector2(-34, -37), Vector2(-24, -38), Vector2(-24, -38), Vector2(-26, -44), Vector2(-42, -43), Vector2(-42, -43), Vector2(-26, -44), Vector2(-46, -44), Vector2(-45, -45), Vector2(-34, -55), Vector2(-24, -53), Vector2(-26, -53), Vector2(-34, -54), Vector2(-50, -56), Vector2(-49, -56), Vector2(-43, -61), Vector2(-48, -60), Vector2(-49, -61), Vector2(-45, -61), Vector2(-39, -61), Vector2(-39, -61)]
+const BROOD_CARRIER_CELL := 166.0
+const BUFFER_ZOMBIE: Array[Rect2] = [Rect2(187, 694, 61, 93), Rect2(1670, 594, 63, 96), Rect2(1166, 593, 63, 97), Rect2(418, 629, 61, 94), Rect2(1030, 593, 64, 97), Rect2(1098, 593, 64, 97), Rect2(957, 593, 69, 97), Rect2(1281, 592, 77, 97), Rect2(495, 527, 79, 97), Rect2(208, 593, 72, 97), Rect2(2, 511, 66, 100), Rect2(72, 511, 65, 100), Rect2(1793, 376, 72, 107), Rect2(1135, 376, 71, 108), Rect2(983, 376, 72, 108), Rect2(453, 418, 72, 105), Rect2(1208, 488, 69, 101), Rect2(346, 488, 71, 102), Rect2(1725, 255, 74, 117), Rect2(1601, 2, 71, 126), Rect2(1676, 2, 69, 126), Rect2(637, 182, 71, 118), Rect2(1645, 256, 74, 115), Rect2(1356, 257, 76, 114), Rect2(1803, 255, 61, 117), Rect2(1749, 130, 63, 121), Rect2(1073, 133, 64, 120), Rect2(1868, 255, 61, 117), Rect2(988, 134, 64, 119), Rect2(818, 166, 64, 118)]
+const BUFFER_ZOMBIE_AT: Array[Vector2] = [Vector2(-30, -42), Vector2(-32, -41), Vector2(-32, -41), Vector2(-30, -43), Vector2(-31, -42), Vector2(-31, -41), Vector2(-29, -44), Vector2(-33, -43), Vector2(-33, -43), Vector2(-29, -45), Vector2(-28, -43), Vector2(-28, -42), Vector2(-30, -52), Vector2(-30, -51), Vector2(-30, -51), Vector2(-30, -51), Vector2(-30, -49), Vector2(-30, -49), Vector2(-31, -64), Vector2(-29, -65), Vector2(-29, -64), Vector2(-31, -65), Vector2(-33, -62), Vector2(-33, -61), Vector2(-31, -64), Vector2(-31, -64), Vector2(-32, -63), Vector2(-31, -64), Vector2(-33, -62), Vector2(-33, -61)]
+const BUFFER_ZOMBIE_CELL := 144.0
+const EXPLOSIVE_ZOMBIE: Array[Rect2] = [Rect2(94, 714, 78, 89), Rect2(1930, 593, 76, 96), Rect2(1440, 592, 77, 97), Rect2(742, 714, 78, 89), Rect2(800, 615, 78, 95), Rect2(660, 617, 78, 95), Rect2(1596, 594, 70, 96), Rect2(653, 716, 82, 88), Rect2(558, 726, 82, 88), Rect2(1521, 594, 71, 96), Rect2(1362, 595, 72, 95), Rect2(882, 595, 71, 95), Rect2(1992, 487, 54, 97), Rect2(141, 511, 63, 100), Rect2(733, 513, 63, 99), Rect2(360, 594, 54, 96), Rect2(1602, 788, 67, 87), Rect2(418, 727, 67, 88), Rect2(1133, 488, 71, 101), Rect2(529, 418, 71, 105), Rect2(883, 487, 70, 104), Rect2(421, 527, 70, 98), Rect2(1327, 694, 84, 91), Rect2(1077, 694, 85, 91), Rect2(316, 790, 78, 84), Rect2(1921, 693, 76, 93), Rect2(1438, 693, 77, 93), Rect2(824, 790, 78, 84), Rect2(800, 513, 78, 98), Rect2(578, 527, 78, 97)]
+const EXPLOSIVE_ZOMBIE_AT: Array[Vector2] = [Vector2(-40, -43), Vector2(-33, -41), Vector2(-33, -41), Vector2(-38, -43), Vector2(-44, -41), Vector2(-45, -41), Vector2(-22, -42), Vector2(-33, -41), Vector2(-33, -41), Vector2(-22, -43), Vector2(-24, -40), Vector2(-24, -40), Vector2(-21, -43), Vector2(-26, -42), Vector2(-26, -41), Vector2(-21, -42), Vector2(-30, -39), Vector2(-30, -40), Vector2(-22, -51), Vector2(-23, -46), Vector2(-23, -45), Vector2(-22, -49), Vector2(-35, -50), Vector2(-36, -50), Vector2(-38, -41), Vector2(-43, -40), Vector2(-44, -41), Vector2(-40, -41), Vector2(-34, -43), Vector2(-33, -44)]
+const EXPLOSIVE_ZOMBIE_CELL := 134.0
+const FAST_ZOMBIE: Array[Rect2] = [Rect2(1324, 879, 59, 66), Rect2(463, 819, 60, 76), Rect2(81, 807, 60, 78), Rect2(1146, 879, 60, 66), Rect2(398, 819, 61, 76), Rect2(557, 818, 62, 77), Rect2(1839, 873, 73, 75), Rect2(1229, 874, 91, 71), Rect2(1916, 873, 90, 73), Rect2(1673, 874, 75, 71), Rect2(2, 807, 75, 79), Rect2(1761, 790, 74, 80), Rect2(986, 789, 66, 87), Rect2(1416, 790, 85, 82), Rect2(1673, 790, 84, 80), Rect2(906, 790, 66, 83), Rect2(1839, 790, 89, 79), Rect2(1229, 791, 87, 79), Rect2(1056, 488, 73, 101), Rect2(96, 401, 72, 106), Rect2(1587, 487, 71, 103), Rect2(284, 594, 72, 96), Rect2(1233, 693, 90, 94), Rect2(1737, 693, 89, 93), Rect2(495, 628, 59, 95), Rect2(1440, 487, 60, 101), Rect2(669, 513, 60, 100), Rect2(252, 694, 60, 93), Rect2(604, 418, 61, 105), Rect2(1374, 487, 62, 104)]
+const FAST_ZOMBIE_AT: Array[Vector2] = [Vector2(-30, -26), Vector2(-28, -22), Vector2(-28, -23), Vector2(-30, -26), Vector2(-33, -23), Vector2(-34, -23), Vector2(-21, -29), Vector2(-38, -25), Vector2(-38, -26), Vector2(-23, -30), Vector2(-23, -27), Vector2(-22, -27), Vector2(-19, -37), Vector2(-39, -32), Vector2(-38, -33), Vector2(-19, -37), Vector2(-40, -34), Vector2(-39, -34), Vector2(-23, -52), Vector2(-22, -46), Vector2(-21, -45), Vector2(-21, -50), Vector2(-39, -50), Vector2(-38, -51), Vector2(-29, -49), Vector2(-32, -43), Vector2(-32, -44), Vector2(-30, -47), Vector2(-28, -48), Vector2(-28, -49)]
+const FAST_ZOMBIE_CELL := 126.0
+const SLOW_ZOMBIE: Array[Rect2] = [Rect2(957, 488, 95, 101), Rect2(712, 289, 93, 111), Rect2(1436, 257, 94, 112), Rect2(1737, 487, 95, 102), Rect2(486, 304, 96, 110), Rect2(883, 374, 96, 109), Rect2(1174, 257, 87, 115), Rect2(676, 404, 100, 105), Rect2(780, 404, 99, 105), Rect2(1265, 257, 87, 114), Rect2(988, 257, 89, 115), Rect2(1081, 257, 89, 115), Rect2(1141, 133, 63, 120), Rect2(1749, 2, 82, 124), Rect2(1925, 2, 83, 123), Rect2(1208, 133, 63, 120), Rect2(286, 262, 87, 112), Rect2(886, 258, 89, 112), Rect2(726, 166, 88, 119), Rect2(890, 2, 86, 129), Rect2(1073, 2, 88, 127), Rect2(546, 182, 87, 118), Rect2(1265, 375, 105, 109), Rect2(377, 262, 105, 111), Rect2(2, 286, 95, 111), Rect2(1535, 132, 93, 120), Rect2(890, 135, 94, 119), Rect2(101, 286, 95, 111), Rect2(1335, 132, 96, 121), Rect2(1435, 132, 96, 121)]
+const SLOW_ZOMBIE_AT: Array[Vector2] = [Vector2(-48, -44), Vector2(-41, -42), Vector2(-41, -43), Vector2(-47, -45), Vector2(-54, -44), Vector2(-55, -43), Vector2(-28, -46), Vector2(-45, -44), Vector2(-45, -44), Vector2(-29, -46), Vector2(-28, -45), Vector2(-28, -45), Vector2(-22, -49), Vector2(-35, -48), Vector2(-35, -48), Vector2(-22, -49), Vector2(-39, -48), Vector2(-40, -48), Vector2(-30, -53), Vector2(-27, -52), Vector2(-29, -51), Vector2(-28, -52), Vector2(-47, -52), Vector2(-48, -54), Vector2(-47, -54), Vector2(-52, -53), Vector2(-53, -52), Vector2(-48, -54), Vector2(-42, -53), Vector2(-41, -54)]
+const SLOW_ZOMBIE_CELL := 166.0
+const SPITTER_ZOMBIE: Array[Rect2] = [Rect2(721, 888, 72, 58), Rect2(1416, 876, 72, 69), Rect2(225, 874, 72, 72), Rect2(1560, 879, 71, 60), Rect2(817, 878, 71, 68), Rect2(906, 877, 72, 69), Rect2(145, 874, 76, 72), Rect2(301, 878, 87, 68), Rect2(1056, 879, 86, 68), Rect2(1752, 874, 75, 71), Rect2(739, 807, 74, 77), Rect2(644, 808, 73, 77), Rect2(1612, 694, 64, 90), Rect2(1519, 788, 79, 87), Rect2(1145, 789, 80, 86), Rect2(489, 727, 64, 88), Rect2(1056, 789, 85, 86), Rect2(1327, 789, 85, 86), Rect2(1836, 487, 76, 102), Rect2(274, 378, 68, 107), Rect2(172, 401, 69, 106), Rect2(245, 489, 76, 100), Rect2(558, 628, 91, 94), Rect2(2, 615, 91, 95), Rect2(1662, 487, 71, 103), Rect2(1511, 375, 72, 109), Rect2(377, 377, 72, 107), Rect2(1916, 487, 72, 102), Rect2(1436, 373, 71, 110), Rect2(1059, 376, 72, 108)]
+const SPITTER_ZOMBIE_AT: Array[Vector2] = [Vector2(-37, -19), Vector2(-33, -17), Vector2(-32, -19), Vector2(-35, -21), Vector2(-39, -19), Vector2(-40, -19), Vector2(-24, -25), Vector2(-36, -22), Vector2(-36, -23), Vector2(-24, -25), Vector2(-22, -25), Vector2(-21, -25), Vector2(-21, -37), Vector2(-36, -33), Vector2(-36, -34), Vector2(-21, -36), Vector2(-40, -37), Vector2(-39, -37), Vector2(-25, -49), Vector2(-18, -45), Vector2(-18, -46), Vector2(-24, -48), Vector2(-39, -48), Vector2(-39, -49), Vector2(-35, -53), Vector2(-39, -51), Vector2(-40, -51), Vector2(-37, -52), Vector2(-32, -52), Vector2(-32, -52)]
+const SPITTER_ZOMBIE_CELL := 138.0

@@ -1,0 +1,148 @@
+# Balance: qué se cambió y por qué
+
+Los números salen de `python herramientas/balance simular`, que hace jugar al juego de verdad a un conductor automático. Sirven para comparar versiones entre sí. No dicen hasta dónde llega una persona.
+
+Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
+
+## Primero las armas (28 de diciembre de 2026)
+
+Fede pidió que las especiales de la camioneta (paragolpes, electroimán, escape en llamas y las demás) no salgan tan seguido, que las armas tengan prioridad siempre y que entren tres en vez de cuatro.
+
+- Al menos dos de las tres tarjetas son de armas, y una es un arma nueva o la especial de un arma mientras quede alguna.
+- Una especial de la camioneta aparece en 15 de cada 100 niveles (`VEHICLE_SPECIAL_CHANCE`). Antes salía en la mayoría.
+- `MAX_VEHICLE_SPECIALS`: 4 → 3.
+
+Cien partidas por conductor, con las mismas semillas:
+
+| | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Oleada promedio | 4,1 → 4,0 | 9,9 → 8,2 | 9,1 → 8,1 |
+| Le ganan al primer jefe | 0 % → 2 % | 61 % → 43 % | 71 % → 47 % |
+| Pierden antes del primer jefe | 45 % → 59 % | 4 % → 2 % | 1 % → 2 % |
+
+**El juego quedó más difícil**, porque esas mejoras también lastimaban y protegían. Con 25 de cada 100 da casi lo mismo (8,4 oleadas y 49 %), dentro de lo que cambia por suerte. Si a Fede le resulta demasiado, conviene bajar un poco `BRUISER_BOSS_HEALTH` antes que devolver las especiales.
+
+## Segunda versión, después de que Fede la probara
+
+Fede jugó y encontró que los zombis lastimaban poco, la pistola era débil, sobraba chatarra, faltaban zombis, el mapa era enorme, las mejoras se parecían entre sí y los jefes caían enseguida. El simulador le dio la razón: con aquellos valores, el conductor experto llega en promedio a la oleada 27 y les gana a los dos primeros jefes en todas las partidas.
+
+### Qué cambió
+
+| | Antes | Ahora |
+|---|---:|---:|
+| Mapa | 2560 × 1440 | 1792 × 1008 (la mitad de superficie) |
+| Zombis en la oleada 1 / 5 / 10 | 8 / 24 / 44 | 14 / 54 / 104 |
+| Aparece uno cada | 0,4 s | 0,26 s |
+| Zombis a la vez, como máximo | 100 | 140 |
+| Golpe del zombi rápido / lento | 6 / 12 | 10 / 21 |
+| Explosión del explosivo | 25 | 40 |
+| Daño de la pistola por segundo | 28 | 63 |
+| Chatarra: aparece cada | 4 a 9 s | 20 a 32 s |
+| Chatarra en el mapa, como máximo | 5 | 2 |
+| Vida del Aplastador | 700 | 2600 |
+| Vida del Infectador | 650 | 7500 |
+
+Un zombi pegado ahora golpea cada 0,6 segundos y no cada 0,35. Es a propósito: cada golpe duele casi el doble, pero quedar rodeado un instante no termina la partida.
+
+Los zombis aparecen por el borde del mapa y siempre fuera de la pantalla, y cada uno llega por su lado preferido en vez de hacer fila. La oleada siguiente arranca cuando quedan cuatro o menos: ya no hay que salir a buscar al último.
+
+### Los jefes
+
+- Vuelven cada diez oleadas (el Aplastador en la 5, la 15, la 25; el Infectador en la 10, la 20, la 30), con 2,2 veces más vida y 35 % más daño cada vez.
+- A la mitad de la vida **se enfurecen**: caminan más rápido y llaman ocho zombis.
+- El Aplastador marca en el piso por dónde va a embestir y apunta hasta un instante antes de salir. Furioso, encadena tres embestidas. Si choca contra el borde, queda atontado.
+- El Infectador tira bombas desde lejos, con un círculo que avisa dónde caen. Furioso, tira tres juntas y pide ayuda cada 10 segundos.
+
+Los segundos de la tabla de abajo son de conductores que esquivan. En una prueba en el navegador con la camioneta invencible, en nivel 20 y pegada al Infectador, el jefe duró unos 20 segundos. Alguien que juegue muy de cerca lo va a sentir más corto; si pasa, subir `INFECTOR_BOSS_HEALTH`.
+
+### Mejoras especiales
+
+Hay 13, cada una sale una sola vez y cambia la forma de jugar: 7 para la camioneta y una por arma, desde el nivel 2 de esa arma. Cuándo salen se cambió después: ver «Primero las armas».
+
+### Resultado
+
+Con 100 partidas por conductor:
+
+| | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Oleada promedio | 4,2 | 9,4 | 8,9 |
+| Le gana al primer Aplastador | 5 % | 59 % | 63 % |
+| Le gana al primer Infectador | – | 60 % | 24 % |
+| Segundos que tarda el primer Aplastador | 36 | 48 | 55 |
+| Segundos que tarda el primer Infectador | – | 52 | 50 |
+
+Con los valores de antes (40 partidas), esas peleas duraban 35 y 22 segundos, y el conductor las ganaba todas. Esa comparación usa los números viejos en el juego nuevo, que ya tiene los ataques y las mejoras especiales; no es la versión exacta que probó Fede.
+
+- **Armas.** Empezando con cualquiera de las cinco se llega en promedio a entre la 8 y la 10. El francotirador, que antes estaba arriba y con las hordas nuevas quedaba abajo, dispara cada 2,8 segundos en vez de cada 4.
+- **Combustible.** Con el mapa a la mitad sobraba, así que hay menos bidones y subir de nivel carga menos. Aun así falta poco: el conductor anda con menos de 20 % el 3 % del tiempo.
+- **Ácido.** Es la segunda causa de daño. Si molesta, bajar `SPITTER_ZOMBIE_SPAWN_CHANCE`.
+- **El experto no saca mucha ventaja** sobre el normal, y contra el Infectador le va peor. No está claro por qué, así que esa diferencia dice más del conductor que del juego.
+
+**Si resulta demasiado difícil**, lo primero para tocar es `WAVE_ENEMY_INCREMENT` (zombis de más por oleada) y después `FAST_ZOMBIE_DAMAGE`, que es lo que más blindaje saca.
+
+---
+
+Lo que sigue es de la primera versión. Las razones siguen valiendo; los números, no.
+
+## Combustible
+
+**Problema.** Aparecía 2,8 veces lo que se gastaba. El tanque se podía ignorar toda la partida.
+
+**Cambio.** Menos bidones, pero cada uno rinde más, y la camioneta gasta un poco más.
+
+| | Antes | Ahora |
+|---|---:|---:|
+| Gasto por segundo de manejo | 2 | 2,5 |
+| Un bidón cada | 3 a 6 s | 8 a 14 s |
+| Bidones en el mapa, como máximo | 8 | 4 |
+| Lo que carga un bidón | 25 | 35 |
+| Tiempo con menos de 20 % de nafta | 4 % | 9 % |
+| Tiempo sin nada | 1 % | 4 % |
+
+Ahora cada tanto hay que desviarse a buscar un bidón, y la dificultad general no cambió. Se probaron otras tres combinaciones. Subir solo el gasto a 3 dejaba la camioneta seca entre el 7 y el 9 % del tiempo: demasiado, porque sin nafta va a la mitad de la velocidad y la partida suele terminar ahí.
+
+## Armas
+
+En cada partida simulada el conductor recibe un arma distinta como primera mejora. Oleada promedio a la que llegó con cada una:
+
+| Arma | Antes | Ahora | Qué se tocó |
+|---|---:|---:|---|
+| Ametralladora | 14,7 | 16,0 | Daño 6 → 8, alcance 220 → 240 |
+| Escopeta | 14,2 | 14,9 | Nada |
+| Lanzagranadas | 14,3 | 15,6 | Daño 65 → 75, radio 75 → 90 |
+| Lanzallamas | 15,1 | 14,7 | Daño 12 → 10: pegaba 2,6 veces lo normal |
+| Francotirador | 17,1 | 18,3 | Nada: ver abajo |
+
+"Antes" son 250 partidas con el combustible nuevo; "ahora", 300. Son 50 o 60 por arma, así que una diferencia de menos de dos oleadas puede ser suerte.
+
+**El francotirador** queda arriba en todas las pruebas, incluso bajándole el daño de 80 a 60 o el alcance de 450 a 400. En parte es por cómo maneja el conductor automático: se mantiene lejos, donde las demás armas llegan poco. Por eso no se tocó. Si jugando se siente obligatorio, lo primero para probar es `SNIPER_FIRE_DELAY`.
+
+## Oleadas
+
+La velocidad de los zombis crecía 1,5 % por oleada, y desde la 21 los rápidos alcanzaban a una camioneta sin mejoras: no había forma de escapar. Con 1 %, eso recién pasa en la 30.
+
+Resultado general, con 300 partidas: oleada promedio 15,9, unos 12 minutos, y un 7 % termina en la oleada 6 o antes.
+
+## ¿Vale la pena atropellar zombis?
+
+**Entonces** chocar solo lastimaba a la camioneta. Al conductor que se tiraba encima de los zombis le iba muy mal: 8,5 oleadas contra 14,6 del que esquivaba.
+
+Se probó que embestir de frente también lastimara al zombi (60 partidas por fila):
+
+| Prueba | Esquiva | Se tira encima |
+|---|---:|---:|
+| Como está | 14,6 | 8,5 |
+| Embestir hace 25 de daño y la camioneta recibe la mitad | 15,1 | 13,9 |
+| Hace 40, recibe la mitad y gasta nafta | 15,0 | 12,1 |
+
+**Sí, vale la pena**, con la primera variante. Embestir pasa a ser una forma de jugar posible sin convertirse en la mejor, y no cambia nada para el que esquiva. Además es una camioneta: atropellar es lo primero que cualquiera intenta. La que gasta nafta no conviene, porque castiga dos veces.
+
+**Al final entró como mejora especial**, el paragolpes con púas: 45 de daño, que crece con las oleadas, y la camioneta recibe la mitad del golpe.
+
+Lo que se le pidió antes de hacerla. Lo único que no quedó es que el daño crezca con la velocidad: es fijo.
+
+- Cuenta solo de frente y en movimiento.
+- Los jefes no se atropellan.
+- El explosivo explota igual.
+- Se nota: golpe seco, sacudida corta y el zombi sale despedido (*knockback*).
+- Abre lugar a una mejora nueva, por ejemplo un paragolpes reforzado.

@@ -8,7 +8,6 @@ const NOZZLE_DISTANCE := 50.0
 ## Apertura del cono, en grados.
 var cone_angle := GameConfig.FLAMETHROWER_CONE_ANGLE
 var active := false
-var aim_angle := 0.0
 var nozzle := Vector2.ZERO
 
 var _tick_timer := 0.0
@@ -22,7 +21,7 @@ func _init() -> void:
 func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> Array[Projectile]:
 	var targets := _find_targets(origin, enemies)
 	active = not targets.is_empty()
-	Sound.set_weapon_loop(type, active)
+	Sound.set_flame(active)
 	if active:
 		aim_angle = origin.angle_to_point(targets[0].position)
 		nozzle = origin + Vector2.from_angle(aim_angle) * NOZZLE_DISTANCE
@@ -56,3 +55,5 @@ func _burn(origin: Vector2, enemies: Array[Enemy]) -> void:
 			continue
 		if absf(angle_difference(aim_angle, origin.angle_to_point(enemy.position))) <= deg_to_rad(cone_angle / 2.0):
 			enemy.take_damage(damage * (1.0 - distance / attack_range * 0.2))
+			if special:
+				enemy.ignite(damage * GameConfig.NAPALM_DAMAGE_FACTOR, GameConfig.NAPALM_DURATION)

@@ -1,29 +1,333 @@
 class_name EffectLayer
 extends Node2D
-## Dibuja las explosiones y la llama por encima de los enemigos.
+## Disparos, impactos, explosiones y fuego. También los destellos que iluminan la noche y el temblor de la cámara.
 
-var flame := FlameEffect.new()
+const LIGHTS := 6
+const FLASH := Color(1.0, 0.86, 0.6)
+const FIRE := Color(1.0, 0.95, 0.85, 0.95)
+const SMOKE := Color(0.62, 0.6, 0.58, 0.5)
+const DARK_SMOKE := Color(0.2, 0.19, 0.18, 0.75)
+const BRASS := Color(0.86, 0.66, 0.3)
+const RED_SHELL := Color(0.66, 0.16, 0.12)
+const DUST := Color(0.5, 0.44, 0.36, 0.55)
+const FUMES := Color(0.42, 0.72, 0.2, 0.42)
+const ACID := Color(0.36, 0.6, 0.1)
+const MAX_SHAKE := 9.0
 
-var _explosions: Array[ExplosionEffect] = []
+## Marcas en el piso: las dibuja otro nodo, debajo de los zombis.
+var ground_marks: ParticlePool
+## Cuánto tiembla la cámara, en píxeles.
+var shake := 0.0
+## Destellos: x, y, radio y fuerza. Los usa DayCycle.
+var lights := PackedVector4Array()
+
+var _pool := ParticlePool.new(900)
+var _light_lives := PackedFloat32Array()
+var _next_light := 0
+var _flame_timer := 0.0
 
 
-func add_explosion(center: Vector2, radius: float) -> void:
-	_explosions.append(ExplosionEffect.new(center, radius))
+func _init() -> void:
+	lights.resize(LIGHTS)
+	_light_lives.resize(LIGHTS)
+	add_child(_pool)
 
 
 func step(delta: float) -> void:
-	for explosion in _explosions:
-		explosion.step(delta)
-	_explosions = _explosions.filter(func(explosion: ExplosionEffect) -> bool: return explosion.is_alive())
-	flame.step(delta)
-	queue_redraw()
+	_pool.step(delta)
+	if ground_marks != null:
+		ground_marks.step(delta)
+	shake = maxf(0.0, shake - delta * (12.0 + shake * 5.0))
+	for i in LIGHTS:
+		if lights[i].w > 0.0:
+			lights[i].w = maxf(0.0, lights[i].w - delta / _light_lives[i])
 
 
-func active_count() -> int:
-	return _explosions.size() + int(flame.active)
+func set_ambient(color: Color) -> void:
+	_pool.set_ambient(color)
 
 
-func _draw() -> void:
-	for explosion in _explosions:
-		explosion.draw_on(self)
-	flame.draw_on(self)
+## Cuántas cosas siguen en pantalla: 0 si no hay nada que dibujar.
+func is_idle() -> bool:
+	return _pool.is_idle()
+
+
+func shake_offset() -> Vector2:
+	if shake < 0.1:
+		return Vector2.ZERO
+	return Vector2(sin(_pool.now * 71.0), cos(_pool.now * 93.0)) * shake
+
+
+## Fogonazo, humo y vaina de un disparo. `muzzle` es la boca del arma.
+func shot(type: Weapon.Type, muzzle: Vector2, angle: float) -> void:
+	var forward := Vector2.from_angle(angle)
+	match type:
+		Weapon.Type.PISTOL:
+			_muzzle_flash(muzzle, angle, 64.0, 0.08)
+			_smoke(muzzle, forward * 30.0, Vector2(8, 24), 0.4, SMOKE)
+			_casing(muzzle, angle, BRASS, 7.0)
+		Weapon.Type.LIGHT_MACHINE_GUN:
+			_muzzle_flash(muzzle, angle, randf_range(48, 68), 0.055)
+			_casing(muzzle, angle, BRASS, 7.0)
+		Weapon.Type.SHOTGUN:
+			_muzzle_flash(muzzle, angle, 122.0, 0.11)
+			_pool.emit(ParticlePool.Kind.BURST, muzzle, Vector2.ZERO, Vector2(70, 90), 0.09, FLASH, randf() * TAU)
+			for i in 9:
+				_spark(muzzle, angle + randf_range(-0.42, 0.42), randf_range(250, 620), randf_range(14, 26), randf_range(0.1, 0.24))
+			for i in 3:
+				_smoke(muzzle, forward.rotated(randf_range(-0.4, 0.4)) * randf_range(50, 130), Vector2(14, 46), randf_range(0.5, 0.8), SMOKE)
+			_casing(muzzle, angle, RED_SHELL, 10.0)
+			add_shake(1.6)
+		Weapon.Type.SNIPER_RAILGUN:
+			_muzzle_flash(muzzle, angle, 150.0, 0.13)
+			_pool.emit(ParticlePool.Kind.SHOCKWAVE, muzzle, Vector2.ZERO, Vector2(10, 80), 0.18, Color(1, 0.9, 0.75, 0.7))
+			for side: float in [-1.0, 1.0]:
+				_smoke(muzzle, forward.rotated(side * 1.45) * 120.0, Vector2(12, 44), 0.6, SMOKE)
+			_smoke(muzzle, forward * 90.0, Vector2(14, 50), 0.8, SMOKE)
+			_casing(muzzle, angle, BRASS, 11.0)
+			add_shake(2.6)
+		Weapon.Type.GRENADE_LAUNCHER:
+			_muzzle_flash(muzzle, angle, 54.0, 0.07)
+			for i in 4:
+				_smoke(muzzle, forward.rotated(randf_range(-0.35, 0.35)) * randf_range(40, 150), Vector2(10, 38), randf_range(0.4, 0.8), SMOKE)
+			add_shake(0.8)
+
+
+## Estela del francotirador: una raya de luz y un hilo de humo que quedan un momento en el aire.
+func sniper_trail(from: Vector2, to: Vector2) -> void:
+	var length := from.distance_to(to)
+	if length < 1.0:
+		return
+	_pool.emit(ParticlePool.Kind.TRAIL, (from + to) / 2.0, Vector2.ZERO, Vector2(length, length) * 1.6, 0.28,
+			Color(0.75, 0.9, 1.0, 0.75), from.angle_to_point(to))
+	_smoke(from.lerp(to, randf()), Vector2.ZERO, Vector2(6, 22), 0.55, SMOKE)
+
+
+func grenade_trail(center: Vector2) -> void:
+	_smoke(center, Vector2.ZERO, Vector2(6, 18), 0.45, SMOKE)
+
+
+## Una bala que pega en un zombi.
+func hit(center: Vector2, angle: float, blood: Color) -> void:
+	_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(angle + randf_range(-0.5, 0.5)) * randf_range(60, 190),
+			Vector2(12, 24), 0.32, blood, randf() * TAU)
+	_spark(center, angle + PI + randf_range(-0.8, 0.8), randf_range(120, 260), 12.0, 0.12)
+
+
+func death(center: Vector2, size: float, blood: Color) -> void:
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(randf() * TAU) * randf_range(60, 220),
+				Vector2(size * 0.5, size), 0.42, blood, randf() * TAU)
+	var side := size * randf_range(1.9, 2.6)
+	_mark(ParticlePool.Kind.SPLAT_A if randf() < 0.5 else ParticlePool.Kind.SPLAT_B, center + Vector2(0, size * 0.5), side,
+			Color(blood.darkened(0.35), 0.8), 14.0)
+
+
+func add_explosion(center: Vector2, radius: float) -> void:
+	var power := radius / GameConfig.GRENADE_EXPLOSION_RADIUS
+	var amount := minf(power, 2.0)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 3.4, radius * 2.2), 0.22, Color(1.0, 0.75, 0.4))
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(radius * 1.8, radius * 2.8), 0.12, FLASH, randf() * TAU)
+	# La onda termina justo en el borde del daño
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.4, radius * 2.15), 0.28, Color(1.0, 0.82, 0.6, 0.8))
+	for i in int(7 * amount):
+		var direction := Vector2.from_angle(randf() * TAU)
+		_smoke(center + direction * radius * 0.2, direction * randf_range(30, 120) * power, Vector2(radius * 0.4, radius * 1.15),
+				randf_range(0.7, 1.3), DARK_SMOKE, 0.06)
+	for i in int(15 * amount):
+		_fire(center, Vector2.from_angle(randf() * TAU) * randf_range(40, 260) * power,
+				Vector2(radius * 0.7, radius * 0.95), randf_range(0.3, 0.62))
+	for i in int(16 * amount):
+		_spark(center, randf() * TAU, randf_range(260, 760) * power, randf_range(16, 34), randf_range(0.2, 0.5))
+	for i in int(6 * amount):
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(randf() * TAU) * randf_range(120, 380) * power,
+				Vector2(8, 5), randf_range(0.6, 1.1), Color(0.24, 0.22, 0.2), randf() * TAU)
+	_mark(ParticlePool.Kind.SCORCH, center, radius * 1.9, Color(0.04, 0.035, 0.03, 0.8), 18.0)
+	flash(center, radius * 5.0, 1.5, 0.35)
+	add_shake(3.4 * amount)
+
+
+## El Aplastador cae y parte el piso. La onda termina en el borde del daño.
+func earthquake(center: Vector2, radius: float) -> void:
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.36, Color(0.8, 0.7, 0.55, 0.75), 0.0, i * 0.09)
+	for i in 20:
+		var direction := Vector2.from_angle(i * TAU / 20.0 + randf_range(-0.1, 0.1))
+		_smoke(center + direction * radius * 0.25, direction * randf_range(120, 330), Vector2(26, 86), randf_range(0.6, 1.1), DUST)
+	for i in 16:
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(randf() * TAU) * randf_range(140, 460),
+				Vector2(11, 7), randf_range(0.6, 1.2), Color(0.3, 0.28, 0.26), randf() * TAU)
+	add_shake(9.0)
+
+
+## Un jefe se enfurece.
+func roar(center: Vector2) -> void:
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(60, 620), 0.55, Color(1.0, 0.3, 0.15, 0.6), 0.0, i * 0.13)
+	flash(center, 520.0, 1.2, 0.6)
+	add_shake(8.0)
+
+
+## Llamita de un zombi que se quema o del rastro del escape.
+func small_fire(center: Vector2, size: float) -> void:
+	_fire(center + Vector2(randf_range(-0.3, 0.3), randf_range(-0.3, 0.3)) * size, Vector2(randf_range(-14, 14), -42),
+			Vector2(size * 0.95, size * 0.4), randf_range(0.35, 0.6))
+
+
+## El paragolpes se lleva puesto a un zombi.
+func ram(center: Vector2, angle: float, blood: Color) -> void:
+	for i in 3:
+		hit(center, angle, blood)
+	add_shake(1.1)
+
+
+## Un rayo entre dos puntos, quebrado en tramos.
+func lightning(from: Vector2, to: Vector2) -> void:
+	var pieces := maxi(2, int(from.distance_to(to) / 34.0))
+	var side := from.direction_to(to).orthogonal()
+	var start := from
+	for i in pieces:
+		var end := from.lerp(to, (i + 1.0) / pieces)
+		if i < pieces - 1:
+			end += side * randf_range(-15, 15)
+		var length := start.distance_to(end)
+		_pool.emit(ParticlePool.Kind.TRAIL, (start + end) / 2.0, Vector2.ZERO, Vector2(length, length) * 1.9, 0.2,
+				Color(0.6, 0.85, 1.0), start.angle_to_point(end))
+		start = end
+	_pool.emit(ParticlePool.Kind.GLOW, to, Vector2.ZERO, Vector2(70, 30), 0.2, Color(0.5, 0.8, 1.0))
+	flash(to, 200.0, 0.9, 0.2)
+
+
+## La chapa reactiva frena un golpe.
+func shield_hit(center: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(90, 230), 0.3, Color(0.5, 0.8, 1.0, 0.8))
+	for i in 10:
+		_spark(center + Vector2.from_angle(i * 0.63) * 50.0, i * 0.63, randf_range(160, 380), 20.0, 0.3)
+	add_shake(1.5)
+
+
+## Polvo que levanta el Aplastador cuando embiste.
+func charge_dust(center: Vector2, direction: Vector2) -> void:
+	_smoke(center, direction.rotated(randf_range(-0.7, 0.7)) * -90.0, Vector2(20, 62), randf_range(0.4, 0.8), DUST)
+	_pool.emit(ParticlePool.Kind.DEBRIS, center, direction.rotated(randf_range(-1.0, 1.0)) * -randf_range(80, 240), Vector2(6, 4), 0.5,
+			Color(0.3, 0.28, 0.26), randf() * TAU)
+	add_shake(0.35)
+
+
+## Vapor que despide el Infectador, dentro de su nube.
+func fumes(center: Vector2, radius: float) -> void:
+	var place := center + Vector2.from_angle(randf() * TAU) * radius * randf_range(0.1, 0.75)
+	_smoke(place, Vector2(randf_range(-14, 14), -12), Vector2(26, 78), randf_range(1.0, 1.6), FUMES)
+
+
+## Una bomba química que cae y deja una poza.
+func toxic_splash(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.1), 0.25, Color(0.6, 0.9, 0.3, 0.6))
+	for i in 7:
+		_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(randf() * TAU) * randf_range(90, 300),
+				Vector2(radius * 0.25, radius * 0.6), randf_range(0.3, 0.5), ACID, randf() * TAU)
+	for i in 4:
+		_smoke(center, Vector2.from_angle(randf() * TAU) * 50.0, Vector2(24, 70), randf_range(0.6, 1.0), FUMES)
+
+
+## El Infectador revienta.
+func toxic_explosion(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 3.0, radius * 2.0), 0.3, Color(0.5, 0.9, 0.25))
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.4, radius * 2.15), 0.35, Color(0.65, 1.0, 0.35, 0.8), 0.0, i * 0.08)
+	for i in 22:
+		var direction := Vector2.from_angle(randf() * TAU)
+		_smoke(center + direction * radius * 0.2, direction * randf_range(40, 240), Vector2(radius * 0.4, radius * 1.2), randf_range(0.9, 1.8), Color(FUMES, 0.7))
+	for i in 18:
+		_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(randf() * TAU) * randf_range(120, 520),
+				Vector2(radius * 0.25, radius * 0.6), randf_range(0.4, 0.8), ACID, randf() * TAU)
+	for i in 5:
+		_mark(ParticlePool.Kind.SPLAT_A if i % 2 else ParticlePool.Kind.SPLAT_B, center + Vector2.from_angle(i * 1.3) * radius * 0.45 * (i % 3), radius * 1.1,
+				Color(0.16, 0.28, 0.05, 0.85), 18.0)
+	add_shake(8.0)
+
+
+## El portador revienta y larga a los que llevaba adentro.
+func brood_burst(center: Vector2) -> void:
+	for i in 9:
+		_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(randf() * TAU) * randf_range(90, 340),
+				Vector2(18, 44), randf_range(0.35, 0.6), Color(0.5, 0.12, 0.06), randf() * TAU)
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(16, 130), 0.25, Color(1.0, 0.7, 0.5, 0.5))
+	add_shake(1.5)
+
+
+## Chispa violeta que sube dentro del aura del potenciador.
+func aura_mote(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center + Vector2.from_angle(randf() * TAU) * radius * sqrt(randf()), Vector2(0, -26), Vector2(15, 3),
+			randf_range(0.8, 1.4), Color(0.75, 0.4, 1.0, 0.8))
+
+
+## Llamas del lanzallamas mientras dispara.
+func flame(weapon: Flamethrower, delta: float) -> void:
+	if not weapon.active:
+		return
+	_flame_timer += delta * GameConfig.VFX_FLAME_PARTICLES_PER_SECOND * minf(weapon.cone_angle / GameConfig.FLAMETHROWER_CONE_ANGLE, 2.0)
+	var reach := weapon.attack_range / GameConfig.FLAMETHROWER_RANGE
+	var half_cone := deg_to_rad(weapon.cone_angle / 2.0)
+	while _flame_timer >= 1.0:
+		_flame_timer -= 1.0
+		var side := randf_range(-1.0, 1.0)
+		var direction := Vector2.from_angle(weapon.aim_angle + side * half_cone)
+		_fire(weapon.nozzle, direction * randf_range(180, 310) * reach, Vector2(12, randf_range(40, 64)),
+				randf_range(0.35, 0.65) * (1.0 - absf(side) * 0.2))
+		var roll := randf()
+		if roll < 0.14:
+			_spark(weapon.nozzle, direction.angle(), randf_range(300, 520) * reach, 12.0, randf_range(0.3, 0.6))
+		elif roll < 0.24:
+			_smoke(weapon.nozzle + direction * weapon.attack_range * 0.55, direction * 60.0, Vector2(20, 58), randf_range(0.6, 1.0), DARK_SMOKE)
+		elif roll < 0.255:
+			_mark(ParticlePool.Kind.SCORCH, weapon.nozzle + direction * weapon.attack_range * randf_range(0.2, 0.7), 60.0,
+					Color(0.04, 0.035, 0.03, 0.35), 8.0)
+	_set_light(0, Vector4(weapon.nozzle.x, weapon.nozzle.y, weapon.attack_range * 3.0, randf_range(0.8, 1.0)), 0.18)
+
+
+## Un destello de luz que ilumina la noche y se apaga en `life` segundos.
+func flash(center: Vector2, radius: float, strength: float, life: float) -> void:
+	# El lugar 0 queda para el lanzallamas, que se renueva en cada cuadro
+	_next_light = _next_light % (LIGHTS - 1) + 1
+	_set_light(_next_light, Vector4(center.x, center.y, radius, strength), life)
+
+
+func add_shake(amount: float) -> void:
+	shake = minf(shake + amount, MAX_SHAKE)
+
+
+func _set_light(index: int, light: Vector4, life: float) -> void:
+	lights[index] = light
+	_light_lives[index] = life
+
+
+func _muzzle_flash(muzzle: Vector2, angle: float, size: float, life: float) -> void:
+	_pool.emit(ParticlePool.Kind.MUZZLE, muzzle, Vector2.ZERO, Vector2(size, size * 0.8), life, Color.WHITE, angle)
+	_pool.emit(ParticlePool.Kind.GLOW, muzzle, Vector2.ZERO, Vector2(size * 1.7, size), life * 1.3, Color(1.0, 0.7, 0.35, 0.65))
+	flash(muzzle, size * 3.6, 0.7, life * 1.6)
+
+
+func _casing(muzzle: Vector2, angle: float, color: Color, size: float) -> void:
+	var side := angle + PI / 2.0 + randf_range(-0.4, 0.4)
+	_pool.emit(ParticlePool.Kind.CASING, muzzle, Vector2.from_angle(side) * randf_range(90, 190), Vector2(size, size),
+			randf_range(0.9, 1.5), color, randf() * TAU)
+
+
+func _spark(center: Vector2, angle: float, speed: float, size: float, life: float) -> void:
+	_pool.emit(ParticlePool.Kind.SPARK, center, Vector2.from_angle(angle) * speed, Vector2(size, size * 0.3), life,
+			Color(1.0, 0.85, 0.5), angle)
+
+
+func _smoke(center: Vector2, velocity: Vector2, sizes: Vector2, life: float, color: Color, delay := 0.0) -> void:
+	_pool.emit(ParticlePool.Kind.SMOKE_A if randf() < 0.5 else ParticlePool.Kind.SMOKE_B, center, velocity, sizes, life, color,
+			randf() * TAU, delay)
+
+
+func _fire(center: Vector2, velocity: Vector2, sizes: Vector2, life: float) -> void:
+	_pool.emit(ParticlePool.Kind.FIRE_A if randf() < 0.5 else ParticlePool.Kind.FIRE_B, center, velocity, sizes, life, FIRE, randf() * TAU)
+
+
+func _mark(kind: ParticlePool.Kind, center: Vector2, size: float, color: Color, life: float) -> void:
+	if ground_marks != null:
+		ground_marks.emit(kind, center, Vector2.ZERO, Vector2(size * 0.8, size), life, color, randf() * TAU)

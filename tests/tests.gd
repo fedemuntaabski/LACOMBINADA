@@ -1,12 +1,15 @@
 extends Node
-## Corre todas las pruebas: Godot --headless --path . res://tests/tests.tscn
+## Corre las pruebas: Godot --headless --path . res://tests/tests.tscn [-- test_game.gd ...]
+## Sin nombres corre todas. probar.py abre un Godot por archivo, para que vayan a la vez.
 
 
 func _ready() -> void:
 	var count := 0
 	var failed := 0
+	var wanted := OS.get_cmdline_user_args()
 	for file in DirAccess.get_files_at("res://tests"):
-		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd":
+		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd" \
+				or not (wanted.is_empty() or file in wanted):
 			continue
 		var script: GDScript = load("res://tests/" + file)
 		for method in script.get_script_method_list():

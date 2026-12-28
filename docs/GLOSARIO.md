@@ -1,0 +1,183 @@
+# Glosario e investigación
+
+Cómo se llama cada cosa, para poder buscarla o pedirla por su nombre. La columna "En La Combinada" dice qué se usó y por qué. Las fuentes están al final de cada tema.
+
+Los términos van en inglés porque así aparecen en los tutoriales. Una búsqueda que casi siempre sirve es `godot 4 <término>`.
+
+## Día, noche y luces
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Day/night cycle** | El paso del día y la noche | `scripts/world/day_cycle.gd`. Un día dura 4 minutos (`DAY_LENGTH`) |
+| **CanvasModulate** | El nodo de Godot que tiñe toda la pantalla de un color. Es el que se usa normalmente para hacer la noche | No se usa: ver abajo |
+| **PointLight2D** | El nodo de Godot para una luz con forma de círculo o de cono: un farol, una linterna | No se usa: ver abajo |
+| **DirectionalLight2D** | Luz pareja que viene de un lado, como el sol | No se usa |
+| **LightOccluder2D** | La silueta que hace que un objeto tape la luz y dé sombra | No se usa |
+| **Ambient light** | La luz que hay donde no llega ninguna lámpara | Cambia con la hora: blanca, naranja, violeta y azul |
+| **Shader** | Un programa chico que corre en la placa de video y decide el color de cada píxel | `shaders/night.gdshader` hace toda la noche de una sola pasada |
+| **Vignette** | Oscurecer los bordes de la pantalla | En los menús |
+
+Con `CanvasModulate` y `PointLight2D`, cada luz obliga a volver a dibujar lo que ilumina. Con los faroles, los focos y los fogonazos, eso pesa mucho en un navegador. Por eso la noche es un rectángulo del tamaño de la pantalla que oscurece y suma todas las luces juntas: cuesta lo mismo haya una luz o diez.
+
+Fuentes: [2D lights and shadows](https://docs.godotengine.org/en/4.8/tutorials/2d/2d_lights_and_shadows.html) (Godot).
+
+## Suelo
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Tile** / **tileset** | Baldosa que se repite, y la imagen con todas las baldosas | `asfalto.png` y `asfalto_roto.png` |
+| **TileMapLayer** | El nodo de Godot para pintar mapas con baldosas | No hace falta: el mapa es uno solo y se dibuja una vez |
+| **Seamless texture** | Textura que se repite sin que se note la unión | Las dos de asfalto |
+| **Texture blending** / **splat map** | Mezclar dos texturas con una máscara | El asfalto sano y el roto se mezclan en `shaders/ground.gdshader`, así no se ve la repetición |
+| **Decals** | Calcomanías sobre el piso: manchas, flechas, grietas | `suelo.png`. Las explosiones también dejan una |
+
+## Efectos de las armas
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Game feel** / **juice** | Todo lo que hace que una acción se sienta bien aunque no cambie las reglas | Lo que sigue en esta tabla |
+| **Muzzle flash** | El fogonazo en la boca del arma | Uno por arma. De noche ilumina |
+| **Shell casing** | La vaina que salta | Bronce, o roja en la escopeta |
+| **Tracer** | La estela de la bala | La del francotirador, y el humo que deja la granada |
+| **Hit flash** | El enemigo se pone blanco un instante al recibir daño | Parpadeo y chispas |
+| **Screen shake** | Temblor de la cámara | Solo en explosiones y armas pesadas, con tope (`MAX_SHAKE`) |
+| **Particles** | Muchos dibujitos sueltos: humo, chispas, fuego | `scripts/effect/particle_pool.gd` |
+| **GPUParticles2D / CPUParticles2D** | Los nodos de Godot para partículas | No se usan: harían falta decenas de nodos. Un solo `MultiMesh` dibuja todas juntas |
+| **SFX**, **variations**, **pitch** | Efecto de sonido, tener varias tomas del mismo y cambiar el tono | Las armas que más disparan tienen 2 o 3 tomas, para que no suene a repetido |
+
+La charla de referencia es *The Art of Screenshake*, de Jan Willem Nijman (Vlambeer): parte de un juego soso y le agrega un detalle por vez.
+
+Fuentes: [los pasos de la charla, recreados](https://dkliao.itch.io/the-art-of-screenshake-recreation/devlog/451576/quick-breakdown-of-all-the-effects), [Squeezing more juice out of your game design](https://gamedeveloper.com/design/squeezing-more-juice-out-of-your-game-design-).
+
+## Tablero y menús
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **HUD** | Lo que se ve siempre en pantalla: vida, nafta, oleada | `scripts/ui/game_hud.gd` |
+| **Diegetic UI** | Interfaz que existe dentro del mundo del juego | No del todo: nadie *ve* el tablero en el mundo |
+| **Meta UI** | Va pegada a la pantalla pero representa algo del mundo | Es lo que hicimos: aguja de nafta, testigos y reloj de una camioneta vieja |
+| **9-patch** / **nine-slice** | Imagen de un marco que se estira sin deformar las esquinas | Las chapas oxidadas (`DrawUtil.plate`) |
+| **StyleBoxTexture** | El nombre de Godot para el 9-patch | Ídem |
+
+Peacocke y otros compararon tableros en juegos de disparos. Para la vida, los jugadores rindieron mejor con un HUD común, y por eso acá la vida sigue siendo una barra con números.
+
+Fuentes: [An empirical comparison of first-person shooter information displays](https://www.yorku.ca/mack/ec2018.html), [User interface design in video games](https://gamedeveloper.com/design/user-interface-design-in-video-games).
+
+## Balance
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **DPS** (*damage per second*) | Daño por segundo | `python herramientas/balance informe` |
+| **TTK** (*time to kill*) | Cuánto tarda un arma en matar a un enemigo | Ídem, por oleada |
+| **AoE** (*area of effect*) | Daño en área | Escopeta, granadas, lanzallamas |
+| **Crowd control** | Frenar o empujar a los enemigos en vez de matarlos | Balas de nitrógeno y postas pesadas |
+| **Kiting** | Escapar mientras se dispara | La forma normal de jugar |
+| **Power curve** | Cómo crece la fuerza del jugador, comparada con la de los enemigos | `WAVE_*_SCALING` contra las mejoras |
+| **Snowball** | La ventaja que trae más ventaja | Se mira en "Pierden antes del primer jefe" |
+| **Dominant strategy** | Una opción tan buena que las demás sobran | Se mira en "Oleada según con qué arma arrancó" |
+| **Buff** / **nerf** | Reforzar / debilitar | |
+| **Economy**, **sink**, **source** | Qué entra y qué sale de un recurso | El combustible: los bidones son la fuente y manejar es el gasto |
+| **Playtesting bot** | Programa que juega solo para probar el balance | `python herramientas/balance simular 200` |
+| **Player personas** | Varios jugadores simulados, de distinta habilidad | `novato`, `normal` y `experto` |
+| **Simulation-based optimization** | Dejar que la computadora busque los valores que cumplen un objetivo | `python herramientas/balance buscar` |
+| **Common random numbers** | Que todas las opciones jueguen con la misma suerte, para compararlas bien | Las semillas de cada partida |
+| **Racing** | Descartar rápido a los candidatos malos y probar más a los buenos | Las rondas de `buscar` |
+| **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los dos se enfurecen a la mitad |
+| **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, `INFECTOR_HELP_COUNT` |
+| **Status effect** | Un efecto que queda un rato en el enemigo | Congelado y en llamas |
+| **Chain lightning** | Un rayo que salta de un enemigo a otro | Batería de alto voltaje |
+| **Flanking** | Llegar por los costados en vez de en fila | Cada zombi tiene su lado preferido (`FLANK`) |
+| **Survivors-like** / **bullet heaven** | El género: armas automáticas, hordas y mejoras | |
+
+La idea del conductor automático es la de *Exploring Gameplay With AI Agents* (Electronic Arts): correr muchas partidas simuladas muestra opciones inútiles o demasiado fuertes que con pocas partidas a mano no se ven. Lo de buscar valores contra un objetivo sale de *Metagame Autobalancing*, y lo de repetir las partidas para que no decida la suerte, de *Evolving Game Skill-Depth*.
+
+Fuentes: [Metagame Autobalancing](https://arxiv.org/pdf/2006.04419v1.pdf), [Evolving Game Skill-Depth](https://arxiv.org/pdf/1703.06275), [Exploring Gameplay With AI Agents](https://arxiv.org/pdf/1811.06962), [Assessing Video Game Balance using Autonomous Agents](https://arxiv.org/abs/2304.08699v1), [Game balance](https://gamedesignskills.com/game-design/game-balance/), [Understanding balance in video games](https://gamedeveloper.com/design/understanding-balance-in-video-games).
+
+## Personajes y licencias
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Pre-rendered sprites** | Dibujar en 3D antes y guardar las fotos, para que el juego solo muestre imágenes | Zombis, jefes y camioneta. Se ven en 3D y cuestan lo mismo que un dibujo |
+| **8-directional sprites** | Un juego de cuadros por cada dirección en que mira el personaje | Cinco dibujadas; las otras tres son el reflejo |
+| **Rigging** / **walk cycle** | Ponerle huesos a un modelo / los pasos que se repiten al caminar | `herramientas/blender/cuerpo.py`, seis cuadros por dirección |
+| **Y-sorting** | Dibujar primero lo que está más arriba, para que lo de adelante tape a lo de atrás | Los zombis |
+| **Telegraphing** | Avisar un ataque antes de que pegue | La franja roja de la embestida y los círculos de las bombas y el terremoto |
+| **Decal** | Una marca que queda en el piso | Las grietas del terremoto y los charcos |
+| **MIT** | Licencia de código: se puede hacer todo si se deja el aviso | El código. Es la misma que usa Godot |
+| **CC BY** | Licencia de Creative Commons para arte: se puede hacer todo si se nombra al autor | Las imágenes. Creative Commons no recomienda usarla para código |
+| **CC0** | Dominio público: no pide nada | Los sonidos y los modelos que se usaron de base |
+
+Fuentes: [Complying with licenses, de Godot](https://docs.godotengine.org/en/4.6/about/complying_with_licenses.html), [preguntas frecuentes de Creative Commons](https://creativecommons.org/faq/), [licencia de Poly Haven](https://polyhaven.com/license), [Human Base Meshes](https://www.cgchannel.com/2023/06/download-blender-studios-free-human-base-meshes).
+
+## Transiciones y movimiento
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Transition** | Lo que se ve al pasar de una pantalla a otra | Antes era un corte seco |
+| **Fade in** / **fade out** | Aparecer o desaparecer de a poco | `scripts/ui/fade_in.gd`: pantallas, pausa y tarjetas, en 0,18 segundos |
+| **Fade to black** / **curtain** | Oscurecer todo, cambiar lo de atrás y volver a aclarar | `scripts/ui/curtain.gd`, entre el menú y la partida |
+| **Loading hitch** | Tirón al cargar algo | No desaparece, pero pasa con la pantalla en negro y no se ve |
+| **Easing** | Que un movimiento no vaya siempre a la misma velocidad | Las tarjetas llegan rápido y frenan |
+| **Ease-out** | Empieza rápido y termina despacio. Es la que mejor responde cuando el jugador apretó algo | La que usan las tarjetas |
+| **Stagger** | Que varias cosas entren una detrás de otra y no todas juntas | Las tres tarjetas de mejora |
+| **Slow motion** / **bullet time** | Cámara lenta | La explosión de la camioneta al perder |
+| **Hit stop** / **freeze frame** | Frenar todo unas centésimas al pegar fuerte | No se usa: con cien zombis se frenaría a cada rato |
+| **Tween** | La herramienta de Godot para animar un valor | No se usa: se sacó del motor web. Se hace con una cuenta en `_process` |
+| **Crossfade** | Bajar una música mientras sube la otra | El volumen de la música sube y baja de a poco |
+
+Las guías de diseño coinciden en los tiempos: entre 0,1 y 0,3 segundos. Material Design, de Google, usa unos 0,225 para lo que entra y 0,195 para lo que se va, y avisa que arriba de 0,4 se siente lento.
+
+Fuentes: [Duration & easing](https://m1.material.io/motion/duration-easing.html) (Google), [Timing and easing](https://learn.microsoft.com/en-us/windows/uwp/design/motion/timing-and-easing) (Microsoft), [Choosing the right easing](https://web.dev/articles/choosing-the-right-easing).
+
+## Rendimiento
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **FPS** / **frame time** | Cuadros por segundo / cuánto tarda cada uno. A 60 FPS hay 16,6 ms por cuadro | `python herramientas/medir.py` |
+| **Stutter** / **frame spike** | Tirón: un cuadro que tarda mucho más | La medición lo muestra como "peor" |
+| **Draw call** | Cada pedido de dibujo a la placa de video | Unas 25 en el peor caso |
+| **Atlas** / **sprite sheet** | Muchas imágenes en una sola, para dibujarlas juntas | `atlas.png`, `jefes.png`, `efectos.png`, `hud.png` |
+| **Batching** | Juntar dibujos en un solo pedido | Godot lo hace solo si salen del mismo atlas |
+| **MultiMesh** | Dibujar miles de copias con un solo pedido | Las partículas |
+| **Object pool** | Reutilizar objetos en vez de crearlos y borrarlos | Partículas, nubes y charcos |
+| **Spatial partition** | Repartir los objetos en casilleros para no comparar todos con todos | No hace falta con 140 zombis como máximo |
+| **Shader compilation stutter** | Tirón la primera vez que se dibuja algo | Los efectos se preparan en el menú |
+| **WebAssembly (wasm)** | El formato en que corre el motor dentro del navegador | `index.wasm.gz` |
+| **Build profile** | La lista de clases que se sacan al compilar el motor | `web/perfil.json` |
+| **Single-threaded export** | La versión web sin hilos. Es la que anda en cualquier hosting | La que usamos |
+| **DPR** (*device pixel ratio*) | Cuántos píxeles reales hay por cada píxel de la página | Tiene tope, para que una pantalla 4K no dibuje de más |
+| **Low-end** | Computadoras y celulares modestos | Para eso se bajó la memoria: en una placa integrada, la de video sale de la misma RAM |
+| **VRAM** | La memoria de la placa de video | Bajó a casi la cuarta parte |
+| **Texture compression**, **S3TC / DXT** | Guardar las imágenes comprimidas también dentro de la placa. Un PNG se descomprime entero al cargarlo; esto no | Todas las grandes. Ocupan cuatro veces menos, con una pérdida que no se nota |
+| **Fallback** | El plan B si algo no está | Si la placa no acepta S3TC, el motor descomprime las imágenes y el juego anda igual |
+| **Depth buffer** | Memoria donde los juegos 3D anotan qué está adelante | Se sacó: en 2D no hace falta |
+| **Render target** / **framebuffer** | La imagen donde se dibuja antes de mostrarla | Se dibuja directo en la pantalla, sin una copia en el medio |
+| **WASM memory growth** | La memoria del motor en la web crece, pero nunca se achica | Arranca más chica y sube de a poco |
+| **Shader warm-up** | Dibujar cada efecto una vez, escondido, para que el tirón no pase jugando | Se hace en el menú |
+| **Squared distance** | Comparar distancias sin sacar la raíz cuadrada | Zombis, orbes y balas |
+| **p99** | El 99 % de los cuadros tarda menos que eso. Muestra los tirones que el promedio esconde | `medir.py` |
+
+Fuentes: [Using MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/performance/using_multimesh.html), [Exporting for the Web](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html), [Optimizing a build for size](https://docs.godotengine.org/en/4.8/engine_details/development/compiling/optimizing_for_size.html), [Object Pool](https://gameprogrammingpatterns.com/object-pool.html) y [Spatial Partition](https://www.gameprogrammingpatterns.com/spatial-partition.html) (libro gratis), [Thousands of 2D enemies in plain GDScript](https://forum.godotengine.org/t/thousands-of-2d-enemies-in-plain-gdscript-flat-arrays-a-counting-sort-grid-and-multimesh/146378), [Importing images](https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_images.html), [Reducing stutter from shader compilations](https://docs.godotengine.org/en/4.8/tutorials/performance/pipeline_compilations.html), [Compressed texture formats](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/Compressed_texture_formats) (Mozilla).
+
+## Cómo se prueba
+
+| Término | Qué es | En La Combinada |
+|---|---|---|
+| **Unit test** | Prueba automática de una parte chica | `tests/`, con `python herramientas/probar.py` |
+| **Regression** | Algo que andaba y se rompió con un cambio | Lo que buscan las pruebas y las fotos |
+| **Benchmark** / **baseline** | Medir siempre lo mismo / la medición de partida, contra la que se compara | `medir.py --guardar antes` y `--contra antes` |
+| **Profiling** | Medir qué parte tarda | `medir.py motor` |
+| **Determinism** | Que con la misma semilla salga siempre la misma partida | Las simulaciones. Si se cambia algo solo por velocidad, tienen que dar idéntico |
+| **Visual regression** / **screenshot diff** | Comparar fotos de antes y después | `fotos.py` |
+| **Headless browser** | Un navegador sin ventana, que maneja un programa | Lo usa `medir.py`. Hay que pedirle que use la placa de verdad: si no, dibuja con el procesador |
+| **Hook** | Una orden que corre sola cuando pasa algo | Las pruebas, cuando Claude termina de trabajar |
+
+Fuentes: [Supercharge web AI testing](https://developer.chrome.com/blog/supercharge-web-ai-testing) (Chrome, sobre la placa en navegadores sin ventana).
+
+## Para seguir buscando
+
+- Ideas de juego: `survivors-like progression design`, `weapon evolution system`, `meta progression roguelite`.
+- Choque con los enemigos: `ramming damage design`, `knockback`, `impact force`.
+- Más ambiente: `2D rain shader godot`, `fog of war`, `parallax`, `ambient occlusion 2D`.
+- Sonido: `adaptive music`, `audio ducking`, `sound variation game audio`.
+- Celulares: `virtual joystick godot`, `touch controls`.

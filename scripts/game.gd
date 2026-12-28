@@ -9,17 +9,26 @@ signal menu_requested
 ## Una demora larga (la ventana se trabó) no hace saltar el juego.
 const MAX_STEP := 0.05
 const VIEW_SIZE := Vector2(1280, 720)
+## Al perder, cuánto dura la escena de la explosión y a qué velocidad pasa.
+const DEATH_TIME := 1.6
+const DEATH_SPEED := 0.45
+const DEATH_BLAST := 130.0
+const WRECK := Color(0.3, 0.26, 0.24)
 
 ## Esquina superior izquierda de lo que se ve del mundo.
 var camera_offset := Vector2.ZERO
 ## La consola de depuración se queda con el teclado.
 var input_blocked := false
 
+var _gear := TruckGear.new()
 var _choosing_upgrade := false
 var _pending_levels: Array[int] = []
+var _death_timer := 0.0
 
 @onready var world: Node2D = $World
 @onready var loot: LootManager = $World/Loot
+@onready var ground_marks: Node2D = $World/GroundMarks
+@onready var day: DayCycle = $World/Day
 @onready var enemies: EnemyManager = $World/Enemies
 @onready var weapons: WeaponManager = $World/Weapons
 @onready var effects: EffectLayer = $World/Effects
@@ -34,8 +43,15 @@ func _ready() -> void:
 	enemies.loot = loot
 	enemies.effects = effects
 	weapons.effects = effects
+	_gear.player = player
+	_gear.enemies = enemies
+	_gear.effects = effects
+	effects.ground_marks = ParticlePool.new(220)
+	ground_marks.add_child(effects.ground_marks)
 	hud.player = player
 	hud.enemies = enemies
+	hud.weapons = weapons
+	hud.day = day
 	pause_menu.player = player
 	pause_menu.weapons = weapons
 	# Centro del mapa, medido como en el original: desde la esquina de la camioneta
@@ -47,6 +63,8 @@ func _ready() -> void:
 	pause_menu.restart_requested.connect(restart_requested.emit)
 	pause_menu.options_requested.connect(_on_options_requested)
 	pause_menu.menu_requested.connect(menu_requested.emit)
+	# Un CanvasLayer no se esconde con su padre: sin esto el tablero queda encima de las opciones
+	visibility_changed.connect(func() -> void: $UI.visible = visible)
 	_update_camera()
 	Sound.stop_effects()
 	Sound.play_game_music()
@@ -57,12 +75,12 @@ func _process(delta: float) -> void:
 
 
 func step(delta: float, direction: Vector2) -> void:
+	delta = minf(delta, MAX_STEP)
 	if not player.alive:
-		Sound.stop_weapon_loops()
+		_step_death(delta)
 		return
 	if is_paused():
 		return
-	delta = minf(delta, MAX_STEP)
 	player.set_movement(direction)
 	player.step(delta)
 	loot.step(delta, player.position)
@@ -70,9 +88,26 @@ func step(delta: float, direction: Vector2) -> void:
 	if _choosing_upgrade:
 		return
 	enemies.step(delta, player.position)
+	weapons.fire_rate = GameConfig.ADRENALINE_FIRE_RATE if player.has_adrenaline() else 1.0
 	weapons.step(delta, player.position, enemies.enemies)
+	_gear.step(delta)
 	effects.step(delta)
+	day.step(delta)
+	effects.set_ambient(day.ambient)
 	_update_camera()
+
+
+## La camioneta explota en cámara lenta y todo lo demás queda quieto.
+func _step_death(delta: float) -> void:
+	if _death_timer == 0.0:
+		Sound.set_flame(false)
+		Sound.play_explosion()
+		effects.add_explosion(player.position, DEATH_BLAST)
+		player.modulate = WRECK
+	if _death_timer < DEATH_TIME:
+		_death_timer += delta
+		effects.step(delta * DEATH_SPEED)
+		_update_camera()
 
 
 func is_paused() -> bool:
@@ -105,7 +140,8 @@ func _axis(negative: Key, negative_arrow: Key, positive: Key, positive_arrow: Ke
 func _update_camera() -> void:
 	var limit := Vector2(GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT) - VIEW_SIZE
 	camera_offset = (player.position - VIEW_SIZE / 2.0).clamp(Vector2.ZERO, limit)
-	world.position = -camera_offset
+	world.position = effects.shake_offset() - camera_offset
+	day.update_view(camera_offset, player.position, player.rotation, effects.lights)
 	Enemy.view = Rect2(camera_offset, VIEW_SIZE).grow(Enemy.DRAW_MARGIN)
 
 
@@ -124,11 +160,13 @@ func _on_leveled_up(new_level: int) -> void:
 
 
 func _open_next_upgrade() -> void:
-	upgrade_menu.open(UpgradeManager.generate_options(weapons), _pending_levels.pop_front())
+	upgrade_menu.open(UpgradeManager.generate_options(player, weapons), _pending_levels.pop_front())
 
 
 func _on_option_chosen(option: UpgradeOption) -> void:
 	UpgradeManager.apply(option, player, weapons)
+	if option.type == UpgradeOption.Type.VEHICLE_MAGNET:
+		loot.magnet_reach = GameConfig.XP_ORB_MAGNET_DISTANCE * GameConfig.MAGNET_FACTOR
 	if _pending_levels.is_empty():
 		_choosing_upgrade = false
 	else:

@@ -1,6 +1,6 @@
 extends TestCase
 
-const CENTER := Vector2(1280, 720)
+const CENTER := Vector2(900, 500)
 
 
 func test_grenade_explodes_on_arrival() -> void:
@@ -114,3 +114,87 @@ func _stat(weapon: Weapon, type: UpgradeOption.Type) -> float:
 			return weapon.cone_angle
 		_:
 			return weapon.target_count
+
+
+## Dispara un arma con su mejora especial contra zombis que no se mueren.
+func _fire_special(type: Weapon.Type, places: Array[Vector2], seconds: float) -> Array[Enemy]:
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons = [Weapon.create(type)]
+	manager.weapons[0].special = true
+	var enemies: Array[Enemy] = []
+	for place in places:
+		var enemy := SlowZombie.new(Vector2.ZERO)
+		enemy.position = CENTER + place
+		enemy.max_health = 1e6
+		enemy.health = 1e6
+		add_child(enemy)
+		enemies.append(enemy)
+	for i in int(seconds * 60):
+		manager.step(FRAME, CENTER, enemies)
+	check(manager.accuracy() <= 100.0, "puntería")
+	return enemies
+
+
+func _hurt(enemy: Enemy) -> bool:
+	return enemy.health < enemy.max_health
+
+
+func test_special_upgrades_of_each_weapon() -> void:
+	var bounced := _fire_special(Weapon.Type.PISTOL, [Vector2(100, 0), Vector2(100, 150)], 0.8)
+	check(_hurt(bounced[0]) and _hurt(bounced[1]), "la bala rebota al segundo")
+	var cold := _fire_special(Weapon.Type.LIGHT_MACHINE_GUN, [Vector2(100, 0)], 0.5)
+	check(cold[0]._chill_timer > 0.0, "queda congelado")
+	var cluster := _fire_special(Weapon.Type.GRENADE_LAUNCHER, [Vector2(150, 0), Vector2(200, 78)], 1.5)
+	check(_hurt(cluster[1]), "el racimo llega más lejos")
+	var burnt := _fire_special(Weapon.Type.FLAMETHROWER, [Vector2(80, 0)], 0.3)
+	check(burnt[0]._burn_timer > 0.0, "se sigue quemando")
+	var pushed := _fire_special(Weapon.Type.SHOTGUN, [Vector2(60, 0), Vector2(125, 0)], 0.6)
+	check(pushed[0].position.x > CENTER.x + 65.0 and _hurt(pushed[1]), "empuja y atraviesa")
+	var blast := _fire_special(Weapon.Type.SNIPER_RAILGUN, [Vector2(200, 0), Vector2(200, 70)], 0.8)
+	check(_hurt(blast[0]) and _hurt(blast[1]), "la bala revienta en área")
+
+
+func test_cards_offer_something_unique_once() -> void:
+	var player := create_player(CENTER)
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons[0].level = GameConfig.SPECIAL_WEAPON_LEVEL
+	var taken := {}
+	for i in 300:
+		var options := UpgradeManager.generate_options(player, manager)
+		check_equal(options.size(), 3, "tarjetas")
+		for option in options:
+			if option.is_special() or option.type == UpgradeOption.Type.NEW_WEAPON:
+				check(not taken.has(option.title), "no se repite " + option.title)
+				check(UpgradeManager.apply(option, player, manager), "se aplica " + option.title)
+				taken[option.title] = true
+				break
+	check_equal(player.specials.size(), GameConfig.MAX_VEHICLE_SPECIALS, "especiales de la camioneta")
+	check(manager.weapons.all(func(weapon: Weapon) -> bool: return weapon.special or weapon.level < GameConfig.SPECIAL_WEAPON_LEVEL), "especiales de las armas")
+
+
+func test_weapons_come_first() -> void:
+	var player := create_player(CENTER)
+	var manager := WeaponManager.new()
+	add_child(manager)
+	var with_special := 0
+	for i in 1000:
+		var vehicle := 0
+		var weapon_unique := 0
+		for option in UpgradeManager.generate_options(player, manager):
+			vehicle += int(option.is_vehicle_upgrade())
+			weapon_unique += int(option.type == UpgradeOption.Type.NEW_WEAPON)
+			with_special += int(option.type in UpgradeOption.VEHICLE_SPECIALS)
+		check(vehicle <= 1, "a lo sumo una tarjeta de la camioneta")
+		check(weapon_unique >= 1, "siempre un arma nueva mientras entren más")
+	check_near(with_special / 1000.0, GameConfig.VEHICLE_SPECIAL_CHANCE, 0.06, "cada cuánto aparece una especial de la camioneta")
+
+
+func test_special_descriptions_fit_the_card() -> void:
+	for texts: Array in UpgradeOption.VEHICLE_SPECIALS.values() + UpgradeOption.WEAPON_SPECIALS:
+		for line in UpgradeMenu.wrap_text(texts[1], Fonts.regular, 15, UpgradeMenu.CARD_SIZE.x - 36.0):
+			check(not line.ends_with("..."), "entra completa: " + texts[1])
+	for type in UpgradeOption.WEAPON_SPECIALS.size():
+		for line in UpgradeMenu.wrap_text("%s: %s" % [Weapon.NAMES[type], UpgradeOption.WEAPON_SPECIALS[type][0]], Fonts.plate, 20, UpgradeMenu.CARD_SIZE.x - 36.0):
+			check(not line.ends_with("..."), "entra el título: " + UpgradeOption.WEAPON_SPECIALS[type][0])

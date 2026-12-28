@@ -2,6 +2,11 @@ class_name EnemyManager
 extends Node2D
 ## Oleadas, aparición de enemigos, ácido y choques con la camioneta.
 
+## Cuánto manda a volar el paragolpes, en píxeles.
+const RAM_PUSH := 70.0
+## Lo que falta para que un punto entre en la pantalla.
+const HIDDEN := 40.0
+
 var enemies: Array[Enemy] = []
 var player: Player
 var loot: LootManager
@@ -11,7 +16,7 @@ var current_wave := 0
 var total_kills := 0
 var spawn_enabled := true
 ## El jefe vivo de esta oleada, o null.
-var boss: Enemy
+var boss: Boss
 
 var _random := RandomNumberGenerator.new()
 var _remaining_in_wave := 0
@@ -22,26 +27,46 @@ var _boss_spawned := false
 var _pending: Array[Enemy] = []
 var _acid_shots: Array[AcidShot] = []
 var _acid_puddles: Array[AcidPuddle] = []
+var _had_ground := false
 var _target := Vector2.ZERO
+
+
+func _init() -> void:
+	# Los que están más abajo en la pantalla tapan a los de atrás
+	y_sort_enabled = true
+
+
+## Los que estaban por nacer todavía no cuelgan de nadie: hay que soltarlos a mano.
+func _exit_tree() -> void:
+	for enemy in _pending:
+		enemy.free()
+	_pending.clear()
 
 
 func step(delta: float, player_position: Vector2) -> void:
 	_target = player_position
 	_update_wave(delta)
+	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty()
 	for enemy in enemies:
-		enemy.update_buff(delta)
+		if enemy.timers_running:
+			enemy.update_buff(delta)
 		enemy.step(delta, player_position)
+		has_ground = has_ground or enemy.marks_ground
 	for enemy in _pending:
 		add_enemy(enemy)
 	_pending.clear()
 	_update_acid(delta, player_position)
 	_check_player_contact()
 	_remove_dead()
-	queue_redraw()
+	# Acá solo se dibuja lo que va en el piso; un cuadro de más borra lo último
+	if has_ground or _had_ground:
+		queue_redraw()
+	_had_ground = has_ground
 
 
 func add_enemy(enemy: Enemy) -> void:
-	enemy.hurt_player.connect(_hurt_player)
+	enemy.hurt_player.connect(_hurt_player.bind(Enemy.NAMES[enemy.type]))
+	enemy.effects = effects
 	if enemy is ExplosiveZombie:
 		enemy.exploded.connect(_on_exploded)
 	elif enemy is SpitterZombie:
@@ -50,6 +75,8 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.burst.connect(_on_brood_burst)
 	elif enemy is BufferZombie:
 		enemy.allies = enemies
+	elif enemy is Boss:
+		enemy.help_called.connect(_on_help_called)
 	enemies.append(enemy)
 	add_child(enemy)
 
@@ -90,7 +117,7 @@ func _update_wave(delta: float) -> void:
 			if enemies.size() < GameConfig.MAX_ENEMIES_ON_MAP:
 				_spawn_next()
 				_remaining_in_wave -= 1
-	elif enemies.is_empty():
+	elif enemies.size() <= GameConfig.NEXT_WAVE_ENEMIES and boss == null:
 		_start_next_wave()
 
 
@@ -104,30 +131,47 @@ func _start_next_wave() -> void:
 
 func _spawn_next() -> void:
 	var corner := _random_edge_point()
-	if not _boss_spawned and current_wave in [GameConfig.BRUISER_BOSS_WAVE, GameConfig.INFECTOR_BOSS_WAVE]:
+	if not _boss_spawned and Boss.type_for_wave(current_wave) >= 0:
 		_boss_spawned = true
-		if current_wave == GameConfig.BRUISER_BOSS_WAVE:
-			boss = BruiserBoss.new(corner)
-		else:
-			boss = InfectorBoss.new(corner)
+		boss = Boss.create(current_wave, corner)
 		add_enemy(boss)
 	else:
 		add_enemy(_create(random_type(current_wave), corner))
 
 
+## Los zombis que llama un jefe llegan corriendo desde los bordes.
+func _on_help_called(count: int) -> void:
+	for i in mini(count, GameConfig.MAX_ENEMIES_ON_MAP - enemies.size()):
+		_pending.append(_create(Enemy.Type.FAST, _random_edge_point()))
+
+
+## Cuánto más aguantan los zombis de esta oleada que los de la primera.
+func health_scale() -> float:
+	return pow(GameConfig.WAVE_HEALTH_SCALING, maxi(0, current_wave - 1))
+
+
+## Un punto del borde del mapa que no se vea. El mapa es apenas más grande que la pantalla,
+## así que si no aparece ninguno en unos intentos va el más lejano.
 func _random_edge_point() -> Vector2:
-	var margin := GameConfig.ENEMY_SPAWN_MARGIN
-	var x := _random.randf() * GameConfig.WORLD_WIDTH
-	var y := _random.randf() * GameConfig.WORLD_HEIGHT
-	match _random.randi_range(0, 3):
-		0:
-			return Vector2(x, margin)
-		1:
-			return Vector2(x, GameConfig.WORLD_HEIGHT - margin)
-		2:
-			return Vector2(margin, y)
-		_:
-			return Vector2(GameConfig.WORLD_WIDTH - margin, y)
+	var visible_area := Enemy.view.grow(HIDDEN - Enemy.DRAW_MARGIN)
+	var farthest := Vector2.ZERO
+	for i in 8:
+		var along := Vector2(_random.randf() * GameConfig.WORLD_WIDTH, _random.randf() * GameConfig.WORLD_HEIGHT)
+		var point := along
+		match _random.randi_range(0, 3):
+			0:
+				point.y = 0.0
+			1:
+				point.y = GameConfig.WORLD_HEIGHT
+			2:
+				point.x = 0.0
+			_:
+				point.x = GameConfig.WORLD_WIDTH
+		if not visible_area.has_point(point):
+			return point
+		if i == 0 or point.distance_squared_to(_target) > farthest.distance_squared_to(_target):
+			farthest = point
+	return farthest
 
 
 func _create(type: Enemy.Type, corner: Vector2) -> Enemy:
@@ -152,16 +196,34 @@ func _create(type: Enemy.Type, corner: Vector2) -> Enemy:
 func _check_player_contact() -> void:
 	if player == null or not player.alive:
 		return
+	var center := player.position
+	var has_bumper := player.is_moving() and player.has_special(UpgradeOption.Type.VEHICLE_BUMPER)
 	for enemy in enemies:
 		var radius := enemy.size / 2.0
+		# La mayoría está lejos: esta cuenta rápida evita la completa
+		var reach := Player.REACH + radius
+		if center.distance_squared_to(enemy.position) > reach * reach:
+			continue
 		if not enemy.alive or not player.collides_with_circle(enemy.position, radius):
 			continue
 		if enemy.can_damage():
-			player.damage(enemy.contact_damage())
+			var hit := enemy.contact_damage()
+			if has_bumper and not enemy.is_boss and player.is_ahead(enemy.position):
+				hit *= GameConfig.BUMPER_PROTECTION
+				_run_over(enemy)
+			player.damage(hit, Enemy.NAMES[enemy.type])
 			enemy.reset_damage_cooldown()
 		var push := player.push_vector(enemy.position, radius)
 		if push != Vector2.ZERO:
 			enemy.position = enemy.clamped_to_world(enemy.position + push)
+
+
+## El paragolpes con púas lo lastima y lo manda a volar.
+func _run_over(enemy: Enemy) -> void:
+	enemy.take_damage(GameConfig.BUMPER_DAMAGE * health_scale())
+	enemy.push(player.position.direction_to(enemy.position) * RAM_PUSH)
+	if effects != null:
+		effects.ram(enemy.position, player.position.angle_to_point(enemy.position), enemy.blood)
 
 
 func _update_acid(delta: float, player_position: Vector2) -> void:
@@ -169,21 +231,25 @@ func _update_acid(delta: float, player_position: Vector2) -> void:
 		shot.step(delta)
 		var hit := shot.position.distance_to(player_position) < 20.0
 		if hit:
-			_hurt_player(shot.damage)
+			_hurt_player(shot.damage, &"Ácido")
 		if hit or shot.is_expired():
 			_acid_puddles.append(AcidPuddle.new(shot.position))
 			shot.lifetime = AcidShot.MAX_LIFETIME
-	_acid_shots = _acid_shots.filter(func(shot: AcidShot) -> bool: return not shot.is_expired())
+	for i in range(_acid_shots.size() - 1, -1, -1):
+		if _acid_shots[i].is_expired():
+			_acid_shots.remove_at(i)
 	for puddle in _acid_puddles:
 		puddle.step(delta)
 		if puddle.contains_point(player_position):
-			_hurt_player(GameConfig.SPITTER_PUDDLE_DAMAGE * delta)
-	_acid_puddles = _acid_puddles.filter(func(puddle: AcidPuddle) -> bool: return not puddle.is_expired())
+			_hurt_player(GameConfig.SPITTER_PUDDLE_DAMAGE * delta, &"Ácido")
+	for i in range(_acid_puddles.size() - 1, -1, -1):
+		if _acid_puddles[i].is_expired():
+			_acid_puddles.remove_at(i)
 
 
-func _hurt_player(damage: float) -> void:
+func _hurt_player(damage: float, source: StringName) -> void:
 	if player != null and player.alive:
-		player.damage(damage)
+		player.damage(damage, source)
 
 
 ## El daño baja con la distancia. El aumento del potenciador solo cuenta contra la camioneta.
@@ -195,7 +261,7 @@ func _on_exploded(zombie: ExplosiveZombie) -> void:
 	Sound.play_explosion()
 	var player_distance := zombie.position.distance_to(_target)
 	if player_distance <= radius:
-		_hurt_player(zombie.boosted(damage) * (1.0 - player_distance / radius))
+		_hurt_player(zombie.boosted(damage) * (1.0 - player_distance / radius), &"Explosión")
 	for enemy in enemies:
 		var distance := zombie.position.distance_to(enemy.position)
 		if enemy != zombie and enemy.alive and distance <= radius:
@@ -213,11 +279,13 @@ func _on_brood_burst(center: Vector2, scales: Vector3) -> void:
 func _remove_dead() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[i]
-		if not enemy.can_be_removed():
+		if enemy.alive or not enemy.can_be_removed():
 			continue
 		if enemy == boss:
 			boss = null
 		_drop_xp(enemy)
+		if effects != null:
+			effects.death(enemy.position, enemy.size, enemy.blood)
 		total_kills += 1
 		enemies.remove_at(i)
 		enemy.queue_free()
@@ -226,13 +294,16 @@ func _remove_dead() -> void:
 func _drop_xp(enemy: Enemy) -> void:
 	if loot == null:
 		return
-	var amount := enemy.xp
+	var amount := roundi(enemy.xp * enemy.xp_multiplier)
 	if not enemy.is_boss:
 		amount = roundi(enemy.xp * pow(GameConfig.WAVE_XP_SCALING, current_wave - 1) * enemy.xp_multiplier)
 	loot.spawn_xp_orb(enemy.position, amount, enemy.xp_rarity)
 
 
 func _draw() -> void:
+	for enemy in enemies:
+		if enemy.marks_ground and (enemy.is_boss or Enemy.view.has_point(enemy.position)):
+			enemy.draw_ground(self)
 	for puddle in _acid_puddles:
 		puddle.draw_on(self)
 	for shot in _acid_shots:

@@ -1,5 +1,5 @@
 class_name PauseMenu
-extends Control
+extends FadeIn
 ## Menú de pausa, con las estadísticas de la partida.
 
 signal resume_requested
@@ -13,7 +13,6 @@ const BUTTON_SIZE := Vector2(250, 60)
 const BUTTON_SPACING := 15.0
 const LABELS: Array[String] = ["REANUDAR", "REINICIAR", "OPCIONES", "MENÚ PRINCIPAL"]
 const TEXT := Color(220 / 255.0, 210 / 255.0, 200 / 255.0)
-const BORDER := Color(80 / 255.0, 70 / 255.0, 90 / 255.0)
 
 var player: Player
 var weapons: WeaponManager
@@ -39,7 +38,7 @@ func open() -> void:
 	_selected = 0
 	_scroll = 0.0
 	Sound.set_music_dimmed(true)
-	show()
+	appear()
 	_redraw()
 
 
@@ -123,18 +122,12 @@ func _button_at(point: Vector2) -> int:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color.from_rgba8(0, 0, 0, 200))
-	DrawUtil.round_rect(self, MENU, 10, Screen.BACKGROUND, BORDER, 3)
-	DrawUtil.text_centered(self, Fonts.impact, 643, 133, "PAUSA", 60, Color.from_rgba8(0, 0, 0, 150))
-	DrawUtil.text_centered(self, Fonts.impact, 640, 130, "PAUSA", 60, Screen.RED)
-	DrawUtil.round_rect(self, STATS, 5, Color.from_rgba8(10, 5, 15), BORDER, 2)
+	DrawUtil.plate(self, MENU)
+	DrawUtil.text_centered(self, Fonts.impact, 643, 143, "PAUSA", 56, Color.from_rgba8(0, 0, 0, 200))
+	DrawUtil.text_centered(self, Fonts.impact, 640, 140, "PAUSA", 56, Screen.RED)
+	DrawUtil.window(self, STATS)
 	for i in LABELS.size():
-		var rect := _button_rect(i)
-		var selected := i == _selected
-		DrawUtil.round_rect(self, rect, 5, Color.from_rgba8(60, 50, 70) if selected else Color.from_rgba8(40, 35, 45),
-				Screen.RED if selected else BORDER, 3)
-		var center := rect.get_center()
-		DrawUtil.text_centered(self, Fonts.black, center.x + 2, rect.position.y + 40, LABELS[i], 18, Color.from_rgba8(0, 0, 0, 100))
-		DrawUtil.text_centered(self, Fonts.black, center.x, rect.position.y + 38, LABELS[i], 18, TEXT)
+		DrawUtil.button(self, _button_rect(i), LABELS[i], i == _selected, 22)
 
 
 func _draw_stats() -> void:
@@ -148,7 +141,7 @@ func _draw_stats() -> void:
 	y = _stat(15, y, "Velocidad:", "%.0f" % player.speed)
 	y = _heading(y + 20, "ARMAS")
 	for weapon in weapons.weapons:
-		_text(Fonts.bold, 15, y, weapon.get_name(), 16, Screen.RED)
+		_text(Fonts.bold, 15, y, weapon.get_name(), 16, GameHUD.AMBER)
 		y = _stat(25, y + 20, "Daño:", _decimal("%.1f" % weapon.damage))
 		y = _stat(25, y, "Cadencia:", _decimal("%.2f/s" % (1.0 / weapon.fire_delay)))
 		y = _stat(25, y, "Rango:", "%.0f" % weapon.attack_range)
@@ -174,14 +167,14 @@ func _draw_arrow(tip: Vector2, height: float) -> void:
 
 
 func _heading(y: float, text: String) -> float:
-	_text(Fonts.bold, 15, y, text, 18, TEXT)
+	_text(Fonts.plate, 15, y, text, 18, TEXT)
 	return y + 25
 
 
 func _stat(x: float, y: float, label: String, value: String) -> float:
 	_text(Fonts.regular, x, y, label, 14, TEXT)
 	var width := Fonts.regular.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	_text(Fonts.regular, x + width + 10, y, value, 14, Screen.RED)
+	_text(Fonts.regular, x + width + 10, y, value, 14, GameHUD.AMBER)
 	return y + 20
 
 

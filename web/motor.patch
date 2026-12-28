@@ -1,0 +1,134 @@
+--- a/drivers/gles3/rasterizer_canvas_gles3.cpp
++++ b/drivers/gles3/rasterizer_canvas_gles3.cpp
+@@ -327,7 +327,8 @@
+ 		// If we've overridden the render target's color texture, then we need
+ 		// to invert the Y axis, so 2D texture appear right side up.
+ 		// We're probably rendering directly to an XR device.
+-		float y_scale = texture_storage->render_target_get_override_color(p_to_render_target).is_valid() ? -2.0f : 2.0f;
++		// La Combinada: al dibujar directo a la pantalla tampoco hay una copia que dé vuelta la imagen.
++		float y_scale = texture_storage->render_target_get_override_color(p_to_render_target).is_valid() || texture_storage->render_target_get_direct_to_screen(p_to_render_target) ? -2.0f : 2.0f;
+ 
+ 		Transform3D screen_transform;
+ 		screen_transform.translate_local(-(ssize.width / 2.0f), -(ssize.height / 2.0f), 0.0f);
+@@ -391,7 +392,9 @@
+ 	}
+ 
+ 	Size2 render_target_size = texture_storage->render_target_get_size(p_to_render_target);
+-	glViewport(0, 0, render_target_size.x, render_target_size.y);
++	// La Combinada: directo a la pantalla hay que respetar los márgenes de las ventanas que no son 16:9.
++	Point2i screen_margin = texture_storage->render_target_get_direct_to_screen(p_to_render_target) ? texture_storage->render_target_get_position(p_to_render_target) : Point2i();
++	glViewport(screen_margin.x, screen_margin.y, render_target_size.x, render_target_size.y);
+ 
+ 	r_sdf_used = false;
+ 	int item_count = 0;
+@@ -698,7 +701,13 @@
+ 			current_clip = state.canvas_instance_batches[i].clip;
+ 			if (current_clip) {
+ 				glEnable(GL_SCISSOR_TEST);
+-				glScissor(current_clip->final_clip_rect.position.x, current_clip->final_clip_rect.position.y, current_clip->final_clip_rect.size.x, current_clip->final_clip_rect.size.y);
++				Point2i clip_position = current_clip->final_clip_rect.position;
++				GLES3::TextureStorage *texture_storage = GLES3::TextureStorage::get_singleton();
++				if (texture_storage->render_target_get_direct_to_screen(p_to_render_target)) {
++					clip_position.y = texture_storage->render_target_get_size(p_to_render_target).y - clip_position.y - current_clip->final_clip_rect.size.y;
++					clip_position += texture_storage->render_target_get_position(p_to_render_target);
++				}
++				glScissor(clip_position.x, clip_position.y, current_clip->final_clip_rect.size.x, current_clip->final_clip_rect.size.y);
+ 			} else {
+ 				glDisable(GL_SCISSOR_TEST);
+ 			}
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -4764,9 +4764,12 @@
+ 		}
+ 		material_storage->shaders.scene_shader.initialize(global_defines);
+ 		scene_globals.shader_default_version = material_storage->shaders.scene_shader.version_create();
++#ifndef _3D_DISABLED
+ 		material_storage->shaders.scene_shader.version_bind_shader(scene_globals.shader_default_version, SceneShaderGLES3::MODE_COLOR);
++#endif
+ 	}
+ 
++#ifndef _3D_DISABLED // La Combinada: preparar los shaders 3D demoraba cuatro segundos la carga.
+ 	{
+ 		//default material and shader
+ 		scene_globals.default_shader = material_storage->shader_allocate();
+@@ -4814,6 +4817,8 @@
+ 		overdraw_material_data_ptr = static_cast<GLES3::SceneMaterialData *>(GLES3::MaterialStorage::get_singleton()->material_get_data(scene_globals.overdraw_material, RSE::SHADER_SPATIAL));
+ 	}
+ 
++#endif
++
+ 	{
+ 		// Initialize Sky stuff
+ 		sky_globals.roughness_layers = GLOBAL_GET("rendering/reflections/sky_reflections/roughness_layers");
+@@ -4825,6 +4830,7 @@
+ 		sky_globals.shader_default_version = material_storage->shaders.sky_shader.version_create();
+ 	}
+ 
++#ifndef _3D_DISABLED
+ 	{
+ 		sky_globals.default_shader = material_storage->shader_allocate();
+ 
+@@ -4864,6 +4870,7 @@
+ 
+ 		material_storage->material_set_shader(sky_globals.fog_material, sky_globals.fog_shader);
+ 	}
++#endif
+ 
+ 	{
+ 		glGenVertexArrays(1, &sky_globals.screen_triangle_array);
+@@ -4924,19 +4931,23 @@
+ 
+ 	// Scene Shader
+ 	GLES3::MaterialStorage::get_singleton()->shaders.scene_shader.version_free(scene_globals.shader_default_version);
++#ifndef _3D_DISABLED
+ 	RSG::material_storage->material_free(scene_globals.default_material);
+ 	RSG::material_storage->shader_free(scene_globals.default_shader);
+ 
+ 	// Overdraw Shader
+ 	RSG::material_storage->material_free(scene_globals.overdraw_material);
+ 	RSG::material_storage->shader_free(scene_globals.overdraw_shader);
++#endif
+ 
+ 	// Sky Shader
+ 	GLES3::MaterialStorage::get_singleton()->shaders.sky_shader.version_free(sky_globals.shader_default_version);
++#ifndef _3D_DISABLED
+ 	RSG::material_storage->material_free(sky_globals.default_material);
+ 	RSG::material_storage->shader_free(sky_globals.default_shader);
+ 	RSG::material_storage->material_free(sky_globals.fog_material);
+ 	RSG::material_storage->shader_free(sky_globals.fog_shader);
++#endif
+ 	GLES3::Utilities::get_singleton()->buffer_free_data(sky_globals.screen_triangle);
+ 	glDeleteVertexArrays(1, &sky_globals.screen_triangle_array);
+ 	GLES3::Utilities::get_singleton()->buffer_free_data(sky_globals.directional_light_buffer);
+--- a/drivers/gles3/storage/texture_storage.cpp
++++ b/drivers/gles3/storage/texture_storage.cpp
+@@ -3349,6 +3349,7 @@
+ 			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture_target, rt->color, 0);
+ 		}
+ 
++#ifndef _3D_DISABLED // La Combinada: en 2D la profundidad no se usa y ocupaba lo mismo que la pantalla.
+ 		// depth
+ 		if (rt->overridden.depth.is_valid()) {
+ 			texture = get_texture(rt->overridden.depth);
+@@ -3387,6 +3388,7 @@
+ #endif
+ 			glFramebufferTexture2D(GL_FRAMEBUFFER, rt->depth_has_stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, texture_target, rt->depth, 0);
+ 		}
++#endif
+ 
+ 		GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+ 		if (status != GL_FRAMEBUFFER_COMPLETE) {
+--- a/platform/web/display_server_web.cpp
++++ b/platform/web/display_server_web.cpp
+@@ -1145,7 +1145,10 @@
+ 		attributes.alpha = OS::get_singleton()->is_layered_allowed();
+ 		attributes.antialias = false;
+ 		attributes.majorVersion = 2;
+-		attributes.explicitSwapControl = true;
++		// La Combinada: dibujar directo en la página, sin una copia intermedia ni profundidad.
++		attributes.explicitSwapControl = false;
++		attributes.depth = false;
++		attributes.stencil = false;
+ 
+ 		webgl_ctx = emscripten_webgl_create_context(canvas_id, &attributes);
+ 		webgl2_inited = webgl_ctx && emscripten_webgl_make_context_current(webgl_ctx) == EMSCRIPTEN_RESULT_SUCCESS;

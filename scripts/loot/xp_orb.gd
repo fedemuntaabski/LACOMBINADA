@@ -24,12 +24,13 @@ func _init(center: Vector2, base_value: int, orb_rarity: Rarity) -> void:
 	value = roundi(base_value * MULTIPLIERS[rarity])
 
 
-func step(delta: float, player_position: Vector2) -> void:
+func step(delta: float, player_position: Vector2, reach: float) -> void:
 	_glow_phase += delta * 3.0
-	var distance := position.distance_to(player_position)
-	_attracted = distance <= GameConfig.XP_ORB_MAGNET_DISTANCE
+	var distance := position.distance_squared_to(player_position)
+	_attracted = distance <= reach * reach
 	if _attracted:
-		var pull := 1.0 + (1.0 - distance / GameConfig.XP_ORB_MAGNET_DISTANCE) * 2.0
+		distance = sqrt(distance)
+		var pull := 1.0 + (1.0 - distance / reach) * 2.0
 		position += position.direction_to(player_position) * GameConfig.XP_ORB_MAGNET_SPEED * pull * delta
 
 

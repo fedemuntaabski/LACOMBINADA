@@ -2,15 +2,16 @@ class_name LootManager
 extends Node2D
 ## Combustible, chatarra y orbes de experiencia tirados en el mapa.
 
-const FUEL_DRAW_SIZE := Vector2(81, 81)
-const SCRAP_DRAW_SIZE := Vector2(51, 51)
-## La chatarra se ve un poco corrida del punto donde se junta, como en el juego original.
-const SCRAP_DRAW_OFFSET := Vector2(-11, -11)
+const FUEL_DRAW_SIZE := Vector2(58, 58)
+const SCRAP_DRAW_SIZE := Vector2(50, 50)
 
 ## Centros de lo que hay en el mapa.
 var fuel: Array[Vector2] = []
 var scrap: Array[Vector2] = []
 var orbs: Array[XPOrb] = []
+
+## Desde dónde atrae la camioneta la experiencia.
+var magnet_reach := GameConfig.XP_ORB_MAGNET_DISTANCE
 
 var _fuel_timer := 0.0
 var _scrap_timer := 0.0
@@ -37,7 +38,7 @@ func step(delta: float, player_position: Vector2) -> void:
 		scrap.append(_random_point(GameConfig.SCRAP_SIZE))
 		_schedule_scrap()
 	for orb in orbs:
-		orb.step(delta, player_position)
+		orb.step(delta, player_position, magnet_reach)
 	queue_redraw()
 
 
@@ -55,8 +56,10 @@ func collect(player: Player) -> void:
 		if player.contains_point(scrap[i]):
 			scrap.remove_at(i)
 			player.heal(GameConfig.SCRAP_HEAL_AMOUNT)
+	var center := player.position
+	var reach := Player.REACH + XPOrb.RADIUS
 	for i in range(orbs.size() - 1, -1, -1):
-		if player.collides_with_circle(orbs[i].position, XPOrb.RADIUS):
+		if center.distance_squared_to(orbs[i].position) <= reach * reach and player.collides_with_circle(orbs[i].position, XPOrb.RADIUS):
 			var value := orbs[i].value
 			orbs.remove_at(i)
 			player.add_xp(value)
@@ -80,9 +83,11 @@ func _schedule_scrap() -> void:
 
 func _draw() -> void:
 	for center in fuel:
+		DrawUtil.sprite(self, Atlas.SHADOW, Rect2(center + Vector2(-22, 8), Vector2(46, 24)))
 		DrawUtil.sprite(self, Atlas.FUEL, Rect2(center - FUEL_DRAW_SIZE / 2.0, FUEL_DRAW_SIZE))
 	for center in scrap:
-		DrawUtil.sprite(self, Atlas.SCRAP, Rect2(center + SCRAP_DRAW_OFFSET - SCRAP_DRAW_SIZE / 2.0, SCRAP_DRAW_SIZE))
+		DrawUtil.sprite(self, Atlas.SHADOW, Rect2(center + Vector2(-26, 2), Vector2(54, 26)))
+		DrawUtil.sprite(self, Atlas.SCRAP, Rect2(center - SCRAP_DRAW_SIZE / 2.0, SCRAP_DRAW_SIZE))
 	for orb in orbs:
 		if Enemy.view.has_point(orb.position):
 			orb.draw_on(self)

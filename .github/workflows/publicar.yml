@@ -1,0 +1,29 @@
+# Publica el juego en GitHub Pages. Solo corre a mano: pestaña Actions → Publicar en la web → Run workflow.
+# La primera vez hay que elegir "GitHub Actions" en Settings → Pages → Source.
+name: Publicar en la web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    uses: ./.github/workflows/probar.yml
+    with:
+      guardar: true
+
+  publicar:
+    needs: probar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - id: pagina
+        uses: actions/deploy-pages@v5

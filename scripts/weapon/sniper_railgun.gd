@@ -8,14 +8,20 @@ func _init() -> void:
 
 
 func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
-	return SniperShot.new(origin, target, damage, attack_range, GameConfig.SNIPER_PENETRATION)
+	var shot := SniperShot.new(origin, target, damage, attack_range, GameConfig.SNIPER_PENETRATION)
+	shot.explosive = special
+	return shot
 
 
 func _find_targets(origin: Vector2, enemies: Array[Enemy]) -> Array[Enemy]:
-	var dangerous := enemies.filter(_is_priority)
-	var common := enemies.filter(func(enemy: Enemy) -> bool: return not _is_priority(enemy))
+	var dangerous: Array[Enemy] = []
+	var common: Array[Enemy] = []
+	for enemy in enemies:
+		if origin.distance_squared_to(enemy.position) <= attack_range * attack_range:
+			(dangerous if _is_priority(enemy) else common).append(enemy)
 	var targets := super(origin, dangerous)
-	targets.append_array(super(origin, common))
+	if targets.size() < target_count:
+		targets.append_array(super(origin, common))
 	return targets.slice(0, target_count)
 
 
