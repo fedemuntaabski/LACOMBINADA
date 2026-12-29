@@ -4,6 +4,30 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Minas y sierras más fuertes (29 de diciembre de 2026)
+
+Fede jugó partidas enteras y las sintió muy débiles. El banco de armas las veía casi normales porque solo probaba dar vueltas en el medio de la horda. Ahora `armas` mide también escapando y contra un jefe, y ahí apareció el problema: contra un jefe las minas sacaban un tercio de lo normal, y las sierras, dos tercios.
+
+- **Minas, dónde caen:** antes caían en ronda alrededor del vehículo, hubiera zombis o no. Ahora van al camino del zombi más cercano, donde va a estar cuando la mina se arme: una derecho y las otras a 20 grados de cada lado (`MINE_THROW_SPREAD`). Siguen sin caer nunca debajo.
+- **Minas, cuándo:** se arman en 0,25 segundos (antes 0,5), sale una cada 1,5 (antes 1,7), caen hasta a 210 píxeles (antes 170) y se tiran con un zombi a 250 (antes 220).
+- **Minas, el daño se cuenta hasta el cuerpo y no hasta el centro.** El Sereno es tan grande que las hacía reventar sin recibir nada.
+- **Minas, números:** el daño baja de 78 a 60, porque ahora pegan casi siempre. Clavos además multiplica el daño por 2,5 (`MINE_SPECIAL_DAMAGE`) y frena 3,5 segundos (antes 2).
+- **Sierras:** daño 32 → 34, una cada 1,3 segundos (antes 1,6) y más anchas (26 → 34). Giran 0,3 segundos en la punta antes de volver, y vuelven a morder cada 0,25 al que siguen tocando: a un jefe le entran varias veces.
+- **Sierra dentada:** 1,5 veces más grande (antes 1,35) y a la vuelta pega el triple (antes 1,5 veces). **Molino de carne:** el abanico se abre 60 grados (antes 28) y las de los costados pegan 0,75 (antes 0,6).
+
+**Resultado** en el banco (100 = normal; recién conseguida / por la mitad / evolucionada). «Nota» es rodeado por la horda; las otras dos son la vida que saca:
+
+| | Nota | Escapando | Contra un jefe |
+|---|---:|---:|---:|
+| Minas, antes | 111 / 83 / 90 | 92 / 83 / 110 | 40 / 32 / 41 |
+| Minas, ahora | 126 / 112 / 112 | 134 / 125 / 120 | 44 / 77 / 94 |
+| Sierras, antes | 111 / 94 / 86 | 105 / 108 / 92 | 63 / 70 / 71 |
+| Sierras, ahora | 119 / 116 / 109 | 141 / 131 / 103 | 97 / 152 / 180 |
+
+Antes, 4 veces cada una; ahora, 12. Un par de puntos de diferencia es suerte. Contra jefes la escopeta sigue primera (205 a 211), y las minas recién conseguidas siguen flojas.
+
+Con 30 partidas de a dos (normal, vehículos mezclados) y las mismas semillas, la oleada promedio pasó de 16,4 a 19,0 (la diferencia está entre 0,2 y 5,1). Son pocas: que el juego quedó algo más fácil es una pista, y cuánto, no se sabe.
+
 ## Tanque y velocidad de cada vehículo (29 de diciembre de 2026)
 
 Fede pidió que la moto no dure lo mismo que el auto con el tanque lleno, y que el auto y la camioneta vayan más lento: si no, nadie elegiría la moto.

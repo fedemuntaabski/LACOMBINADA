@@ -168,11 +168,11 @@ func test_special_upgrades_of_each_weapon() -> void:
 	check(pushed[0].position.x > CENTER.x + 65.0 and _hurt(pushed[1]), "empuja y atraviesa")
 	var blast := _fire_special(Weapon.Type.SNIPER_RAILGUN, [Vector2(200, 0), Vector2(200, 70)], 0.8)
 	check(_hurt(blast[0]) and _hurt(blast[1]), "la bala revienta en área")
-	var sawed := _fire_special(Weapon.Type.SAW_LAUNCHER, [Vector2(80, 0), Vector2(150, 0)], 1.5)
+	var sawed := _fire_special(Weapon.Type.SAW_LAUNCHER, [Vector2(80, 0), Vector2(150, 0)], GameConfig.SAW_FIRE_DELAY * 0.95)
 	var both_ways := GameConfig.SAW_DAMAGE * (1.0 + GameConfig.SAW_SPECIAL_RETURN_FACTOR)
 	for enemy in sawed:
 		check_near(enemy.max_health - enemy.health, both_ways, 0.1, "la sierra pega a la ida y a la vuelta")
-	var nailed := _fire_special(Weapon.Type.SCRAP_MINES, [ScrapMines.new()._landing(CENTER, 0.0) - CENTER], 1.0)
+	var nailed := _fire_special(Weapon.Type.SCRAP_MINES, [Vector2(150, 0)], 1.0)
 	check(_hurt(nailed[0]) and nailed[0].is_chilled(), "la mina revienta y frena")
 
 
@@ -184,9 +184,13 @@ func test_mines_land_around_and_never_under() -> void:
 			var reflection := ScrapMines.new()
 			weapon.evolved = evolved
 			reflection.evolved = evolved
+			var enemy := FastZombie.new(Vector2.ZERO)
+			add_child(enemy)
 			for i in 60:
-				var mines := weapon._shoot(origin, [])
-				var mirrored := reflection._shoot(origin, [])
+				# De todos lados, desde encima del vehículo hasta el borde del alcance
+				enemy.position = origin + Vector2.from_angle(i * 2.4) * (i * GameConfig.MINE_RANGE / 60.0)
+				var mines := weapon._shoot(origin, [enemy])
+				var mirrored := reflection._shoot(origin, [enemy])
 				check_equal(mines.size(), GameConfig.MINE_EVOLUTION_COUNT if evolved else 1, "cuántas tira")
 				for j in mines.size():
 					var mine: ScrapMine = mines[j]
@@ -198,6 +202,61 @@ func test_mines_land_around_and_never_under() -> void:
 					check(distance <= GameConfig.MINE_THROW_MAX + GameConfig.MINE_EVOLUTION_GAP + 0.01, "ni lejos: a %.0f" % distance)
 					check(Rect2(Vector2.ZERO, Arena.size).has_point(mine.position), "dentro del mapa")
 					check_equal(mirrored[j].position, mine.position, "en el mismo lugar para todos")
+
+
+func test_mine_waits_where_the_zombie_is_going() -> void:
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons = [ScrapMines.new()]
+	var enemy := FastZombie.new(Vector2.ZERO)
+	add_child(enemy)
+	enemy.position = CENTER + Vector2(240, 0)
+	enemy.max_health = 1e6
+	enemy.health = 1e6
+	for i in ceili((GameConfig.MINE_THROW_TIME + GameConfig.MINE_ARM_TIME) * 60.0) + 2:
+		enemy.step(FRAME, CENTER)
+		manager.step(FRAME, CENTER, [enemy])
+	check(_hurt(enemy), "le explota apenas se arma")
+
+
+## El centro de un jefe queda lejos aunque la esté pisando: el daño se cuenta desde el cuerpo.
+func test_mine_hurts_the_biggest_boss() -> void:
+	var enemy := SlowZombie.new(Vector2.ZERO)
+	add_child(enemy)
+	enemy.size = GameConfig.FINAL_BOSS_SIZE
+	enemy.max_health = 1e6
+	enemy.health = 1e6
+	enemy.position = CENTER + Vector2(GameConfig.MINE_TRIGGER_RADIUS + enemy.size / 2.0 - 1.0, 0)
+	var enemies: Array[Enemy] = [enemy]
+	var mine := ScrapMine.new(CENTER + Vector2(-100, 0), CENTER, 50.0, GameConfig.MINE_EXPLOSION_RADIUS)
+	for i in 60:
+		mine.step(FRAME)
+		if mine.active:
+			mine.check_hits(enemies)
+	check(mine.has_burst(), "la pisa")
+	check(mine.finish(enemies) and enemy.max_health - enemy.health >= 25.0, "y le duele")
+
+
+func test_saw_bites_big_ones_more_than_once() -> void:
+	var small := SlowZombie.new(Vector2.ZERO)
+	var big := SlowZombie.new(Vector2.ZERO)
+	big.size = GameConfig.BRUISER_BOSS_SIZE
+	var launcher := SawLauncher.new()
+	launcher.home = CENTER
+	for enemy: Enemy in [small, big]:
+		add_child(enemy)
+		enemy.position = CENTER + Vector2(100, 0)
+		enemy.max_health = 1e6
+		enemy.health = 1e6
+		var enemies: Array[Enemy] = [enemy]
+		var blade := launcher._create_shot(CENTER, enemy.position)
+		for i in 180:
+			blade.step(FRAME)
+			if blade.active:
+				blade.check_hits(enemies)
+		check(not blade.active, "vuelve")
+	check_near(small.max_health - small.health, GameConfig.SAW_DAMAGE * 2.0, 0.1, "a uno común, una vez de ida y otra de vuelta")
+	check(big.max_health - big.health >= GameConfig.SAW_DAMAGE * 4.0 - 0.1, "a uno grande, más veces")
 
 
 func test_mine_does_nothing_in_the_air() -> void:
@@ -224,14 +283,16 @@ func test_mine_does_nothing_in_the_air() -> void:
 func test_mines_chain_once_and_have_a_limit() -> void:
 	var weapon := ScrapMines.new()
 	weapon.evolve()
+	var target := SlowZombie.new(CENTER + Vector2(150, 0))
+	add_child(target)
 	var thrown: Array[Projectile] = []
 	for i in 6:
-		thrown.append_array(weapon._shoot(CENTER, []))
+		thrown.append_array(weapon._shoot(CENTER, [target]))
 	check_equal(thrown.filter(func(mine: Projectile) -> bool: return mine.active).size(), GameConfig.MINE_MAX_COUNT, "máximo de minas")
 	var manager := WeaponManager.new()
 	add_child(manager)
 	manager.weapons.clear()
-	for mine in weapon._shoot(CENTER, []):
+	for mine in weapon._shoot(CENTER, [target]):
 		manager._add_projectile(mine)
 	for i in 60:
 		manager.step(FRAME, CENTER, [])

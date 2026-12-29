@@ -589,7 +589,8 @@ func _closest_scrap(loot: LootManager, here: Vector2, view: Rect2) -> Vector2:
 
 
 ## Un arma sola contra una horda que no se termina, mientras la camioneta da vueltas. Mide el daño que de verdad saca vida
-## (sin contar lo que sobra de cada golpe) y cuánto le pegan mientras tanto. `job`: arma, etapa (de STAGES) y semilla.
+## (sin contar lo que sobra de cada golpe) y cuánto le pegan mientras tanto. `job`: arma, etapa (de STAGES), semilla y, si no
+## es la horda de siempre, como: "escapando" (recorre el mapa y la horda queda atrás) o "jefe" (uno solo, que no se muere).
 func _measure_horde(job: Dictionary) -> Dictionary:
 	var stage := STAGES[int(job.etapa)]
 	var random := RandomNumberGenerator.new()
@@ -612,6 +613,7 @@ func _measure_horde(job: Dictionary) -> Dictionary:
 	truck.gear.effects = null
 	truck.player.max_health = 1e9
 	truck.player.health = 1e9
+	var way_of: String = job.get("como", "")
 	var weapon := _build(int(job.arma) as Weapon.Type, stage.x, int(job.etapa))
 	truck.weapons.weapons = [weapon]
 	var horde: Array[Enemy] = []
@@ -623,15 +625,21 @@ func _measure_horde(job: Dictionary) -> Dictionary:
 			if not is_instance_valid(horde[i]) or not horde[i].alive:
 				horde.remove_at(i)
 				kills += 1
-		while horde.size() < HORDE_SIZE:
-			var enemy := game.enemies.create(game.enemies.random_type(stage.y), Vector2.ZERO)
+		while horde.size() < (1 if way_of == "jefe" else HORDE_SIZE):
+			var enemy: Enemy = BruiserBoss.new(Vector2.ZERO) if way_of == "jefe" else game.enemies.create(game.enemies.random_type(stage.y), Vector2.ZERO)
 			enemy.position = enemy.clamped_to_world(truck.player.position + Vector2.from_angle(random.randf() * TAU) * HORDE_REACH)
+			if way_of == "jefe":
+				enemy.toughen(1000.0, 1.0)
 			game.enemies.add_enemy(enemy)
 			horde.append(enemy)
 			dealt += enemy.max_health
 		truck.player.fuel = truck.player.max_fuel
 		# Un paseo con forma de ocho, como quien esquiva
 		var way := Vector2.from_angle(sin(frame * DT * 0.5) * PI * 1.2 + frame * DT * 0.6)
+		if way_of == "escapando":
+			# Una vuelta larga al mapa: lo que persigue va atrás y lo que aparece adelante se cruza
+			var ahead := ((truck.player.position - Arena.size / 2.0) / Arena.size).angle() + 0.5
+			way = truck.player.position.direction_to(Arena.size * (Vector2.from_angle(ahead) * 0.33 + Vector2(0.5, 0.5)))
 		game.step(DT, way)
 		if frame % 600 == 0:
 			await get_tree().process_frame

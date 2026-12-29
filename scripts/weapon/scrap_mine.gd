@@ -67,14 +67,15 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 	return false
 
 
-## En el borde de la explosión el daño es la mitad.
+## En el borde de la explosión el daño es la mitad. La distancia se mide hasta el cuerpo, igual que para reventar: midiendo
+## hasta el centro, el Sereno la pisaba y no le hacía nada.
 func finish(enemies: Array[Enemy]) -> bool:
 	if not _burst:
 		return false
 	exploded.emit(position, _radius)
 	var hit := false
 	for enemy in enemies:
-		var distance := position.distance_to(enemy.position)
+		var distance := maxf(0.0, position.distance_to(enemy.position) - enemy.size / 2.0)
 		if enemy.alive and distance <= _radius:
 			enemy.take_damage(damage * (1.0 - distance / _radius * 0.5))
 			if chill > 0.0:

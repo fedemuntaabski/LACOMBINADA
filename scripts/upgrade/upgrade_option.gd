@@ -49,8 +49,8 @@ const WEAPON_SPECIALS: Array[Array] = [
 	["Napalm", "Los zombis se siguen quemando %d segundos" % GameConfig.NAPALM_DURATION],
 	["Postas pesadas", "Los perdigones empujan y atraviesan al primero"],
 	["Bala explosiva", "El primer zombi al que le pega revienta en área"],
-	["Sierra dentada", "Sierra más grande, y a la vuelta pega más"],
-	["Clavos", "La explosión deja lentos a los zombis"],
+	["Sierra dentada", "Sierra más grande, y a la vuelta pega mucho más"],
+	["Clavos", "La explosión pega más y deja lentos a los zombis"],
 ]
 ## En qué se transforma cada arma, en el orden de Weapon.Type. El nombre es el de Weapon.EVOLVED_NAMES.
 const WEAPON_EVOLUTIONS: Array[Array] = [
