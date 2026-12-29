@@ -25,6 +25,18 @@ $GODOT_HEAD_INCLUDE
 	<p id="aviso" role="status">Cargando…</p>
 </div>
 <script>
+const carga = document.getElementById('carga');
+const barra = document.getElementById('barra');
+const aviso = document.getElementById('aviso');
+const fallo = (texto) => { barra.hidden = true; aviso.textContent = texto; };
+// Si algo se rompe antes de empezar, puede ser que lo guardado se haya dañado: se borra, y al recargar baja todo de nuevo.
+const noCargo = () => {
+	if (!carga.isConnected) return;
+	window.caches?.delete('lacombinada').catch(() => {});
+	fallo('No se pudo cargar el juego. Recargá la página para probar de nuevo.');
+};
+window.addEventListener('error', noCargo);
+window.addEventListener('unhandledrejection', noCargo);
 // Cada archivo se pide con la huella de su contenido: al publicar una versión nueva se baja solo lo que cambió.
 const VERSION = 'VERSION_DEL_JUEGO';
 const HUELLAS = { 'index.wasm.gz': 'HUELLA(index.wasm.gz)', 'index.pck.gz': 'HUELLA(index.pck.gz)' };
@@ -50,10 +62,6 @@ Object.defineProperty(window, 'devicePixelRatio', {
 <script src="red.js?v=VERSION_DEL_JUEGO"></script>
 <script src="$GODOT_URL?v=HUELLA(index.js)"></script>
 <script>
-const carga = document.getElementById('carga');
-const barra = document.getElementById('barra');
-const aviso = document.getElementById('aviso');
-const fallo = (texto) => { barra.hidden = true; aviso.textContent = texto; };
 // Con el juego ya andando, guardado.js lo deja en el disco para la próxima vez. Si algo de esto falla, el juego anda igual.
 const guardarJuego = async () => {
 	if (!navigator.serviceWorker) return;
@@ -84,8 +92,7 @@ if (faltan.length || !window.DecompressionStream) {
 		guardarJuego().catch((error) => console.warn('No se pudo guardar el juego:', error));
 	}, (error) => {
 		console.error(error);
-		window.caches?.delete('lacombinada').catch(() => {}); // por si lo guardado se dañó: al recargar baja todo de nuevo
-		fallo('No se pudo cargar el juego. Recargá la página para probar de nuevo.');
+		noCargo();
 	});
 }
 </script>
