@@ -83,6 +83,10 @@ var nitro_wait := GameConfig.NITRO_COOLDOWN
 ## Cuántas veces saltó algo propio al recibir un golpe: el esquive o la coraza explosiva. Lo muestra TruckGear.
 var reactions := 0
 var burst_wait := 0.0
+## Toda la vida que recuperó de los zombis: aplastándolos, o con la toma de aire. Lo muestra TruckGear.
+var salvaged := 0.0
+## A cuántos más puede aplastar ahora mismo sin pasarse del tope.
+var _salvage_room: float = GameConfig.ARMORED_RAM_REPAIR_BURST
 
 var _velocity := Vector2.ZERO
 
@@ -151,6 +155,7 @@ func follow(delta: float, target: Vector2, direction: Vector2, blend := 0.0) -> 
 func _step_timers(delta: float) -> void:
 	unhurt_time += delta
 	burst_wait -= delta
+	_salvage_room = minf(_salvage_room + GameConfig.ARMORED_RAM_REPAIR_RATE / GameConfig.ARMORED_RAM_REPAIR * delta, GameConfig.ARMORED_RAM_REPAIR_BURST)
 	if grace > 0.0:
 		grace = maxf(0.0, grace - delta)
 		if grace == 0.0:
@@ -200,6 +205,25 @@ func add_fuel(amount: float) -> void:
 
 func heal(amount: float) -> void:
 	health = minf(health + amount, max_health)
+
+
+## Cuánto lastima ahora mismo a los que atropella de frente. Cero si no tiene con qué.
+func ram_damage() -> float:
+	if not has_special(UpgradeOption.Type.VEHICLE_BUMPER):
+		return 0.0
+	return vehicle.ram_damage * (GameConfig.BULLDOZER_DAMAGE if has_special(UpgradeOption.Type.VEHICLE_BULLDOZER) else 1.0)
+
+
+## Aplastó a un zombi: con los restos se arregla la chapa. Devuelve si dio abasto: hay un tope por segundo.
+func salvage() -> bool:
+	if vehicle.ram_repair <= 0.0 or _salvage_room < 1.0:
+		return false
+	_salvage_room -= 1.0
+	var factor := GameConfig.GRINDER_REPAIR if has_special(UpgradeOption.Type.VEHICLE_GRINDER) else 1.0
+	var gained := minf(vehicle.ram_repair * factor, max_health - health)
+	salvaged += gained
+	heal(gained)
+	return true
 
 
 func damage(amount: float, source := &"otro") -> void:
@@ -267,8 +291,6 @@ func add_special(type: UpgradeOption.Type) -> void:
 		shield_ready = true
 	elif type == UpgradeOption.Type.VEHICLE_MAGNET:
 		magnet_reach = GameConfig.XP_ORB_MAGNET_DISTANCE * GameConfig.MAGNET_FACTOR
-	elif type == UpgradeOption.Type.VEHICLE_PLATING:
-		armor += GameConfig.PLATING_ARMOR
 
 
 ## Cuánto más rápido disparan sus armas por el vehículo y el equipo que lleva.
@@ -362,8 +384,8 @@ func _draw() -> void:
 	vehicle.draw_on(self, Vector2.ZERO, 1.0, paint)
 	if has_special(UpgradeOption.Type.VEHICLE_BULLDOZER):
 		_draw_blade()
-	if has_special(UpgradeOption.Type.VEHICLE_PLATING):
-		_draw_plating()
+	if has_special(UpgradeOption.Type.VEHICLE_GRINDER):
+		_draw_grinder()
 	if has_special(UpgradeOption.Type.VEHICLE_CHAINS):
 		_draw_chains()
 	if has_special(UpgradeOption.Type.VEHICLE_TURRET):
@@ -395,15 +417,20 @@ func _draw_blade() -> void:
 		DrawUtil.rect(self, Rect2(blade.position.x + 6.0 + i * (blade.size.x - 12.0) / 5.0, blade.position.y + 4.0, 6.0, 7.0), Color(0.1, 0.09, 0.08))
 
 
-## Las chapas de más del acero doble, abulonadas a los costados.
-func _draw_plating() -> void:
+## La trituradora: dos rodillos con dientes sobre la trompa, y una luz verde a cada lado.
+func _draw_grinder() -> void:
+	var frame := Rect2(-half_hitbox.x + 5.0, -half_hitbox.y + 5.0, half_hitbox.x * 2.0 - 10.0, 25.0)
+	DrawUtil.rect(self, frame.grow(1.5), Color(0.07, 0.07, 0.07))
+	DrawUtil.rect(self, frame, Color(0.2, 0.21, 0.21))
+	for row in 2:
+		var y := frame.position.y + 3.0 + row * 11.0
+		DrawUtil.rect(self, Rect2(frame.position.x + 3.0, y, frame.size.x - 6.0, 8.0), Color(0.46, 0.5, 0.52))
+		DrawUtil.rect(self, Rect2(frame.position.x + 3.0, y, frame.size.x - 6.0, 2.0), Color(0.7, 0.74, 0.74))
+		for i in 6:
+			DrawUtil.rect(self, Rect2(frame.position.x + 5.0 + (i + row * 0.5) * (frame.size.x - 12.0) / 6.5, y - 1.0, 4.0, 10.0), Color(0.12, 0.13, 0.13))
 	for side: float in [-1.0, 1.0]:
-		var plate := Rect2(side * (half_hitbox.x - 2.0) - 5.0, -half_hitbox.y * 0.55, 10.0, half_hitbox.y * 1.25)
-		DrawUtil.rect(self, plate.grow(1.5), Color(0.07, 0.07, 0.07))
-		DrawUtil.rect(self, plate, Color(0.46, 0.5, 0.52))
-		DrawUtil.rect(self, Rect2(plate.position, Vector2(3.0, plate.size.y)), Color(0.64, 0.68, 0.7))
-		for i in 4:
-			DrawUtil.disc(self, plate.position + Vector2(5.0, plate.size.y * (i + 0.5) / 4.0), 2.0, Color(0.12, 0.13, 0.13))
+		DrawUtil.disc(self, Vector2(side * (half_hitbox.x - 5.0), frame.end.y + 5.0), 4.5, Color(0.05, 0.09, 0.05))
+		DrawUtil.disc(self, Vector2(side * (half_hitbox.x - 5.0), frame.end.y + 5.0), 3.2, GameHUD.GREEN)
 
 
 ## Dos cadenas que cuelgan de atrás y se abren hacia los costados.

@@ -421,9 +421,11 @@ func _check_boom(game: Game, near: Enemy) -> void:
 			game._gear.mirrored = mirrored
 			player.fuel = 10.0
 			player.health = 50.0
+			player.salvaged = 0.0
 			_boom(game)
 			var gained := 0.0 if mirrored else minf(swept * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX)
 			check_near(player.fuel, 10.0 + gained, 0.01, "la toma de aire con %d zombis, reflejo: %s" % [swept, mirrored])
 			check_near(player.health, 50.0 + gained * GameConfig.AIR_INTAKE_REPAIR, 0.01, "y repara")
+			check_near(player.salvaged, gained * GameConfig.AIR_INTAKE_REPAIR, 0.01, "y lo muestra")
 	game._gear.mirrored = false
 	player.specials.clear()

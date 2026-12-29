@@ -427,3 +427,83 @@ func test_bumper_runs_over_only_ahead() -> void:
 		zombie.position = player.position + Vector2(0, -80 if ahead else 80)
 		manager._check_player_contact()
 		check_equal(zombie.health < zombie.max_health, ahead, "atropella")
+
+
+## Pone un zombi pegado a la trompa y hace un choque.
+func _ram(player: Player, manager: EnemyManager, enemy: Enemy) -> void:
+	manager.add_enemy(enemy)
+	enemy.position = player.position + Vector2(0, -80)
+	manager._check_player_contact()
+
+
+func test_armored_heals_by_crushing() -> void:
+	for type: Vehicle.Type in [Vehicle.Type.ARMORED, Vehicle.Type.PICKUP]:
+		var is_armored := type == Vehicle.Type.ARMORED
+		var player := create_player(Vector2(900, 500))
+		player.vehicle = Vehicle.of(type)
+		if not is_armored:
+			player.add_special(UpgradeOption.Type.VEHICLE_BUMPER)
+		player.set_movement(Vector2.UP)
+		player.health = 50.0
+		var manager := create_manager(player)
+		# También en oleadas altas: el golpe crece igual que la vida de los zombis
+		manager.current_wave = 20
+		var zombie := manager.create(Enemy.Type.FAST, Vector2.ZERO)
+		_ram(player, manager, zombie)
+		check_equal(zombie.alive, not is_armored, "muere aplastado")
+		if is_armored:
+			check_near(player.health, 50.0 + GameConfig.ARMORED_RAM_REPAIR, 0.01, "lo cura y no llega a morder")
+		else:
+			check(player.health < 50.0, "a los demás el paragolpes no los cura")
+	var truck := create_player(Vector2(900, 500))
+	truck.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
+	truck.set_movement(Vector2.UP)
+	truck.health = 50.0
+	var horde := create_manager(truck)
+	horde.current_wave = 1
+	for risky: Enemy in [horde.create_elite(Enemy.Type.LEAPER, Vector2.ZERO), Boss.create(GameConfig.BRUISER_BOSS_WAVE, Vector2.ZERO)]:
+		var before := truck.health
+		_ram(truck, horde, risky)
+		check(risky.alive and truck.health < before, "contra uno grande pierde vida")
+		horde.clear_all()
+
+
+func test_crushing_repair_has_a_limit() -> void:
+	for has_grinder: bool in [false, true]:
+		var player := create_player(Vector2(900, 500))
+		player.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
+		if has_grinder:
+			player.add_special(UpgradeOption.Type.VEHICLE_GRINDER)
+		var factor := GameConfig.GRINDER_REPAIR if has_grinder else 1.0
+		player.health = 10.0
+		player.salvage()
+		check_near(player.health, 10.0 + GameConfig.ARMORED_RAM_REPAIR * factor, 0.01, "lo que cura uno")
+		for i in 30:
+			player.salvage()
+		var burst := GameConfig.ARMORED_RAM_REPAIR * GameConfig.ARMORED_RAM_REPAIR_BURST * factor
+		check_near(player.health, 10.0 + burst, 0.01, "una horda junta no pasa del tope")
+		check(not player.salvage(), "y los que sobran lo muerden")
+		for i in 600:
+			player.step(FRAME)
+			player.salvage()
+		check_near(player.salvaged, burst + GameConfig.ARMORED_RAM_REPAIR_RATE * 10.0 * factor, GameConfig.ARMORED_RAM_REPAIR * factor, "aplastando sin parar, el tope por segundo")
+		player.step(5.0)
+		player.health = player.max_health
+		var shown := player.salvaged
+		check(player.salvage(), "con la vida llena tampoco lo muerde")
+		check_equal([player.health, player.salvaged], [player.max_health, shown], "con la vida llena no cuenta nada")
+
+
+func test_green_number_joins_and_fades() -> void:
+	var effects := EffectLayer.new()
+	add_child(effects)
+	effects.salvage(Vector2(500, 500), 3)
+	effects.salvage(Vector2(510, 500), 3)
+	check_equal(effects._tallies.size(), 1, "los que caen juntos van en un número")
+	check_equal(int(effects._tallies[0].z), 6, "con la suma")
+	effects.step(EffectLayer.TALLY_JOIN + 0.01)
+	effects.salvage(Vector2(510, 500), 3)
+	check_equal(effects._tallies.size(), 2, "el que llega después va aparte")
+	for i in ceili(EffectLayer.TALLY_TIME / FRAME) + 2:
+		effects.step(FRAME)
+	check(effects._tallies.is_empty(), "y se apagan solos")

@@ -607,7 +607,7 @@ func _check_contact(player: Player) -> void:
 	var half := player.half_hitbox
 	# Para mirar a cada zombi como si la camioneta estuviera derecha: girar punto por punto cuesta mucho más
 	var straighten := Transform2D(-player.rotation, Vector2.ZERO)
-	var has_bumper := player.is_moving() and player.has_special(UpgradeOption.Type.VEHICLE_BUMPER)
+	var ram := player.ram_damage() if player.is_moving() else 0.0
 	for enemy in enemies:
 		var radius := enemy.size / 2.0
 		# La mayoría está lejos: esta cuenta rápida evita la completa
@@ -622,9 +622,12 @@ func _check_contact(player: Player) -> void:
 			continue
 		if enemy.can_damage():
 			var hit := enemy.contact_damage()
-			if has_bumper and not enemy.is_boss and player.is_ahead(enemy.position):
+			if ram > 0.0 and not enemy.is_boss and player.is_ahead(enemy.position):
 				hit *= GameConfig.BULLDOZER_PROTECTION if player.has_special(UpgradeOption.Type.VEHICLE_BULLDOZER) else GameConfig.BUMPER_PROTECTION
-				_run_over(player, enemy)
+				_run_over(player, enemy, ram)
+				# Al blindado, el que queda aplastado no llega a morderlo y encima lo arregla; si son demasiados juntos, sí
+				if not enemy.alive and player.salvage():
+					continue
 			player.damage(hit, Enemy.NAMES[enemy.type])
 			enemy.reset_damage_cooldown()
 		var push := player.push_vector(enemy.position, radius)
@@ -633,9 +636,8 @@ func _check_contact(player: Player) -> void:
 
 
 ## El paragolpes con púas lo lastima y lo manda a volar.
-func _run_over(player: Player, enemy: Enemy) -> void:
-	var force := GameConfig.BULLDOZER_DAMAGE if player.has_special(UpgradeOption.Type.VEHICLE_BULLDOZER) else 1.0
-	enemy.take_damage(GameConfig.BUMPER_DAMAGE * force * health_scale())
+func _run_over(player: Player, enemy: Enemy, ram: float) -> void:
+	enemy.take_damage(ram * health_scale())
 	enemy.push(player.position.direction_to(enemy.position) * RAM_PUSH)
 	if effects != null:
 		effects.ram(enemy.position, player.position.angle_to_point(enemy.position), enemy.blood)

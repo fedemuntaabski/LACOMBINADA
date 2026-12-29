@@ -30,6 +30,12 @@ const DRIVERS := {
 	"experto": {"delay": 0.22, "delay_spread": 0.05, "period": 0.13, "attention": 8, "lapses": 1.0, "lapse_time": 0.5, "noise": 0.2,
 			"fear": 120.0, "care": 1.2, "wall": 130.0, "reads": 0.95, "plans": 0.9, "helps": 0.95, "spread": 0.10},
 }
+## El blindado y los que puede aplastar: qué tan de frente tienen que estar (coseno), cuánto lo tientan con la vida llena y
+## casi sin vida, y cuánto le pesan los del bulto comparados con los demás.
+const RAM_AIM := 0.8
+const RAM_WISH := 0.8
+const RAM_WISH_HURT := 2.5
+const SOFT_BULK := 0.4
 ## Hasta dónde se imagina que sigue derecho, en segundos.
 const LOOK_AHEAD: Array[float] = [0.35, 0.8]
 ## Más lejos que esto un zombi no cambia para dónde conviene ir.
@@ -84,6 +90,8 @@ var _seen_speeds := PackedVector2Array()
 var _seen_damage := PackedFloat32Array()
 var _seen_radius := PackedFloat32Array()
 var _seen_gaps := PackedFloat32Array()
+## Los que el blindado aplasta de un golpe si los agarra de frente: no los esquiva, los busca.
+var _seen_soft := PackedByteArray()
 ## El bulto que forman los demás, de cada lado.
 var _bulk := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])
 
@@ -381,7 +389,13 @@ func _look(game: Game, pilot: Pilot) -> void:
 	_seen_damage.clear()
 	_seen_radius.clear()
 	_seen_gaps.clear()
+	_seen_soft.clear()
 	_bulk.fill(0.0)
+	# Con «contra» también juega versiones viejas, que no lo tienen
+	var player := pilot.truck.player
+	var ram := 0.0
+	if player.vehicle.type == Vehicle.Type.ARMORED and player.has_method(&"ram_damage"):
+		ram = player.call(&"ram_damage") * game.enemies.health_scale()
 	for enemy in game.enemies.enemies:
 		var gap := here.distance_squared_to(enemy.position)
 		if gap > HORIZON * HORIZON or not enemy.alive or not view.has_point(enemy.position):
@@ -389,22 +403,25 @@ func _look(game: Game, pilot: Pilot) -> void:
 		# Un jefe no se pierde de vista
 		var rank := gap * (0.1 if enemy.is_boss else 1.0)
 		var place := _seen_gaps.bsearch(rank)
+		var is_soft := int(enemy.health <= ram and not enemy.is_boss and not enemy.is_elite and enemy.type != Enemy.Type.ARMORED)
 		if place < room:
 			_seen_gaps.insert(place, rank)
 			_seen_places.insert(place, enemy.position)
 			_seen_speeds.insert(place, enemy.position.direction_to(here) * enemy.speed)
 			_seen_damage.insert(place, enemy.damage)
 			_seen_radius.insert(place, enemy.size / 2.0)
+			_seen_soft.insert(place, is_soft)
 			if _seen_gaps.size() <= room:
 				continue
-			_to_bulk(here, _seen_places[room], _seen_damage[room])
+			_to_bulk(here, _seen_places[room], _seen_damage[room] * (SOFT_BULK if _seen_soft[room] else 1.0))
 			_seen_gaps.resize(room)
 			_seen_places.resize(room)
 			_seen_speeds.resize(room)
 			_seen_damage.resize(room)
 			_seen_radius.resize(room)
+			_seen_soft.resize(room)
 		else:
-			_to_bulk(here, enemy.position, enemy.damage)
+			_to_bulk(here, enemy.position, enemy.damage * (SOFT_BULK if is_soft else 1.0))
 
 
 func _to_bulk(here: Vector2, place: Vector2, damage: float) -> void:
@@ -432,10 +449,15 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 		if order != Vector2.INF:
 			goal = order
 			pull = 0.024
+	# Golpeado, busca más a quién aplastar
+	var hunger := lerpf(RAM_WISH_HURT, RAM_WISH, player.health / player.max_health)
 	for i in 9:
 		var direction := Vector2.ZERO if i == 8 else Vector2.from_angle(i * PI / 4.0)
 		var score: float = pilot.random.randf() * float(skill.noise)
 		if i < 8:
+			for j in _seen_soft.size():
+				if _seen_soft[j] and here.direction_to(_seen_places[j]).dot(direction) > RAM_AIM:
+					score += (1.0 - here.distance_to(_seen_places[j]) / HORIZON) * hunger
 			score -= (_bulk[i] + 0.5 * (_bulk[(i + 1) % 8] + _bulk[(i + 7) % 8])) * care * 0.05
 		for ahead in LOOK_AHEAD:
 			var next := here + direction * speed * ahead
@@ -443,6 +465,8 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 			var wall := minf(minf(next.x, Arena.size.x - next.x), minf(next.y, Arena.size.y - next.y))
 			score -= maxf(0.0, float(skill.wall) - wall) * 0.012
 			for j in _seen_places.size():
+				if _seen_soft[j] and i < 8 and here.direction_to(_seen_places[j]).dot(direction) > RAM_AIM:
+					continue
 				var distance := next.distance_to(_seen_places[j] + _seen_speeds[j] * ahead) - _seen_radius[j]
 				if distance < fear:
 					var closeness := 1.0 - distance / fear

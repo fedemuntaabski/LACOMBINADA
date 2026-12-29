@@ -472,7 +472,8 @@ func _add_truck(packet: Packet, truck: Truck, with_extras: bool) -> void:
 			| (TruckFlag.REACTION if player.reactions % 2 == 1 else 0)
 			| (TruckFlag.EXTRAS if with_extras else 0))
 	packet.add_point(player.position)
-	packet.add_byte(roundi(fposmod(player.rotation, TAU) / TAU * 8.0) & 7)
+	# En los cinco bits que sobran, la cuenta de la vida que recuperó aplastando zombis
+	packet.add_byte(roundi(fposmod(player.rotation, TAU) / TAU * 8.0) & 7 | (int(player.salvaged) & 31) << 3)
 	packet.add_short(ceili(player.health * 10.0))
 	if with_extras:
 		packet.add_ratio(player.fuel / player.max_fuel)

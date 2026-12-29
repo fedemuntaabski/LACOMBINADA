@@ -36,6 +36,8 @@ var _boom_swept := 0
 var _chains_timer := 0.0
 ## Las reacciones de la camioneta que ya se mostraron.
 var _reactions := 0
+## La vida recuperada aplastando zombis que ya se mostró.
+var _salvaged := 0
 
 
 func step(delta: float) -> void:
@@ -61,6 +63,11 @@ func step(delta: float) -> void:
 	if player.reactions != _reactions:
 		_reactions = player.reactions
 		_react()
+	var salvaged := int(player.salvaged)
+	if salvaged > _salvaged:
+		if effects != null:
+			effects.salvage(player.position, salvaged - _salvaged)
+		_salvaged = salvaged
 
 
 ## Andando se carga. Cuando está listo y hay alguien adelante, sale solo hacia donde va el auto.
@@ -111,7 +118,9 @@ func _advance_boom(delta: float) -> void:
 	if _boom_swept > before and not mirrored and player.has_special(UpgradeOption.Type.VEHICLE_AIR_INTAKE):
 		var gained := minf(_boom_swept * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX) - minf(before * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX)
 		player.add_fuel(gained)
-		player.heal(gained * GameConfig.AIR_INTAKE_REPAIR)
+		var repaired := minf(gained * GameConfig.AIR_INTAKE_REPAIR, player.max_health - player.health)
+		player.salvaged += repaired
+		player.heal(repaired)
 	if effects != null:
 		var width := _boom_width(_boom_run)
 		effects.boom_front(_boom_origin + _boom_way * _boom_run, _boom_way, width)
