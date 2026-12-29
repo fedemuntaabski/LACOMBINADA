@@ -21,7 +21,7 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. De noche los zombis pegan un 10 % más, pero a cambio ganás más experiencia o gastás menos nafta.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
 - **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te carga medio tanque y se rompe. Al rato aparece otro, lejos.
-- **Liviano.** Son 6,8 MB de descarga antes de empezar; la música se baja mientras se juega.
+- **Liviano.** Son 7,3 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |
 |---|---|

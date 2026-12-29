@@ -102,6 +102,8 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Separation** | Que los de un mismo tipo se aparten entre ellos para no quedar encimados | Las brujas (`WITCH_GAP`) |
 | **Variant** | Un enemigo común que a veces sale con otro color y otros números | El rabioso, el coloso y el tóxico (`VARIANT_...`) |
 | **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
+| **Pacing** / **visual clutter** | El ritmo de la partida: alternar momentos fuertes con respiros / demasiadas cosas juntas en pantalla, hasta que no se entiende | Un jefe, un evento o una misión por vez (`CALM_TIME`) |
+| **Shuffle bag** | Sortear sin repetir: se saca de una bolsa, y se vuelve a llenar cuando queda vacía | Los eventos (`_pick` en `event_manager.gd`) |
 | **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: los zombis pegan un poco más, y a cambio hay una ventaja al azar |
 | **Armor** / **damage reduction** | Qué parte de cada golpe no entra. No es lo mismo que tener más vida | El blindaje de cada vehículo (`..._ARMOR`): con 25 %, un golpe de 20 saca 15. Se explica al elegir, `scripts/ui/vehicle_details.gd` |
 | **Signature upgrade** | Una mejora que solo tiene un personaje | Las propias de cada vehículo (`OWN_SPECIALS`) |

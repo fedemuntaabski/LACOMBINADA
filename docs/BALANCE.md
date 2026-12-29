@@ -4,9 +4,32 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Después de la partida con el auto: cómo quedó todo junto (29 de diciembre de 2026)
+
+Fede jugó una partida entera con el auto y una corta con el blindado. Las dos secciones que siguen (brujas y jefe final) son de la misma tanda; acá está el resto y la medición de todo junto.
+
+- **Auto:** el Nitro dura 1 segundo (antes 1,6). El Derrape se fue: en su lugar está el Estampido, una onda hacia adelante cada 3 segundos que hace 90 de daño y corre a los zombis a los costados (`BOOM_...`). Sus mejoras son Doble escape (también para atrás, 40 % más de daño) y Toma de aire (combustible y vida por cada zombi que agarra).
+- **Nafta:** se gastan 2,5 por segundo (antes 2,3). La camioneta anda 44 segundos con el tanque lleno y el auto 40.
+- **Blindado:** sale con lanzallamas y la chapa frena 20 % (antes 25 %). Así solo, el experto hacía 5,5 oleadas, y ya eran 5,5 con el lanzagranadas: el vehículo es tan largo que la llama casi no pasaba de su trompa. Ahora la llama con la que sale llega 30 % más lejos (`ARMORED_WEAPON_REACH`), tiene 180 de vida (antes 150), va a 172 (antes 162) y dispara al ritmo normal (antes 8 % más lento). El paragolpes recibe la mitad del golpe, como decía el texto: recibía el 85 %. Topadora baja a 30 % (antes 45 %).
+- **De a una cosa por vez:** mientras hay un jefe, un evento o una misión no empieza otra cosa, y después hay 8 segundos de respiro (`CALM_TIME`). Las esperas son al azar: 25 a 60 segundos entre eventos (antes 40 fijos) y 20 a 45 entre misiones (antes 25). No se repite un evento hasta que pasaron todos. Durante la estampida y la muralla no entra el resto de la oleada. Hay hasta 2 mini jefes a la vez (`ELITE_MAX_ALIVE`).
+
+**Resultado**, 30 partidas por fila. La versión que jugó Fede se midió con 24 por vehículo, y el de a dos es el de la sección de la tanda anterior:
+
+| | Versión que jugó Fede | Ahora | Gana ahora |
+|---|---:|---:|---:|
+| Camioneta, experto solo | 15,6 | 16,8 (14,0 a 19,4) | 30 % |
+| Auto, experto solo | 12,9 | 11,5 (9,2 a 14,3) | 13 % |
+| Moto, experto solo | sin medir | 16,5 (13,9 a 19,2) | 33 % |
+| Blindado, experto solo | 5,5 | 12,8 (10,4 a 15,5) | 17 % |
+| De a dos, normal, vehículos mezclados | 14,0 | 14,3 (12,2 a 16,5) | 13 % |
+
+Salvo la del blindado, las diferencias entran en el azar. El auto quedó último: si se siente flojo, lo primero para tocar es `BOOM_DAMAGE` y `BOOM_WAIT`.
+
+Los que llegan al Sereno ganan todos: 32 de 32, en 80 a 110 segundos solos y 160 de a dos. El conductor conoce todos los ataques y una persona no, así que se dejó así hasta que Fede lo juegue. Para hacerlo más bravo: `FINAL_BOSS_HEALTH` y los daños `FINAL_...`.
+
 ## Brujas repartidas, invocadora mayor y muralla (29 de diciembre de 2026)
 
-Fede jugó una partida entera con el auto. Las brujas le encantaron, pero se quedaban todas juntas. **Falta medir con partidas simuladas cuánto cambia la dificultad**: los números de abajo son los elegidos, no un resultado.
+Fede jugó una partida entera con el auto. Las brujas le encantaron, pero se quedaban todas juntas. La dificultad se midió con todo junto, en la sección de arriba.
 
 - **Brujas repartidas:** cada una se aparta de las que tiene a menos de 420 píxeles (`WITCH_GAP`), y pelean entre 310 y 420 de la camioneta (antes, entre 380 y 500).
 - **Nunca más de 5 vivas** (`WITCH_MAX_ALIVE`), contando comunes, invocadoras y mini jefes. Si toca una de más, sale un rápido; en lugar de una bruja mini jefe, sale otro mini jefe.
@@ -48,7 +71,7 @@ En equipo, con expertos en camioneta y 6 peleas por casillero: 130 s de a dos, 1
 
 La meta era 90 a 150 segundos: **el blindado y los equipos de tres o más se pasan.** El blindado se midió con el lanzagranadas. Con 48.000 de vida, la camioneta experta tardaba 82 segundos.
 
-**Falta medir:** la partida entera. Quien llega de verdad a la 25 puede venir golpeado y con otras mejoras.
+La partida entera se midió con todo junto: ver más arriba.
 
 ## Después de la partida de Fede: nafta, límite de mejoras, enjambre y arranque (29 de diciembre de 2026)
 
@@ -80,6 +103,7 @@ El conductor no sabe ir a buscar a las brujas, así que una persona debería lle
 **De a dos**, conductor normal: 14,0 oleadas (12,0 a 16,1) con 30 partidas, contra 14,9 (13,5 a 16,3) con 44 de la versión anterior. Se midió antes de agrandar la estampida, y no se repitió después: Fede prefirió probarlo jugando. Los otros vehículos solos y el novato tampoco se midieron con todo junto.
 
 Si resulta demasiado difícil, lo primero para tocar es `WAVE_BASE_ENEMIES`, `EVENT_STAMPEDE_COUNT` y `ELITE_HEALTH`.
+
 ## Los jefes se transforman en el último cuarto (29 de diciembre de 2026)
 
 Fede pidió una tercera evolución de los jefes, con ataques nuevos: en los primeros niveles caían muy fácil. No se tocó la vida ni el daño que ya tenían.
