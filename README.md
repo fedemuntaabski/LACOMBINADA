@@ -109,7 +109,7 @@ Los cambios hechos hasta ahora y sus resultados están en [docs/BALANCE.md](docs
 | `music/` | La música |
 | `herramientas/` | Los comandos de la tabla de arriba |
 | `tests/` | Pruebas, medición, fotos y simulación |
-| `web/` | La página que carga el juego, la conexión entre jugadores (`red.js`) y el motor recortado |
+| `web/` | La página que carga el juego, la conexión entre jugadores (`red.js`), lo que guarda el juego en el navegador (`guardado.js`) y el motor recortado |
 | `docs/` | [Glosario e investigación](docs/GLOSARIO.md), [balance](docs/BALANCE.md) e imágenes |
 | `.claude/` | Instrucciones para trabajar en el proyecto con Claude Code |
 

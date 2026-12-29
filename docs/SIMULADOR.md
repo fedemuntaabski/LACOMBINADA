@@ -15,6 +15,8 @@ Juega partidas enteras con el juego de verdad, sin dibujar, y mide qué pasó. L
 
 Todos aceptan `novato`, `normal` o `experto`, `equipo=1` a `4`, `contra=` y valores para probar sin guardar.
 
+Con `minutos=2` corta a los dos minutos y cuenta lo que llegó a jugar. Ojo: las partidas largas son las que quedan afuera, así que el promedio sale algo más bajo que el verdadero. Sirve para tantear.
+
 ## Quién maneja
 
 Los conductores de antes reaccionaban en el acto y veían todo el mapa. De a dos llegaban a la oleada 21; Fede y un compañero, a la 10. Los de ahora tienen límites de persona:

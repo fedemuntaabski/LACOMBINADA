@@ -1,8 +1,8 @@
 {
+  "equipo": 2,
+  "vehiculo": "mezcla",
   "metas": {
-    "novato": {"oleada_media": [5.5, 1.0], "temprano": [18, 8], "jefes.5.vencido": [25, 10]},
-    "normal": {"oleada_media": [15, 2.0], "temprano": [2, 3], "jefes.5.segundos": [35, 8], "jefes.5.vencido": [78, 8]},
-    "experto": {"oleada_media": [14, 2.0], "jefes.10.segundos": [35, 10], "jefes.10.vencido": [62, 12]}
+    "normal": {"oleada_media": [13, 1.5], "jefes.5.vencido": [88, 8], "jefes.10.vencido": [78, 8], "jefes.20.vencido": [60, 15]}
   },
   "valores": {
     "FAST_ZOMBIE_DAMAGE": [5, 10],

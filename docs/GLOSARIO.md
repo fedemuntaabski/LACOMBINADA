@@ -81,6 +81,10 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Player personas** | Varios jugadores simulados, de distinta habilidad | `novato`, `normal` y `experto` |
 | **Simulation-based optimization** | Dejar que la computadora busque los valores que cumplen un objetivo | `python herramientas/balance buscar` |
 | **Common random numbers** | Que todas las opciones jueguen con la misma suerte, para compararlas bien | Las semillas de cada partida |
+| **Effective health** (EHP) | Vida efectiva: vida / (1 − blindaje), lo que de verdad hay que pegarle | `docs/BALANCE.md`, sección de vehículos |
+| **Bootstrap** | Repetir la cuenta mezclando las partidas, para saber el margen de error | El «se nota» de `python herramientas/balance` |
+| **Survival analysis** (*Kaplan-Meier*) | Qué parte sigue viva después de cada oleada, y dónde se pierde más | `simular` y `docs/SIMULADOR.md` |
+| **Service worker** | Programa chico que guarda el juego en el navegador, para no bajarlo de nuevo | `web/guardado.js` |
 | **Racing** | Descartar rápido a los candidatos malos y probar más a los buenos | Las rondas de `buscar` |
 | **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los cuatro se enfurecen a la mitad |
 | **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, `INFECTOR_HELP_COUNT` |

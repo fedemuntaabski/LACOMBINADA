@@ -686,7 +686,7 @@ const LEVEL_UP_FUEL_BONUS := 5.0
 ## Cada cuántas oleadas vuelve cada jefe
 const BOSS_REPEAT_WAVES := 10
 ## Cuánto se multiplica la vida de un jefe cada vez que vuelve
-const BOSS_REPEAT_HEALTH := 2.0
+const BOSS_REPEAT_HEALTH := 1.8
 ## Cuánto se multiplica el daño de un jefe cada vez que vuelve
 const BOSS_REPEAT_DAMAGE := 1.25
 ## Con qué parte de la vida un jefe se enfurece (0.5 = la mitad)
@@ -766,7 +766,7 @@ const BRUISER_CRACK_GAP := 150.0
 # ---------- JEFE - EL INFECTADOR (INFECTOR)
 
 ## Salud del Infectador (media-alta)
-const INFECTOR_BOSS_HEALTH := 5500.0
+const INFECTOR_BOSS_HEALTH := 4600.0
 ## Velocidad del Infectador (media)
 const INFECTOR_BOSS_SPEED := 58.0
 ## Tamaño del Infectador

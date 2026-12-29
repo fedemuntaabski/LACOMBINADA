@@ -1,8 +1,71 @@
 # Balance: qué se cambió y por qué
 
-Los números salen de `python herramientas/balance simular`, que hace jugar al juego de verdad a un conductor automático. Sirven para comparar versiones entre sí. No dicen hasta dónde llega una persona.
+Los números salen de `python herramientas/balance simular`, que hace jugar al juego de verdad a un conductor automático. Sirven para comparar versiones entre sí. No dicen hasta dónde llega una persona. Cómo funciona, con qué se ajustó y cómo leerlo está en [SIMULADOR.md](SIMULADOR.md). El conductor es nuevo desde el 29 de diciembre de 2026: las oleadas de las secciones anteriores a esa fecha no se comparan con las de ahora.
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
+
+## Armas, vehículos y jefes medidos con el simulador nuevo (29 de diciembre de 2026)
+
+Fede contó que dos personas con experiencia llegaron juntas solo a la oleada 10. Todo se midió con equipos de dos, vehículos mezclados y el conductor normal.
+
+### Vehículos
+
+| | Vida | Blindaje | Vida efectiva | Otros |
+|---|---|---|---|---|
+| Camioneta | 115 → 135 | 10 % | 150 | Dispara 15 % → 20 % más seguido |
+| Auto | 85 → 115 | 0 → 5 % | 121 | El derrape pega 35 → 60 |
+| Moto | 72 → 105 | 0 | 105 | |
+| Blindado | 195 → 145 | 30 % → 25 % | 193 | Velocidad 172 → 162. Atropellar pega 45 → 32 y deja pasar 50 % → 65 % del golpe |
+
+Vida efectiva es lo que hay que pegarle para romperlo: vida / (1 − blindaje).
+
+Cuántas oleadas suma cada uno a su equipo, contra el promedio de los cuatro. Entre paréntesis, el margen de 95 %:
+
+| | Antes | Ahora |
+|---|---|---|
+| Camioneta | −1,5 | −1,0 (−2,6 a +0,3) |
+| Auto | −1,7 | +0,6 (−1,2 a +1,9) |
+| Moto | −2,8 | −1,0 (−2,2 a +0,3) |
+| Blindado | +6,0 | +1,4 (0,0 a +3,0) |
+
+Se siguen notando distintos en la misma medición: la moto gasta 36 de combustible por minuto y el blindado 75; la moto anda a 209 y el blindado a 159. Solo, el blindado llega bastante más lejos que los otros: 14,7 contra 8,1 a 8,6, medido justo antes del último ajuste del paragolpes. **Falta volver a medirlo solo.**
+
+### Armas
+
+Nota de cada arma contra una horda, donde 100 es lo normal. Junta la vida que saca y los golpes que evita.
+
+| | Recién conseguida | Por la mitad | Evolucionada |
+|---|---|---|---|
+| Pistola | 67 → 79 | 145 → 115 | 158 → 126 |
+| Ametralladora | 83 → 92 | 80 → 97 | 105 → 110 |
+| Granadas | 114 → 108 | 118 → 108 | 113 → 106 |
+| Lanzallamas | 134 → 122 | 119 → 107 | 112 → 104 |
+| Escopeta | 99 → 122 | 79 → 98 | 65 → 82 |
+| Francotirador | 61 → 65 | 83 → 102 | 92 → 107 |
+| Sierras | 109 → 102 | 94 → 95 | 89 → 85 |
+| Minas | 129 → 106 | 90 → 82 | 93 → 93 |
+
+- **Pistola:** rebota una vez en lugar de dos, y evolucionada suma una bala en lugar de dos. Multi-Objetivo la hacía la mejor por lejos.
+- **Ametralladora:** daño 12 → 15; evolucionada, 0,75 → 0,72 por bala.
+- **Escopeta:** daño 22 → 32, alcance 160 → 200, empuje 16 → 24.
+- **Francotirador:** daño 80 → 135, y tira cada 2,3 segundos en vez de 2,8.
+- **Lanzallamas:** daño 10 → 8. **Granadas:** 75 → 66. **Sierras:** 33 → 32, y las de los costados pegan 0,35 → 0,6.
+- **Minas:** daño 95 → 78, y puede haber 16 en el piso en vez de 9.
+
+### Mejoras propias
+
+De diez medidas, nueve dieron a favor (de +0,3 a +3,3 oleadas) y la Topadora −1,0. Se jugaron muy pocas partidas de cada una: solo la Goma quemada pasó el margen de error. **Faltan medir** la Coraza explosiva y el Acero doble.
+
+### Eventos
+
+Ninguno se despega del error con unas ocho partidas de cada uno: van de −1,3 (Todo acelerado) a +4,2 (Suministros). **Falta medir** más: si Suministros sigue arriba, subirle la guardia.
+
+### Jefes
+
+- **Infector (oleada 10):** vida 5500 → 4600. Ahí perdía el 42 % de los que llegaban, mucho más que en las oleadas vecinas.
+- **Jefes que vuelven:** vida ×2 → ×1,8. En la 15 y la 20 pasaba lo mismo.
+
+Con todo junto, y los zombis nuevos incluidos, el conductor normal de a dos llega a 13,2 en promedio (11,6 a 14,8, con 33 partidas cortadas por tiempo) y a la 13 típica; gana el 3 %. Con la versión que probó Fede llegaba a la 10. Antes de aflojar los jefes daba 11,4. Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %. **Falta medir** al novato, al experto y equipos de tres y cuatro.
 
 ## Blindaje, tanques y tres mejoras propias por vehículo (29 de diciembre de 2026)
 
@@ -18,7 +81,7 @@ Lo que antes se llamaba blindaje en la pantalla ahora se llama vida. El blindaje
 - **Minas:** caen entre 85 y 170 píxeles del vehículo, nunca debajo, y tardan 0,35 segundos en llegar.
 - **Campo minado:** cada mina pega 0,6 de lo normal en vez de 0,5. Tirándolas lejos, la evolución mejoraba solo 1,24 veces, y el resto de las armas está entre 1,4 y 1,8.
 
-**Falta medir** con partidas simuladas: estos números son los de partida.
+Esos fueron los números de partida. Medidos, el blindado sumaba 6 oleadas a su equipo y la moto restaba casi 3, así que se corrigieron: ver la sección de arriba.
 
 ## Eventos con riesgo y recompensa (29 de diciembre de 2026)
 
@@ -33,7 +96,7 @@ Los eventos hacían la partida demasiado fácil: casi todos daban más de lo que
 | Suministros | 3 de chatarra, igual que antes | Nuevo: la cuidan 8 zombis, más 0,8 por oleada |
 | Cacería (nuevo, desde la oleada 5) | Si el mini jefe cae a tiempo deja 2 de chatarra, además de su experiencia | Si no, sigue vivo y va 20 % más rápido |
 
-**Falta medir** con partidas simuladas.
+La primera medición está arriba, y es corta.
 
 ## Vehículos bien distintos (28 de diciembre de 2026)
 
