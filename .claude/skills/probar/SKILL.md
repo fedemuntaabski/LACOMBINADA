@@ -11,7 +11,7 @@ description: Probar La Combinada, medir velocidad, memoria y peso, exportarla pa
 | **Fotos**, y cuánto cambió cada una | `python herramientas/fotos.py [nombres]` | 9 segundos todas |
 | **Velocidad y memoria** en el navegador, con la placa de verdad | `python herramientas/medir.py` | un minuto |
 | Qué parte de la lógica tarda (en Windows, no en la web) | `python herramientas/medir.py motor` | 5 segundos |
-| **Jugar en equipo** con varios navegadores conectados de verdad (necesita internet) | `python herramientas/equipo.py 4` | un minuto |
+| **Jugar en equipo** con varios navegadores conectados de verdad (necesita internet) | `python herramientas/equipo.py 4` | de dos a cinco minutos: hay que perder para probar la revancha |
 | **Lo que ya nadie usa**: archivos, imágenes, constantes y señales | `python herramientas/sobras.py` | 2 segundos |
 | **Exportar** y ver cuánto pesa | `python herramientas/exportar.py web` | 10 segundos |
 

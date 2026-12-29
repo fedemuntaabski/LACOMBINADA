@@ -44,9 +44,6 @@ const LONG_BANNER_TIME := 4.0
 ## Cuánto queda el aviso de que llegó un mini jefe. Va debajo del cartel, para que no se tapen.
 const ELITE_TIME := 3.4
 const ELITE_LINE := 266.0
-## El cartel de derrota espera a que se vea la explosión, y aparece de a poco.
-const DEFEAT_WAIT := 0.6
-const DEFEAT_FADE := 0.7
 
 var game: Game
 var player: Player
@@ -97,7 +94,6 @@ var _announced_last := false
 ## Cuál de Enemy.ELITES llegó, y cuánto falta para que se vaya el aviso.
 var _elite_index := 0
 var _elite_left := 0.0
-var _defeat_time := 0.0
 
 
 func _ready() -> void:
@@ -131,9 +127,9 @@ func _process(delta: float) -> void:
 	_elites.visible = not is_over and not enemies.elites.is_empty()
 	if _elites.visible:
 		_elites.queue_redraw()
+	_notices.visible = not is_over
 	if is_over:
-		_defeat_time += delta
-		_notices.modulate.a = 1.0 if FadeIn.instant else clampf((_defeat_time - DEFEAT_WAIT) / DEFEAT_FADE, 0.0, 1.0)
+		_crew.hide()
 	var health := ceili(player.health)
 	var blink := int(_blink_on())
 	var warnings := int(_is_health_low()) * blink + int(_is_fuel_low()) * blink * 2 + int(day.is_night()) * 4
@@ -146,10 +142,7 @@ func _process(delta: float) -> void:
 		levels = levels * 64 + weapon.type * 100 + weapon.level
 	_texts_state = _refresh(_texts, _texts_state, hash(Vector4i(health * 10000 + int(player.max_health), player.level * 1000 + enemies.current_wave,
 			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 + enemies.boss.type * 100 + enemies.boss.rank + int(enemies.boss.unleashed) * 50 if enemies.boss else 0))
-	var rematch := 0
-	if is_over and game != null and game.session != null:
-		rematch = game.session.ready_mask + (ceili(game.session.countdown) + 1) * 16 + game.session.crew.size() * 128
-	_notices_state = _refresh(_notices, _notices_state, rematch * 32 + 1 + int(is_over) + int(player.has_fuel()) * 2 + blink * 4 * int(is_over or not player.has_fuel())
+	_notices_state = _refresh(_notices, _notices_state, 1 + int(player.has_fuel()) * 2 + blink * 4 * int(not player.has_fuel())
 			+ int(player.alive) * 8 + int(_is_waiting()) * 16)
 
 
@@ -387,48 +380,13 @@ func _draw_banner(layer: Control) -> void:
 
 
 func _draw_notices(layer: Control) -> void:
-	if _is_over():
-		_draw_game_over(layer)
-	elif _is_waiting():
+	if _is_waiting():
 		_text_outlined(layer, 330, "ESPERANDO AL EQUIPO…", 36, AMBER)
 	elif not player.alive:
 		_text_outlined(layer, 600, "QUEDASTE FUERA DE COMBATE", 34, RED.lightened(0.25))
 		_text_outlined(layer, 634, "Un compañero te levanta si se queda cerca", 20, BONE)
 	elif not player.has_fuel() and _blink_on():
 		_text_outlined(layer, 610, "¡SIN COMBUSTIBLE!", 30, RED.lightened(0.15))
-
-
-func _draw_game_over(layer: Control) -> void:
-	layer.draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.45 if _is_won() else 0.72))
-	var title := "¡GANASTE!" if _is_won() else "GAME OVER"
-	var color := AMBER if _is_won() else Screen.RED
-	var reason := _wreck_text() if trucks.size() == 1 else "No quedó nadie en pie"
-	if _is_won():
-		reason = "Limpiaste el estacionamiento: no quedó un zombi en pie"
-	DrawUtil.text_centered(layer, Fonts.impact, CENTER + 4, 314, title, 84, color.darkened(0.6))
-	DrawUtil.text_centered(layer, Fonts.impact, CENTER, 310, title, 84, color)
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 362, reason, 22, Screen.TEXT)
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 400, "OLEADA %d   ·   %d BAJAS   ·   NIVEL %d" % [
-			enemies.current_wave, enemies.total_kills, player.level], 24, AMBER)
-	if game != null and game.session != null:
-		_draw_rematch(layer, game.session)
-	elif _blink_on():
-		DrawUtil.text_centered(layer, Fonts.plate, CENTER, 460, "PRESIONÁ R PARA VOLVER A EMPEZAR", 22, BONE)
-
-
-## La revancha arranca sola recién cuando todos los que quedan dieron listo.
-func _draw_rematch(layer: Control, session: CoopSession) -> void:
-	var hint := "PRESIONÁ R SI QUERÉS LA REVANCHA"
-	if session.crew.size() < 2:
-		hint = "PRESIONÁ R PARA BUSCAR OTRO EQUIPO"
-	elif session.countdown >= 0.0:
-		hint = "LA REVANCHA EMPIEZA EN %d" % ceili(session.countdown)
-	elif session.is_ready(session.slot):
-		hint = "ESTÁS LISTO PARA LA REVANCHA"
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 460, hint, 24, AMBER if session.is_ready(session.slot) else BONE)
-	if session.crew.size() > 1 and session.countdown < 0.0:
-		DrawUtil.text_centered(layer, Fonts.plate, CENTER, 492, "FALTA QUE DEN LISTO:  " + session.waiting_for(), 18, Screen.TEXT)
-	DrawUtil.text_centered(layer, Fonts.plate, CENTER, 526, "ESC PARA SALIR", 18, Screen.MUTED_TEXT)
 
 
 ## Cómo está cada compañero, y una flecha hacia los que no se ven o están caídos.
@@ -468,11 +426,6 @@ func _draw_station_pointer(layer: Control) -> void:
 	var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
 	_draw_arrow(layer, edge, edge.direction_to(place), AMBER)
 	_piece(layer, HUDAtlas.ICON_FUEL, edge - edge.direction_to(place) * 22.0 - HUDAtlas.ICON_FUEL.size, AMBER)
-
-
-func _wreck_text() -> String:
-	var article := "La" if player.vehicle.type in [Vehicle.Type.PICKUP, Vehicle.Type.MOTORCYCLE] else "El"
-	return "%s %s no aguantó más" % [article, player.vehicle.name.to_lower()]
 
 
 func _draw_arrow(layer: Control, tip: Vector2, way: Vector2, color: Color) -> void:

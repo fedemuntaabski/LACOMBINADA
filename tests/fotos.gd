@@ -15,7 +15,7 @@ func _ready() -> void:
 	_folder = args[0]
 	FadeIn.instant = true
 	var scenes := {
-		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
+		"menu": _screen.bind(MainMenu), "vehiculos": _vehicles.bind(Vehicle.Type.PICKUP), "vehiculos_auto": _vehicles.bind(Vehicle.Type.CAR), "vehiculos_moto": _vehicles.bind(Vehicle.Type.MOTORCYCLE), "vehiculos_blindado": _vehicles.bind(Vehicle.Type.ARMORED), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
 		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "muralla": _shields, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "estampido": _boom, "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
@@ -59,6 +59,12 @@ func _screen(type: GDScript) -> Node:
 	add_child(backdrop)
 	backdrop.add_child(type.new())
 	backdrop.get_child(-1).position = -backdrop.position
+	return backdrop
+
+
+func _vehicles(which: Vehicle.Type) -> Node:
+	var backdrop := _screen(VehicleScreen)
+	(backdrop.get_child(-1) as VehicleScreen)._select(which)
 	return backdrop
 
 
@@ -714,6 +720,7 @@ func _defeat() -> Game:
 	var game := _battle(NIGHT)
 	game.player.health = 0.0
 	game.player.alive = false
+	_run(game, 70)
 	return game
 
 
@@ -723,6 +730,7 @@ func _rematch() -> Game:
 	session.set_process(false)
 	session.state = CoopSession.State.PLAYING
 	session.crew = [0, 1, 2]
+	session.vehicles = PackedByteArray([0, 2, 3, 0])
 	var game: Game = preload("res://scenes/game.tscn").instantiate()
 	game.session = session
 	game.crew = [0, 1, 2]
@@ -732,6 +740,7 @@ func _rematch() -> Game:
 	for truck in game.trucks:
 		truck.player.damage(9999.0)
 	session.ready_mask = 0b101
+	_run(game, 70)
 	return game
 
 

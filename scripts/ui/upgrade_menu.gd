@@ -184,8 +184,8 @@ static func special_icon(type: UpgradeOption.Type, weapon_type := 0) -> Rect2:
 	return Rect2(HUDAtlas.UPGRADES.position + Vector2(index * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 
 
-## Reparte el texto en dos renglones como mucho; lo que no entra termina en puntos suspensivos.
-static func wrap_text(text: String, font: Font, font_size: int, max_width: float) -> Array[String]:
+## Reparte el texto en `max_lines` renglones como mucho; lo que no entra termina en puntos suspensivos.
+static func wrap_text(text: String, font: Font, font_size: int, max_width: float, max_lines := MAX_LINES) -> Array[String]:
 	var lines: Array[String] = []
 	var line := ""
 	for word in text.split(" "):
@@ -196,8 +196,8 @@ static func wrap_text(text: String, font: Font, font_size: int, max_width: float
 			lines.append(line)
 			line = word
 	lines.append(line)
-	var truncated := lines.size() > MAX_LINES
-	lines = lines.slice(0, MAX_LINES)
+	var truncated := lines.size() > max_lines
+	lines = lines.slice(0, max_lines)
 	for i in lines.size():
 		var cut := truncated and i == lines.size() - 1
 		if cut or font.get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > max_width:

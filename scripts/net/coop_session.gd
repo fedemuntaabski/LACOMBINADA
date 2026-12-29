@@ -96,18 +96,22 @@ func leave() -> void:
 	_reset(State.IDLE)
 
 
-## Quien juega en esta computadora da listo, o lo saca. Sirve en la sala y, al perder, para la revancha.
+## Quien juega en esta computadora da listo, o lo saca. Sirve en la sala y, al terminar, para la revancha.
 func toggle_ready() -> void:
-	if not _can_get_ready():
+	ask_ready(not is_ready(slot))
+
+
+func ask_ready(is_on: bool) -> void:
+	if not _is_between_games():
 		return
 	if is_host():
-		_set_ready(slot, not is_ready(slot))
+		_set_ready(slot, is_on)
 	else:
-		_send_byte(Message.READY_UP, int(not is_ready(slot)))
+		_send_byte(Message.READY_UP, int(is_on))
 
 
-## En la sala, o con la partida ya perdida: en el medio de una no se puede arrancar otra.
-func _can_get_ready() -> bool:
+## En la sala, o con la partida ya terminada: en el medio de una no se puede arrancar otra ni cambiar de vehículo.
+func _is_between_games() -> bool:
 	return state == State.WAITING or state == State.PLAYING and sync != null and sync.game.is_over()
 
 
@@ -154,11 +158,11 @@ func send(to: int, reliable: bool, packet: Packet) -> void:
 	link.send(to, reliable, packet.bytes)
 
 
-## Quien juega en esta computadora eligió con qué salir.
+## Quien juega en esta computadora eligió con qué salir, en la sala o antes de la revancha.
 func pick_vehicle(which: int) -> void:
-	vehicles[slot] = which
-	if state != State.WAITING:
+	if not _is_between_games():
 		return
+	vehicles[slot] = which
 	if is_host():
 		_tell_lobby()
 	else:
@@ -353,11 +357,11 @@ func _add_vehicles(packet: Packet) -> void:
 		packet.add_byte(vehicles[who])
 
 
-func _read_vehicles(packet: Packet) -> void:
+func _read_vehicles(packet: Packet, is_starting: bool) -> void:
 	for who in MAX_CREW:
 		var which := packet.read_byte()
 		# El propio ya se sabe: el aviso del anfitrión puede ser de antes de cambiarlo
-		if not packet.broken and (who != slot or state == State.PLAYING):
+		if not packet.broken and (who != slot or is_starting):
 			vehicles[who] = mini(which, Vehicle.Type.size() - 1)
 
 
@@ -389,7 +393,7 @@ func _on_data(from: int, message: PackedByteArray) -> void:
 				_read_crew(mask)
 				round_number = round_
 				state = State.PLAYING
-				_read_vehicles(packet)
+				_read_vehicles(packet, true)
 				_begin()
 		else:
 			_read_crew(mask)
@@ -398,16 +402,16 @@ func _on_data(from: int, message: PackedByteArray) -> void:
 			ready_mask = packet.read_byte() & mask
 			var seconds := packet.read_byte()
 			countdown = -1.0 if seconds == 255 else float(seconds)
-			_read_vehicles(packet)
+			_read_vehicles(packet, false)
 			changed.emit()
 	elif type == Message.VEHICLE:
 		var which := packet.read_byte()
-		if is_host() and state == State.WAITING and from in crew and not packet.broken:
+		if is_host() and _is_between_games() and from in crew and not packet.broken:
 			vehicles[from] = mini(which, Vehicle.Type.size() - 1)
 			_tell_lobby()
 	elif type == Message.READY_UP:
 		var is_on := packet.read_byte() == 1
-		if is_host() and round_ == round_number and from in crew and not packet.broken and _can_get_ready():
+		if is_host() and round_ == round_number and from in crew and not packet.broken and _is_between_games():
 			_set_ready(from, is_on)
 	elif type == Message.CHAT:
 		_on_chat(from, packet.read_byte(), message)

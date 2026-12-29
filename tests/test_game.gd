@@ -78,8 +78,167 @@ func test_restart_with_r_only_after_dying() -> void:
 	game.player.damage(99999.0)
 	game.handle_key(KEY_ESCAPE)
 	check(not game.pause_menu.visible, "muerto no se pausa")
+	_wait_for_the_end_menu(game)
 	game.handle_key(KEY_R)
 	check_equal(restarts[0], 1, "reinicios")
+
+
+func _wait_for_the_end_menu(game: Game) -> void:
+	for i in ceili((EndMenu.WAIT + EndMenu.FADE) / FRAME) + 1:
+		game.step(FRAME, Vector2.RIGHT)
+
+
+func _click(menu: Control, at: Vector2) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = at
+	menu._gui_input(click)
+
+
+## Las tres opciones, al ganar y al perder, con el teclado y con el mouse. Lo que se aprieta antes de tiempo no elige.
+func test_end_menu_has_three_choices() -> void:
+	for wins: bool in [false, true]:
+		var game := create_game()
+		var asked: Array[String] = []
+		game.restart_requested.connect(func() -> void: asked.append("reintentar"))
+		game.vehicles_requested.connect(func() -> void: asked.append("vehiculo"))
+		game.menu_requested.connect(func() -> void: asked.append("menu"))
+		game.step(FRAME, Vector2.ZERO)
+		check(not game.end_menu.visible, "en la partida no está")
+		if wins:
+			game.enemies.won.emit()
+		else:
+			game.player.damage(99999.0)
+		for i in 30:
+			game.step(FRAME, Vector2.RIGHT)
+			for key: Key in [KEY_D, KEY_RIGHT, KEY_ENTER, KEY_SPACE, KEY_R, KEY_ESCAPE]:
+				game.handle_key(key)
+			_click(game.end_menu, game.end_menu.button_rect(EndMenu.Choice.MENU).get_center())
+		check(asked.is_empty() and not game.pause_menu.visible, "apenas termina no elige nada: %s" % [asked])
+		_wait_for_the_end_menu(game)
+		game.handle_key(KEY_ENTER)
+		game.handle_key(KEY_RIGHT)
+		game.handle_key(KEY_ENTER)
+		game.handle_key(KEY_D)
+		game.handle_key(KEY_SPACE)
+		check_equal(asked, ["reintentar", "vehiculo", "menu"] as Array[String], "con las flechas")
+		asked.clear()
+		for choice in EndMenu.Choice.size():
+			_click(game.end_menu, game.end_menu.button_rect(choice).get_center())
+		_click(game.end_menu, Vector2(20, 20))
+		game.handle_key(KEY_R)
+		game.handle_key(KEY_ESCAPE)
+		check_equal(asked, ["reintentar", "vehiculo", "menu", "reintentar", "menu"] as Array[String], "con el mouse, R y ESC")
+
+
+func _open_main() -> Node:
+	var main: Node = preload("res://scenes/main.tscn").instantiate()
+	add_child(main)
+	_pass_curtain(main)
+	return main
+
+
+func _pass_curtain(main: Node) -> void:
+	for i in 60:
+		main._curtain._process(FRAME)
+
+
+## Del final se puede ir a elegir otro vehículo y salir a jugar con él, o volver al menú.
+func test_choosing_another_vehicle_after_the_end() -> void:
+	var before := Settings.vehicle
+	Settings.vehicle = Vehicle.Type.PICKUP
+	var main := _open_main()
+	main._start_game()
+	var first: Game = main._game
+	first.player.damage(99999.0)
+	_wait_for_the_end_menu(first)
+	first.handle_key(KEY_RIGHT)
+	first.handle_key(KEY_ENTER)
+	_pass_curtain(main)
+	check(main._game == null and main._screen is VehicleScreen, "va a elegir vehículo")
+	main._screen._select(Vehicle.Type.MOTORCYCLE)
+	Settings.vehicle = Vehicle.Type.MOTORCYCLE  # ya elegido: así la prueba no toca las opciones guardadas
+	main._screen.handle_key(KEY_ENTER)
+	_pass_curtain(main)
+	check(main._game != null and main._game.player.vehicle.type == Vehicle.Type.MOTORCYCLE, "y sale con la moto")
+	first = main._game
+	first.player.damage(99999.0)
+	_wait_for_the_end_menu(first)
+	first.handle_key(KEY_R)
+	_pass_curtain(main)
+	check(main._game != first and main._game.player.vehicle.type == Vehicle.Type.MOTORCYCLE, "reintentar es con el mismo")
+	first = main._game
+	first.enemies.won.emit()
+	_wait_for_the_end_menu(first)
+	first.handle_key(KEY_ESCAPE)
+	_pass_curtain(main)
+	check(main._game == null and main._screen is MainMenu, "vuelve al menú")
+	Settings.vehicle = before
+
+
+## En equipo se elige con la partida escondida atrás: la conexión sigue, y se vuelve con el listo dado.
+func test_choosing_another_vehicle_in_a_crew() -> void:
+	var before := Settings.vehicle
+	Settings.vehicle = Vehicle.Type.PICKUP
+	var main := _open_main()
+	var session := CoopSession.new(NetLink.new())
+	session.set_process(false)
+	session.state = CoopSession.State.PLAYING
+	session.crew = [0, 1]
+	main._session = session
+	main.add_child(session)
+	main._start_game()
+	var game: Game = main._game
+	for truck in game.trucks:
+		truck.player.damage(99999.0)
+	_wait_for_the_end_menu(game)
+	game.handle_key(KEY_R)
+	check(session.is_ready(0), "da el listo")
+	game.end_menu.vehicles_requested.emit()
+	check(main._screen is VehicleScreen and not game.visible and not session.is_ready(0), "mientras elige no está listo")
+	main._screen.handle_key(KEY_ESCAPE)
+	check(main._screen == null and game.visible and not session.is_ready(0), "ESC vuelve sin cambiar nada")
+	game.end_menu.vehicles_requested.emit()
+	main._screen._select(Vehicle.Type.CAR)
+	Settings.vehicle = Vehicle.Type.CAR
+	main._screen.handle_key(KEY_ENTER)
+	check(main._screen == null and main._game == game and game.visible, "vuelve a la misma pantalla")
+	check(session.vehicles[0] == Vehicle.Type.CAR and session.is_ready(0), "con el auto y listo")
+	check_equal(session.state, CoopSession.State.PLAYING, "sin cortar la conexión")
+	Settings.vehicle = before
+
+
+## Los textos salen de las mejoras y pueden cambiar: tienen que entrar enteros al elegir y en la sala.
+func test_vehicle_details_fit() -> void:
+	for vehicle in Vehicle.ALL:
+		var entries: Array[VehicleDetails.Entry] = [VehicleDetails.factory(vehicle)]
+		check(entries[0] != null, "%s trae algo puesto" % vehicle.name)
+		for type in vehicle.own:
+			entries.append(VehicleDetails.upgrade(type))
+			check_equal(entries[-1].text, UpgradeOption.OWN_SPECIALS[type][1], "el texto de la mejora")
+		for compact: bool in [false, true]:
+			for entry in entries:
+				_check_whole(VehicleDetails.title_lines(entry, compact), entry.title)
+				_check_whole(VehicleDetails.text_lines(entry, compact), entry.text)
+			for text: String in [VehicleDetails.armor_text(vehicle), VehicleDetails.tank_text(vehicle)]:
+				_check_whole(VehicleDetails.info_lines(text, compact), text)
+	check(VehicleDetails.armor_text(Vehicle.of(Vehicle.Type.MOTORCYCLE)).contains("No frena nada"), "sin blindaje lo dice")
+
+
+func _check_whole(lines: Array[String], text: String) -> void:
+	check_equal(" ".join(lines), text, "entra entero")
+
+
+## El número de ejemplo es el de verdad.
+func test_armor_example_is_true() -> void:
+	for vehicle in Vehicle.ALL:
+		var player := create_player(Vector2(500, 500))
+		player.vehicle = vehicle
+		var health := player.health
+		player.damage(VehicleDetails.SAMPLE_HIT)
+		var shown := VehicleDetails.armor_text(vehicle).get_slice("saca ", 1).replace(",", ".").to_float()
+		check_near(health - player.health, shown, 0.051, "lo que saca el golpe al %s" % vehicle.name)
 
 
 func test_death_is_in_slow_motion() -> void:

@@ -689,7 +689,7 @@ func test_losing_and_rematch() -> void:
 	_run(1.5)
 	for truck in _games[0].trucks:
 		truck.player.damage(9999.0)
-	_run(1.0)
+	_run(2.0)
 	for game in _games:
 		check(game.is_lost(), "perdieron todos")
 	var old := _games.duplicate()
@@ -727,6 +727,79 @@ func test_rematch_without_the_one_who_left() -> void:
 	_run(CoopSession.START_COUNT + 1.0)
 	check(_games[0] != old, "arranca la revancha")
 	check_equal(_games[1].trucks.size(), 2, "con los dos que quedan")
+
+
+func _lose() -> void:
+	for truck in _games[0].trucks:
+		truck.player.damage(9999.0)
+	_run(2.0)
+
+
+## Entre partida y partida cada uno puede cambiar de vehículo sin cortar la conexión, y todos se enteran.
+func test_vehicle_changes_before_the_rematch() -> void:
+	_connect_crew(3, 0.12, 0.3)
+	_run(1.5)
+	_sessions[1].pick_vehicle(Vehicle.Type.CAR)
+	_run(0.5)
+	check_equal(_sessions[0].vehicles[1], 0, "en el medio de la partida no se cambia")
+	_lose()
+	var old := _games.duplicate()
+	_sessions[2].toggle_ready()
+	_sessions[1].toggle_ready()
+	_run(0.5)
+	# Lo mismo que hace la pantalla de elegir: saca el listo al entrar y lo da al salir
+	_sessions[1].ask_ready(false)
+	_sessions[0].toggle_ready()
+	_run(CoopSession.START_COUNT + 1.0)
+	check(_games == old, "no arranca mientras uno está eligiendo")
+	_sessions[1].pick_vehicle(Vehicle.Type.CAR)
+	_run(0.05)
+	_sessions[0].pick_vehicle(Vehicle.Type.ARMORED)
+	_sessions[1].pick_vehicle(Vehicle.Type.MOTORCYCLE)
+	var kept := true
+	for i in 40:
+		_run(FRAME)
+		kept = kept and _sessions[1].vehicles[1] == Vehicle.Type.MOTORCYCLE
+	check(kept, "un aviso viejo no le cambia el que eligió")
+	for session in _sessions:
+		check_equal(session.vehicles, PackedByteArray([Vehicle.Type.ARMORED, Vehicle.Type.MOTORCYCLE, 0, 0]), "todos ven con qué sale cada uno")
+	_sessions[1].ask_ready(true)
+	_run(CoopSession.START_COUNT + 1.5)
+	for i in 3:
+		check(_games[i] != old[i] and not _games[i].waiting, "revancha en la computadora %d" % i)
+		check_equal(_games[i].truck_at(0).player.vehicle.type, Vehicle.Type.ARMORED, "el blindado")
+		check_equal(_games[i].truck_at(1).player.vehicle.type, Vehicle.Type.MOTORCYCLE, "la moto")
+	_run(0.5, _circles)
+	_run(0.5)
+	check_near(_games[0].truck_at(1).player.position.distance_to(_games[1].player.position), 0.0, 2.0, "la partida nueva anda")
+
+
+## Uno se va mientras elige: los demás no quedan esperándolo. Si se va el anfitrión, se corta para todos.
+func test_someone_leaves_while_choosing() -> void:
+	_connect_crew(3, 0.12, 0.3)
+	_run(1.5)
+	_lose()
+	var old := _games.duplicate()
+	_sessions[0].toggle_ready()
+	_sessions[1].toggle_ready()
+	_sessions[2].pick_vehicle(Vehicle.Type.CAR)
+	_run(0.5)
+	_sessions[2].leave()
+	_games[2].free()
+	_games[2] = null
+	_run(CoopSession.START_COUNT + 1.5)
+	check(_games[0] != old[0] and _games[1] != old[1], "arrancan los que quedan")
+	check_equal(_games[1].trucks.size(), 2, "sin el que se fue")
+	_lose()
+	var closed := [0]
+	_sessions[1].closed.connect(func() -> void: closed[0] += 1)
+	_sessions[1].ask_ready(false)
+	_sessions[0].leave()
+	_games[0].free()
+	_games[0] = null
+	_sessions[1].pick_vehicle(Vehicle.Type.CAR)
+	_run(0.5)
+	check_equal(closed[0], 1, "sin anfitrión se termina")
 
 
 func test_slow_player_does_not_block_the_crew() -> void:

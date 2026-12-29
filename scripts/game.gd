@@ -8,6 +8,8 @@ extends Node2D
 signal restart_requested
 signal options_requested
 signal menu_requested
+## Terminó la partida y quiere elegir con qué salir a la próxima.
+signal vehicles_requested
 
 ## Una demora larga (la ventana se trabó) no hace saltar el juego.
 const MAX_STEP := 0.05
@@ -45,6 +47,9 @@ var player_direction := Vector2.ZERO
 var waiting := false
 var missions := MissionManager.new()
 var events := EventManager.new()
+
+## Lo que aparece al terminar la partida.
+var end_menu := EndMenu.new(self)
 
 var _emote_wheel := EmoteWheel.new()
 ## El globito de cada camioneta, por lugar.
@@ -88,6 +93,11 @@ func _ready() -> void:
 	$UI.add_child(_emote_wheel)
 	$UI.move_child(_emote_wheel, hud.get_index() + 1)
 	_emote_wheel.chosen.connect(_on_emote_chosen)
+	$UI.add_child(end_menu)
+	$UI.move_child(end_menu, _emote_wheel.get_index() + 1)
+	end_menu.retry_requested.connect(restart_requested.emit)
+	end_menu.vehicles_requested.connect(vehicles_requested.emit)
+	end_menu.menu_requested.connect(menu_requested.emit)
 	if session != null:
 		session.emoted.connect(show_emote)
 	effects.ground_marks = ParticlePool.new(220)
@@ -279,6 +289,8 @@ func step(delta: float, direction: Vector2) -> void:
 	if is_lost():
 		_step_death(delta)
 		return
+	if end_menu.visible:
+		end_menu.close()
 	if is_paused():
 		return
 	_apply_conditions()
@@ -415,6 +427,7 @@ func _step_victory(delta: float) -> void:
 	_victory_time += delta
 	effects.step(delta)
 	_update_camera()
+	end_menu.step(delta)
 
 
 ## La camioneta explota en cámara lenta y todo lo demás queda quieto.
@@ -428,6 +441,7 @@ func _step_death(delta: float) -> void:
 		_death_timer += delta
 		effects.step(delta * DEATH_SPEED)
 		_update_camera()
+	end_menu.step(delta)
 
 
 func is_paused() -> bool:
@@ -443,6 +457,8 @@ func handle_key(key: Key) -> void:
 		pass
 	elif key == KEY_G and player.alive and not is_over() and not is_paused():
 		_emote_wheel.open()
+	elif is_over() and not upgrade_menu.visible:
+		end_menu.handle_key(key)
 	elif key == KEY_ESCAPE:
 		if (player.alive or session != null) and not _choosing_upgrade:
 			if session == null:
@@ -450,8 +466,6 @@ func handle_key(key: Key) -> void:
 			pause_menu.open()
 	elif upgrade_menu.visible:
 		upgrade_menu.handle_key(key)
-	elif is_over() and key == KEY_R:
-		restart_requested.emit()
 
 
 func _read_direction() -> Vector2:

@@ -3,7 +3,7 @@
 Uso: python herramientas/equipo.py [2 a 4]
 
 Los primeros dos se encuentran con "Buscar partida"; después arma una sala privada con todos (por código y por enlace),
-juega, tapa la pestaña del anfitrión y se va de a uno. Las fotos quedan en .capturas/. Necesita internet y Playwright.
+juega, tapa la pestaña del anfitrión, pierde, da la revancha con otro vehículo y se va de a uno. Las fotos quedan en .capturas/. Necesita internet y Playwright.
 """
 import sys
 import threading
@@ -16,10 +16,11 @@ import medir
 FOTOS = jugar.RAIZ / ".capturas"
 EN_EQUIPO, BUSCAR, CREAR, ENTRAR = (640, 375), (640, 281), (640, 361), (640, 441)
 LISTO, LISTO_CON_CODIGO = (640, 611), (810, 611)  # el código lo ve solo quien arma la sala: su botón está más a la derecha
+OTRO_VEHICULO, LISTO_CON_ESTE = (640, 515), (640, 635)  # al terminar la partida, y en la pantalla de elegir
 TECLAS = "dsaw"
 # Anota los avisos de la red y cuánto viaja, y permite hacer de cuenta que la pestaña quedó tapada
 ESPIA = """
-window.avisos = []; window.trafico = { llega: 0, sale: 0 }; window.tapada = false;
+window.avisos = []; window.salas = 0; window.arranques = []; window.trafico = { llega: 0, sale: 0 }; window.tapada = false;
 const mandar = RTCDataChannel.prototype.send;
 RTCDataChannel.prototype.send = function (datos) { trafico.sale += datos.byteLength ?? datos.length; return mandar.call(this, datos); };
 const pedir = window.requestAnimationFrame.bind(window);
@@ -31,7 +32,11 @@ document.addEventListener('DOMContentLoaded', () => {
 		const mensaje = leer();
 		if (!mensaje) return null;
 		const bytes = new Uint8Array(mensaje);
-		if (bytes[0] === 3) trafico.llega += bytes.length;
+		if (bytes[0] === 3) {
+			trafico.llega += bytes.length;
+			if (bytes[2] === 0) salas++;
+			if (bytes[2] === 1) arranques.push([...bytes.slice(5, 9)]);
+		}
 		else avisos.push(bytes[0] === 0 ? new TextDecoder().decode(bytes.slice(2)) : ['', 'entro:', 'salio:'][bytes[0]] + bytes[1]);
 		return mensaje;
 	};
@@ -149,6 +154,7 @@ def sala_privada(navegador, direccion, cuantos):
     anfitrion.evaluate("tapada = true")
     print(f"Con la pestaña del anfitrión tapada, a cada invitado le llegan {medir_red(todos, 5)[1]:.1f} KB/s")
     anfitrion.evaluate("tapada = false")
+    revancha(todos)
     for i in range(cuantos - 1, 1, -1):
         todos.pop().close()
         esperar([anfitrion], f"salio:{i}")
@@ -158,6 +164,38 @@ def sala_privada(navegador, direccion, cuantos):
     todos[1].screenshot(path=FOTOS / "equipo_cortado.png")
     print("Los que se fueron se notaron en el acto")
     return [todos[1]]
+
+
+def revancha(todos):
+    """Pierden, el primer invitado cambia de vehículo sin salir de la partida y arranca otra con todos."""
+    anfitrion, invitado = todos[:2]
+    salas, vehiculo = invitado.evaluate("salas"), invitado.evaluate("arranques.at(-1)")[1]
+    fin = time.time() + 240
+    # R no hace nada mientras se juega: cuando al invitado le llega el listo del anfitrión, es que ya perdieron
+    while invitado.evaluate("salas") == salas:
+        if time.time() > fin:
+            raise SystemExit("No terminan de perder: no se pudo probar la revancha")
+        manejar(todos, 2)
+        anfitrion.keyboard.press("r")
+        anfitrion.wait_for_timeout(400)
+    invitado.wait_for_timeout(1500)
+    invitado.screenshot(path=FOTOS / "equipo_final.png")
+    tocar(invitado, OTRO_VEHICULO)
+    invitado.keyboard.press("ArrowRight")
+    invitado.wait_for_timeout(300)
+    invitado.screenshot(path=FOTOS / "equipo_elegir.png")
+    tocar(invitado, LISTO_CON_ESTE)
+    for pagina in todos[2:]:
+        pagina.keyboard.press("r")
+    anfitrion.wait_for_timeout(700)
+    anfitrion.screenshot(path=FOTOS / "equipo_revancha.png")
+    anfitrion.wait_for_timeout(4500)
+    arranques = invitado.evaluate("arranques")
+    if len(arranques) != 2 or arranques[1][1] != (vehiculo + 1) % 4:
+        raise SystemExit(f"La revancha no arrancó con el vehículo nuevo: {arranques}")
+    manejar(todos, 2)
+    anfitrion.screenshot(path=FOTOS / "equipo_otra.png")
+    print("Revancha: arrancó con el vehículo que eligió el invitado al terminar")
 
 
 def main():
