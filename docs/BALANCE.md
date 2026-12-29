@@ -4,6 +4,27 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Brujas repartidas, invocadora mayor y muralla (29 de diciembre de 2026)
+
+Fede jugó una partida entera con el auto. Las brujas le encantaron, pero se quedaban todas juntas. **Falta medir con partidas simuladas cuánto cambia la dificultad**: los números de abajo son los elegidos, no un resultado.
+
+- **Brujas repartidas:** cada una se aparta de las que tiene a menos de 420 píxeles (`WITCH_GAP`), y pelean entre 310 y 420 de la camioneta (antes, entre 380 y 500).
+- **Nunca más de 5 vivas** (`WITCH_MAX_ALIVE`), contando comunes, invocadoras y mini jefes. Si toca una de más, sale un rápido; en lugar de una bruja mini jefe, sale otro mini jefe.
+- **El hechizo dura más:** 4 segundos fuera del círculo (antes 3), y una décima más por oleada hasta 6. Si muere la bruja se sigue cortando en el acto.
+- **Invocadora mayor:** desde la oleada 12, el 35 % de las invocadoras sale mayor, y nunca hay dos vivas (`GREAT_SUMMONER_...`). Tiene el triple de vida y deja 150 de experiencia (la común, 60). Cada 4 segundos trae dos zombis con escudo o escupidores, con un tope de 4 vivos, la mitad de la vida y el 60 % del golpe. Cada uno deja 3 de experiencia.
+- **Estampida:** uno de cada diez es un escupidor, con el 40 % de la vida, y deja lo mismo que un rápido.
+- **Muralla**, un evento nuevo desde la oleada 5: tres filas de 4 zombis con escudo (5 desde la 21), una cada 4 segundos (`EVENT_SHIELDS_...`). Tienen la mitad de la vida, pegan el 70 %, van 25 % más rápido para llegar mientras dura el evento, y dejan 20 de experiencia (el blindado normal, 42).
+
+Lo único medido es cuánto se separan las brujas, con una horda de prueba y sin armas (promedio de cuatro sorteos; la primera columna es sin el castigo por estar cerca):
+
+| Tres brujas, camioneta en movimiento | Sin separarse | Ahora |
+|---|---:|---:|
+| Distancia a la bruja más cercana, horda de un solo lado | 34 | 309 |
+| Lo mismo, horda alrededor | 26 | 316 |
+| Distancia a la camioneta, horda alrededor | 435 | 410 |
+
+Con cinco brujas y toda la horda de un solo lado no entran todas atrás: a la mitad las tapan menos de dos zombis.
+
 ## Después de la partida de Fede: nafta, límite de mejoras, enjambre y arranque (29 de diciembre de 2026)
 
 Fede jugó solo con la camioneta y llegó a la oleada 20. Contó que cargar nafta era casi opcional, que en las primeras diez oleadas no se podía perder, que el nivel subía demasiado rápido al principio y que pudo elegir más de tres mejoras del vehículo. Las dos secciones que siguen a esta son de la misma tanda y se midieron por separado; acá está cómo quedó todo junto.

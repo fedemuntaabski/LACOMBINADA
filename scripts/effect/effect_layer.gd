@@ -393,7 +393,7 @@ func aura_mote(center: Vector2, radius: float, color: Color) -> void:
 func summoning(center: Vector2, radius: float, count: int, color: Color) -> void:
 	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.4, radius * 3.0), 0.35, Color(color, 0.8))
 	for i in count:
-		var place := center + SummonerZombie.brood_place(i)
+		var place := center + SummonerZombie.brood_place(i, count, radius)
 		_pool.emit(ParticlePool.Kind.GLOW, place, Vector2.ZERO, Vector2(70, 20), 0.35, color)
 		for j in 3:
 			_pool.emit(ParticlePool.Kind.GLOW, place + Vector2(randf_range(-12, 12), 0), Vector2(randf_range(-14, 14), randf_range(-130, -60)),

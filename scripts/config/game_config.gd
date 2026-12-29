@@ -212,7 +212,10 @@ const BUFFER_SPEED_BONUS := 0.20
 ## Cuánto más pegan los hechizados (0.15 = 15 %)
 const BUFFER_DAMAGE_BONUS := 0.15
 ## Cuánto les dura el hechizo al salir del círculo (segundos). Si muere la bruja, se corta en el acto
-const BUFFER_BUFF_DURATION := 3.0
+const BUFFER_BUFF_DURATION := 4.0
+## Cuánto más dura en cada oleada desde BUFFER_MIN_WAVE, y hasta cuánto (segundos)
+const BUFFER_DURATION_GROWTH := 0.1
+const BUFFER_DURATION_MAX := 6.0
 ## Cada cuánto hechiza a los que están adentro (segundos)
 const BUFFER_AURA_PULSE_RATE := 0.5
 ## Qué parte de la vida máxima les cura por segundo a los que están adentro. Ni a ella misma ni a los jefes
@@ -251,11 +254,35 @@ const SUMMONER_BROOD_DAMAGE := 0.35
 ## Cuántas invocadoras puede haber vivas a la vez
 const SUMMONER_MAX_ALIVE := 2
 
-# ---------- ENEMIGOS - CÓMO PELEAN LAS DOS BRUJAS
+# ---------- ENEMIGOS - INVOCADORA MAYOR (la invocadora que trae zombis con escudo y escupidores)
+
+## Desde qué oleada una invocadora puede salir mayor, y qué parte de ellas (0.35 = 35 %). Nunca hay más de una viva
+const GREAT_SUMMONER_MIN_WAVE := 12
+const GREAT_SUMMONER_CHANCE := 0.35
+## Vida y tamaño, comparados con los de la común
+const GREAT_SUMMONER_HEALTH := 3.0
+const GREAT_SUMMONER_SIZE := 1.4
+## Cada cuánto invoca una tanda (segundos)
+const GREAT_SUMMONER_TIME := 4.0
+## Cuántos trae cada tanda, y cuántos suyos puede haber vivos
+const GREAT_SUMMONER_BROOD := 2
+const GREAT_SUMMONER_MAX_BROOD := 4
+## A qué distancia de ella nacen (píxeles)
+const GREAT_SUMMONER_RADIUS := 100.0
+## Vida y daño de los que trae, comparados con los normales. El escudo baja más que la vida, y es siempre el de chapa
+const GREAT_SUMMONER_BROOD_HEALTH := 0.5
+const GREAT_SUMMONER_BROOD_DAMAGE := 0.6
+
+# ---------- ENEMIGOS - CÓMO PELEAN LAS BRUJAS
+
+## Cuántas puede haber vivas a la vez, contando comunes, invocadoras y mini jefes. Si toca una de más, sale otro zombi
+const WITCH_MAX_ALIVE := 5
 
 ## Entre qué distancias de la camioneta más cercana se quedan (píxeles). La pantalla llega a 640 a lo ancho y 360 a lo alto
-const WITCH_NEAR := 380.0
-const WITCH_FAR := 500.0
+const WITCH_NEAR := 310.0
+const WITCH_FAR := 420.0
+## A menos de esta distancia de otra bruja se separan (píxeles)
+const WITCH_GAP := 420.0
 ## Cuánto más lejos que el grupo que las tapa
 const WITCH_COVER_GAP := 90.0
 ## Desde qué distancia se van de los bordes del mapa, para que no las encierren
@@ -534,6 +561,9 @@ const XP_BUFFER_ZOMBIE := 35
 ## XP que da la invocadora, y cada una de sus crías: casi nada, para que no convenga dejarla viva
 const XP_SUMMONER := 60
 const XP_SUMMONER_BROOD := 1
+## Lo mismo con la invocadora mayor y los que trae
+const XP_GREAT_SUMMONER := 150
+const XP_GREAT_SUMMONER_BROOD := 3
 ## XP base otorgado por zombie portador
 const XP_BROOD_CARRIER := 40
 ## XP base otorgado por zombie saltador
@@ -1207,6 +1237,24 @@ const EVENT_STAMPEDE_PER_WAVE := 1.0
 const EVENT_STAMPEDE_HEALTH := 0.4
 ## Estampida: cuánto se multiplica la experiencia mientras dura
 const EVENT_STAMPEDE_XP := 1.2
+## Estampida: uno de cada tantos es un escupidor, desde SPITTER_MIN_WAVE. Deja lo mismo que un rápido
+const EVENT_STAMPEDE_SPITTER_EVERY := 10
+## Muralla: desde qué oleada puede venir
+const EVENT_SHIELDS_MIN_WAVE := ARMORED_MIN_WAVE
+## Muralla: tandas de zombis con escudo, y segundos entre una y la otra
+const EVENT_SHIELDS_GROUPS := 3
+const EVENT_SHIELDS_GAP := 4.0
+## Muralla: cuántos trae cada tanda, y cuántos de más por cada oleada
+const EVENT_SHIELDS_COUNT := 4
+const EVENT_SHIELDS_PER_WAVE := 0.05
+## Muralla: vida, velocidad y daño, comparados con el blindado normal. El escudo baja más que la vida, y es siempre el de chapa
+const EVENT_SHIELDS_HEALTH := 0.5
+const EVENT_SHIELDS_SPEED := 1.25
+const EVENT_SHIELDS_DAMAGE := 0.7
+## Muralla: la experiencia de cada uno (el blindado normal deja XP_ARMORED_ZOMBIE)
+const EVENT_SHIELDS_XP := 20
+## Muralla: cuánto se separan uno del otro en la fila (píxeles)
+const EVENT_SHIELDS_SPREAD := 64.0
 ## Suministros: cuánta chatarra cae junta
 const EVENT_SUPPLIES := 3
 ## Suministros: zombis que los cuidan

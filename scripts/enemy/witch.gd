@@ -1,9 +1,10 @@
 class_name Witch
 extends Enemy
-## Lo que comparten las dos brujas: pelean de lejos, escondidas detrás de la horda.
+## Lo que comparten las brujas: pelean de lejos, escondidas detrás de la horda.
 ##
 ## Varias veces por segundo le ponen puntaje a quedarse quietas o a caminar hacia cada uno de ocho lados, y eligen el
-## mejor: ni muy cerca ni muy lejos de la camioneta, con zombis en el medio y despegadas de los bordes. Por eso, si las
+## mejor: ni muy cerca ni muy lejos de la camioneta, con zombis en el medio, separadas de las demás brujas y
+## despegadas de los bordes. Por eso, si las
 ## arrinconan, se escapan de costado. Son más lentas que cualquier vehículo: el que las persigue las alcanza.
 
 ## Entró en la pantalla por primera vez.
@@ -17,9 +18,13 @@ const LOOK := 130.0
 ## Lo que pesa cada cosa, en píxeles de distancia: que la tapen, no acercarse a un borde y no cambiar de idea.
 const COVER_WEIGHT := 130.0
 const EDGE_WEIGHT := 280.0
+## Estar encima de otra bruja. Baja de a poco hasta GameConfig.WITCH_GAP.
+const CROWD_WEIGHT := 800.0
 const HABIT := 14.0
 ## Estar demasiado cerca es peor que estar demasiado lejos.
 const CLOSE_WEIGHT := 1.6
+## Lo que se le suma a cada píxel más allá de GameConfig.WITCH_FAR.
+const FAR_WEIGHT := 1.5
 
 ## La lista del administrador, compartida: siempre está al día.
 var allies: Array[Enemy] = []
@@ -28,6 +33,13 @@ var allies: Array[Enemy] = []
 var _way := Vector2.ZERO
 var _think_timer := 0.0
 var _was_seen := false
+## Dónde están las demás brujas: se llena al pensar, y siempre mide lo mismo para no pedir memoria.
+var _sisters := PackedVector2Array()
+var _sister_count := 0
+
+
+func _init() -> void:
+	_sisters.resize(GameConfig.WITCH_MAX_ALIVE)
 
 
 func _keep_away(delta: float, prey: Vector2) -> void:
@@ -50,9 +62,15 @@ func _choose_way(prey: Vector2) -> Vector2:
 	# El grupo que la tapa: los zombis que están de su lado de la camioneta
 	var cover := Vector2.ZERO
 	var count := 0
+	_sister_count = 0
 	for enemy in allies:
-		var offset := enemy.get_position() - prey
-		if offset.dot(mine) > 0.0 and enemy.alive and enemy.type != Type.BUFFER and enemy.type != Type.SUMMONER:
+		var place := enemy.get_position()
+		var offset := place - prey
+		if enemy.type == Type.BUFFER or enemy.type == Type.SUMMONER:
+			if enemy != self and enemy.alive and _sister_count < _sisters.size():
+				_sisters[_sister_count] = place
+				_sister_count += 1
+		elif offset.dot(mine) > 0.0 and enemy.alive:
 			cover += offset
 			count += 1
 	var depth := cover.length() / count if count > 0 else 0.0
@@ -75,6 +93,12 @@ func _score(place: Vector2, prey: Vector2, cover: Vector2, ideal: float) -> floa
 	var gap := offset.length()
 	var score := ideal - gap if gap > ideal else (gap - ideal) * CLOSE_WEIGHT
 	score -= (1.0 - offset.dot(cover) / maxf(gap, 1.0)) * COVER_WEIGHT
+	# Que por separarse no terminen lejos de la pelea
+	score -= maxf(0.0, gap - GameConfig.WITCH_FAR) * FAR_WEIGHT
+	for i in _sister_count:
+		# Al cuadrado: la que quedó entre dos se corre al medio, y la más cercana pesa mucho más
+		var crowding := maxf(0.0, 1.0 - place.distance_to(_sisters[i]) / GameConfig.WITCH_GAP)
+		score -= crowding * crowding * CROWD_WEIGHT
 	var low := place - _low_limit
 	var high := _high_limit - place
 	score -= maxf(0.0, 1.0 - minf(low.x, high.x) / GameConfig.WITCH_EDGE) * EDGE_WEIGHT

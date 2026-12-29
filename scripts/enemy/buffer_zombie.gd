@@ -3,7 +3,7 @@ extends Witch
 ## La bruja: a los zombis que están dentro de su círculo los hace más rápidos y más fuertes, y los cura muy de a poco.
 ## El hechizo crece con las oleadas, hasta un tope, y se nota: el círculo y las flechas se ven más intensos.
 ##
-## Se ve: un hilo de luz la une con cada uno (verde y con una crucecita, si lo está curando), y los hechizados llevan una flecha violeta en la cabeza. Al morir ella,
+## A los que salen del círculo les dura unos segundos. Se ve: un hilo de luz la une con cada uno (verde y con una crucecita, si lo está curando), y los hechizados llevan una flecha violeta en la cabeza. Al morir ella,
 ## el hechizo se corta en el acto.
 
 const AURA_COLOR := Color(0.78, 0.5, 1.0)
@@ -28,6 +28,8 @@ var healing := GameConfig.BUFFER_HEAL
 ## Cuánto más rápidos y más fuertes los hace.
 var speed_bonus := GameConfig.BUFFER_SPEED_BONUS
 var damage_bonus := GameConfig.BUFFER_DAMAGE_BONUS
+## Cuánto les dura al salir del círculo (segundos).
+var duration := GameConfig.BUFFER_BUFF_DURATION
 ## Qué tan crecido está el hechizo, de 0 a 1: así de intenso se ve.
 var power := 0.0
 
@@ -39,6 +41,7 @@ var _mote_timer := 0.0
 
 ## `waves` son las oleadas que pasaron desde la primera con brujas.
 func _init(corner: Vector2, scales := Vector3.ONE, waves := 0) -> void:
+	super()
 	type = Type.BUFFER
 	max_health = GameConfig.BUFFER_ZOMBIE_HEALTH
 	speed = GameConfig.BUFFER_ZOMBIE_SPEED
@@ -51,6 +54,7 @@ func _init(corner: Vector2, scales := Vector3.ONE, waves := 0) -> void:
 	speed_bonus = _grown(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_SPEED_GROWTH, waves)
 	damage_bonus = _grown(GameConfig.BUFFER_DAMAGE_BONUS, GameConfig.BUFFER_DAMAGE_GROWTH, waves)
 	healing = _grown(GameConfig.BUFFER_HEAL, GameConfig.BUFFER_HEAL_GROWTH, waves)
+	duration = minf(duration + GameConfig.BUFFER_DURATION_GROWTH * maxi(0, waves), GameConfig.BUFFER_DURATION_MAX)
 	radius = minf(radius + GameConfig.BUFFER_RADIUS_GROWTH * waves, GameConfig.BUFFER_RADIUS_MAX)
 	power = (speed_bonus / GameConfig.BUFFER_SPEED_BONUS - 1.0) / (GameConfig.BUFFER_GROWTH_MAX - 1.0)
 	_spawn(corner, scales)
@@ -111,7 +115,7 @@ func _buff_allies() -> void:
 	var id := get_instance_id()
 	for enemy in allies:
 		if center.distance_squared_to(enemy.get_position()) <= reach and enemy.alive and enemy != self:
-			enemy.apply_buff(speed_bonus, damage_bonus, GameConfig.BUFFER_BUFF_DURATION)
+			enemy.apply_buff(speed_bonus, damage_bonus, duration)
 			enemy.buff_source = id
 			# En un invitado la vida la dice el anfitrión
 			if can_heal(enemy) and not mirrored:

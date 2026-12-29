@@ -811,7 +811,7 @@ func test_witches_flee_and_get_caught() -> void:
 		var truck := corner.move_toward(CENTER, 260.0)
 		for i in roundi(9.0 / FRAME):
 			manager.step(FRAME, truck)
-		check(witch.position.distance_to(corner) > 120.0 and witch.position.distance_to(truck) > 300.0, "sale de %s: quedó en %s" % [corner, witch.position])
+		check(witch.position.distance_to(corner) > 120.0 and witch.position.distance_to(truck) > GameConfig.WITCH_NEAR - 40.0, "sale de %s: quedó en %s" % [corner, witch.position])
 		var time := 0.0
 		var before := witch.position
 		while truck.distance_to(witch.position) > 60.0 and time < 20.0:
@@ -821,6 +821,165 @@ func test_witches_flee_and_get_caught() -> void:
 		check(before.distance_to(witch.position) > 40.0, "se aleja de la camioneta")
 		check(time < 8.0, "se la alcanza en %.1f s" % time)
 		manager.free()
+
+
+## Varias brujas, aunque nazcan pegadas, se reparten alrededor de la camioneta sin irse lejos.
+func test_witches_spread_out() -> void:
+	for count: int in [2, 3, GameConfig.WITCH_MAX_ALIVE]:
+		var manager := create_manager()
+		manager.max_enemies = 0
+		var witches: Array[Enemy] = []
+		for i in count:
+			witches.append(manager.create(Enemy.Type.SUMMONER if i == 1 else Enemy.Type.BUFFER, CENTER + Vector2(400 + i * 10, i * 10)))
+			manager.add_enemy(witches[i])
+		for i in 24:
+			var zombie := SlowZombie.new(CENTER + Vector2.from_angle(i * TAU / 24.0) * (150.0 + i % 3 * 50.0))
+			manager.add_enemy(zombie)
+			zombie.errand = zombie.position
+		for i in roundi(16.0 / FRAME):
+			manager.step(FRAME, CENTER)
+		for witch in witches:
+			var gap := witch.position.distance_to(CENTER)
+			check(gap > GameConfig.WITCH_NEAR - 70.0 and gap < GameConfig.WITCH_FAR + 70.0, "de a %d: una queda a %.0f de la camioneta" % [count, gap])
+			for other in witches:
+				var apart := witch.position.distance_to(other.position)
+				check(other == witch or apart > GameConfig.WITCH_GAP * 0.55, "de a %d: dos quedan a %.0f" % [count, apart])
+		manager.free()
+
+
+## Entre comunes, invocadoras y mini jefes nunca hay más de las permitidas, vengan de donde vengan.
+func test_witches_have_a_limit() -> void:
+	var manager := create_manager()
+	manager.current_wave = 20
+	manager.max_enemies = 100000
+	manager._remaining_in_wave = 100000
+	manager._elites_left = 40
+	for i in 700:
+		manager._elites_left = maxi(manager._elites_left, 1)
+		manager._remaining_in_wave = 4
+		manager._spawn_next()
+		if i % 40 == 0:
+			manager.send_guards(CENTER, 10)
+			manager._on_help_called(2, Enemy.Type.BUFFER)
+			for enemy in manager._pending:
+				manager.add_enemy(enemy)
+			manager._pending.clear()
+			manager.send_hunted()
+	var witches := manager._count_alive(Enemy.Type.BUFFER) + manager._count_alive(Enemy.Type.SUMMONER)
+	check_equal(witches, GameConfig.WITCH_MAX_ALIVE, "brujas vivas entre %d zombis" % manager.enemies.size())
+	check(manager._count_alive(Enemy.Type.SUMMONER) <= GameConfig.SUMMONER_MAX_ALIVE, "y las invocadoras, su propio tope")
+	for enemy in manager.enemies:
+		if enemy is Witch:
+			enemy.alive = false
+			break
+	var came := false
+	for i in 500:
+		came = came or manager._next_type() == Enemy.Type.BUFFER
+	check(came, "si cae una puede venir otra")
+
+
+## El hechizo sigue unos segundos afuera del círculo, y cada vez más.
+func test_witch_spell_lasts_outside() -> void:
+	var last := 0.0
+	for wave: int in [GameConfig.BUFFER_MIN_WAVE, 14, 60]:
+		var manager := create_manager()
+		manager.current_wave = wave
+		var witch: BufferZombie = manager.create(Enemy.Type.BUFFER, CENTER)
+		var ally := FastZombie.new(CENTER)
+		manager.add_enemy(ally)
+		witch.allies = manager.enemies
+		witch._buff_allies()
+		ally.position = CENTER + Vector2(800, 0)
+		var time := 0.0
+		while ally.is_buffed() and time < 20.0:
+			ally.update_buff(FRAME)
+			time += FRAME
+		check(time > last + 0.5, "oleada %d: dura %.1f s" % [wave, time])
+		if wave == GameConfig.BUFFER_MIN_WAVE:
+			check_near(time, GameConfig.BUFFER_BUFF_DURATION, 0.05, "la primera")
+		last = time
+		witch.free()
+		manager.free()
+	check_near(last, GameConfig.BUFFER_DURATION_MAX, 0.05, "hasta su tope")
+
+
+## La mayor trae zombis con escudo y escupidores, más débiles, sin pasarse de su tope ni regalar experiencia.
+func test_great_summoner_brings_her_own() -> void:
+	var manager := create_manager()
+	manager.current_wave = 14
+	manager.max_enemies = 100
+	var great: SummonerZombie = manager.create(Enemy.Type.SUMMONER, CENTER)
+	var common_health := great.max_health
+	great.mutate()
+	manager.add_enemy(great)
+	check(great.max_health > common_health and great.size > GameConfig.SUMMONER_SIZE and great.xp > GameConfig.XP_SUMMONER and great.skin != SummonerZombie.SKIN,
+			"más grande, más dura, de otro color y con mejor premio")
+	var kinds := {}
+	var armored := manager.create(Enemy.Type.ARMORED, CENTER)
+	var spitter := manager.create(Enemy.Type.SPITTER, CENTER)
+	var run := func(seconds: float) -> void:
+		for i in roundi(seconds / FRAME):
+			manager.step(FRAME, CENTER + Vector2(400, 0))
+	run.call(GameConfig.GREAT_SUMMONER_TIME - 0.1)
+	check_equal(manager.enemies.size(), 1, "todavía está cargando")
+	run.call(0.2)
+	check_equal(manager.enemies.size(), 1 + GameConfig.GREAT_SUMMONER_BROOD, "la primera tanda")
+	for i in 12:
+		run.call(GameConfig.GREAT_SUMMONER_TIME + 0.1)
+		check(manager.enemies.size() <= 1 + GameConfig.GREAT_SUMMONER_MAX_BROOD, "no pasa de su tope")
+		for enemy in manager.enemies.duplicate():
+			if enemy == great:
+				continue
+			kinds[enemy.type] = true
+			var model: Enemy = armored if enemy is ArmoredZombie else spitter
+			check(enemy.type == model.type and enemy.max_health < model.max_health * 0.6 and enemy.damage < model.damage and enemy.xp * 5 < model.xp,
+					"%s: débil y casi sin experiencia" % Enemy.NAMES[enemy.type])
+			check(not enemy is ArmoredZombie or (enemy.max_shield < armored.max_shield * 0.5 and enemy.shield_level == 0), "con el escudo más simple")
+			enemy.alive = false
+	check_equal(kinds.size(), 2, "de los dos tipos")
+	run.call(0.1)
+	manager.max_enemies = 2
+	run.call(GameConfig.GREAT_SUMMONER_TIME * 3.0)
+	check(manager.enemies.size() <= 2, "ni del máximo del mapa")
+	armored.free()
+	spitter.free()
+
+
+## Sale de vez en cuando en lugar de una común, desde su oleada, y nunca dos a la vez.
+func test_great_summoners_are_rarer() -> void:
+	for wave: int in [GameConfig.GREAT_SUMMONER_MIN_WAVE - 1, GameConfig.GREAT_SUMMONER_MIN_WAVE + 1]:
+		var manager := create_manager()
+		manager.current_wave = wave
+		manager._boss_spawned = true
+		var most := 0
+		for i in 1500:
+			manager._spawn_next()
+			var greats := 0
+			for enemy in manager.enemies:
+				greats += int(enemy is SummonerZombie and enemy.is_variant)
+			most = maxi(most, greats)
+			# Las que no son mayores caen, para que vengan más
+			for enemy in manager.enemies.duplicate():
+				if not enemy is SummonerZombie or not enemy.is_variant:
+					manager.enemies.erase(enemy)
+					enemy.free()
+		check_equal(most, 1 if wave >= GameConfig.GREAT_SUMMONER_MIN_WAVE else 0, "en la oleada %d" % wave)
+		manager.free()
+
+
+func test_great_summoner_is_announced() -> void:
+	var manager := create_manager()
+	var count := [0, 0]
+	manager.summoner_seen.connect(func() -> void: count[0] += 1)
+	manager.great_summoner_seen.connect(func() -> void: count[1] += 1)
+	Enemy.view = Rect2(Vector2.ZERO, Arena.size)
+	for i in 2:
+		var great := SummonerZombie.new(CENTER)
+		great.mutate()
+		manager.add_enemy(great)
+		for j in 20:
+			manager.step(FRAME, CENTER)
+	check_equal(count, [0, 1], "su propio cartel, una sola vez")
 
 
 ## Cada mini jefe marca su ataque: al que se queda le pega, y al que se corre no.
@@ -991,7 +1150,8 @@ func test_waves_bring_variants() -> void:
 				able += 1
 				changed += int(enemy.is_variant)
 			else:
-				check(not enemy.is_variant, "todavía no le toca")
+				# La invocadora tiene su propia prueba
+				check(not enemy.is_variant or enemy is SummonerZombie, "todavía no le toca")
 			manager.enemies.clear()
 			enemy.free()
 		if able > 0:

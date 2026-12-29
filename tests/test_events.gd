@@ -142,6 +142,46 @@ func test_stampede_and_supplies() -> void:
 	check(not game.events.has_supplies(), "hasta que se juntan")
 
 
+## Los enjambres traen lo que dicen: el común, algunos escupidores; la muralla, pocos zombis con escudo y más débiles.
+func test_swarms_bring_what_they_say() -> void:
+	for wave: int in [GameConfig.SPITTER_MIN_WAVE - 1, 12]:
+		var game := _quiet_game()
+		game.enemies.current_wave = wave
+		game.enemies.send_stampede(40)
+		var spitters := 0
+		for enemy in game.enemies._pending:
+			spitters += int(enemy.type == Enemy.Type.SPITTER)
+			check(enemy.type in [Enemy.Type.SPITTER, Enemy.Type.FAST] and enemy.xp == GameConfig.XP_FAST_ZOMBIE, "deja lo mismo que un rápido")
+		check_equal(spitters, 0 if wave < GameConfig.SPITTER_MIN_WAVE else 40 / GameConfig.EVENT_STAMPEDE_SPITTER_EVERY, "escupidores en la oleada %d" % wave)
+	var game := _quiet_game()
+	game.enemies.current_wave = 12
+	var model: ArmoredZombie = game.enemies.create(Enemy.Type.ARMORED, Vector2.ZERO)
+	game.events.start(EventManager.Kind.SHIELDS)
+	check_equal(game.enemies._pending.size(), GameConfig.EVENT_SHIELDS_COUNT, "la primera fila")
+	for i in ceili(GameConfig.EVENT_SHIELDS_GAP * GameConfig.EVENT_SHIELDS_GROUPS * 60.0) + 5:
+		game.events.step(FRAME, false)
+	check_equal(game.enemies._pending.size(), GameConfig.EVENT_SHIELDS_COUNT * GameConfig.EVENT_SHIELDS_GROUPS, "y después las demás")
+	for enemy: ArmoredZombie in game.enemies._pending:
+		check(enemy.max_health < model.max_health and enemy.max_shield < model.max_shield * 0.6 and enemy.damage < model.damage and enemy.xp < model.xp, "más débiles")
+	for i in GameConfig.EVENT_SHIELDS_COUNT - 1:
+		check_near(game.enemies._pending[i].position.distance_to(game.enemies._pending[i + 1].position), GameConfig.EVENT_SHIELDS_SPREAD, 20.0, "en fila")
+	check_equal(game.events.experience(), 1.0, "sin experiencia de más")
+	model.free()
+
+
+## Con el mapa lleno, la muralla espera su lugar sin pasarse del máximo.
+func test_shields_wait_for_room() -> void:
+	var game := _quiet_game()
+	game.enemies.current_wave = 12
+	game.enemies.max_enemies = 0
+	game.events.start(EventManager.Kind.SHIELDS)
+	game.events.step(FRAME, false)
+	check_equal(game.enemies._pending.size(), 0, "no entra ninguno")
+	game.enemies.max_enemies = 3
+	game.events.step(FRAME, false)
+	check_equal(game.enemies._pending.size(), 3, "entran los que caben")
+
+
 func test_supplies_are_guarded() -> void:
 	for i in 10:
 		var game := _quiet_game()
@@ -160,14 +200,17 @@ func test_supplies_are_guarded() -> void:
 	check_equal(full.enemies._pending.size(), 3, "sin pasarse del máximo")
 
 
-func test_hunt_waits_for_its_wave() -> void:
+func test_events_wait_for_their_wave() -> void:
 	var game := _quiet_game()
 	for wave: int in [GameConfig.EVENT_HUNT_MIN_WAVE - 1, GameConfig.EVENT_HUNT_MIN_WAVE]:
 		game.enemies.current_wave = wave
-		var seen := false
-		for i in 200:
-			seen = seen or game.events._pick() == EventManager.Kind.HUNT
-		check_equal(seen, wave >= GameConfig.EVENT_HUNT_MIN_WAVE, "en la oleada %d" % wave)
+		var seen := {}
+		game.events._last = EventManager.Kind.RUSH
+		for i in 300:
+			seen[game.events._pick()] = true
+		check_equal(seen.has(EventManager.Kind.HUNT), wave >= GameConfig.EVENT_HUNT_MIN_WAVE, "la cacería en la oleada %d" % wave)
+		check_equal(seen.has(EventManager.Kind.SHIELDS), wave >= GameConfig.EVENT_SHIELDS_MIN_WAVE, "la muralla en la oleada %d" % wave)
+		check(not seen.has(EventManager.Kind.RUSH) and seen.has(EventManager.Kind.FRENZY) and seen.has(EventManager.Kind.SUPPLIES), "los demás, menos el que acaba de pasar")
 
 
 func test_anger_does_not_heal() -> void:

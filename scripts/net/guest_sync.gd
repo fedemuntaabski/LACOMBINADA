@@ -378,8 +378,10 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 	var is_elite := code >= Enemy.FIRST_ELITE_CODE
 	var type := Enemy.ELITES[code - Enemy.FIRST_ELITE_CODE] if is_elite else code as Enemy.Type
 	var is_variant := header & Flag.VARIANT != 0 and not is_elite and type in Enemy.VARIANTS
-	if type == Enemy.Type.BUFFER and not is_elite and header & Flag.VARIANT:
+	if type == Enemy.Type.BUFFER and header & Flag.VARIANT:
 		type = Enemy.Type.SUMMONER
+		is_variant = is_elite
+		is_elite = false
 	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
 	if packet.broken or id == 0 or (known == null and not is_full):
 		return

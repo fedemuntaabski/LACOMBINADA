@@ -229,10 +229,13 @@ func _resize(factor: float) -> void:
 	_high_limit = Arena.size - _low_limit
 
 
-## Su tipo tal como viaja: los mini jefes van a continuación de los demás.
+## Su tipo tal como viaja: los mini jefes van a continuación de los demás. La invocadora mayor va como la bruja mini jefe
+## con Flag.VARIANT, igual que la común va como una bruja común.
 func type_code() -> int:
 	if is_elite:
 		return FIRST_ELITE_CODE + ELITES.find(type)
+	if type == Type.SUMMONER and is_variant:
+		return FIRST_ELITE_CODE + ELITES.find(Type.BUFFER)
 	return Type.BUFFER if type == Type.SUMMONER else type
 
 
@@ -259,7 +262,7 @@ func hit_from(amount: float, _way: Vector2, _pierces := false) -> bool:
 func apply_buff(speed_bonus: float, damage_bonus: float, duration: float) -> void:
 	# La bruja lo renueva varias veces por segundo: si ya lo tenía, solo dura más
 	if _buff_timer > 0.0 and _speed_boost == 1.0 + speed_bonus and _damage_boost == 1.0 + damage_bonus:
-		_buff_timer = duration
+		_buff_timer = maxf(_buff_timer, duration)
 		return
 	_speed_boost = 1.0 + speed_bonus
 	_refresh_speed()

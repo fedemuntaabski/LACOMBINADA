@@ -16,6 +16,8 @@ signal won
 signal witch_seen
 ## Lo mismo con la invocadora.
 signal summoner_seen
+## Y con la mayor.
+signal great_summoner_seen
 ## La invocadora trajo una tanda.
 signal summoned(enemy: Enemy)
 ## Llegó un mini jefe, y marcó su ataque en el piso.
@@ -82,6 +84,7 @@ var _acid_puddles: Array[AcidPuddle] = []
 var _had_ground := false
 var _met_witch := false
 var _met_summoner := false
+var _met_great_summoner := false
 var _target := Vector2.ZERO
 ## Dónde están las camionetas en pie, cuando juegan varias.
 var _prey := PackedVector2Array()
@@ -210,7 +213,7 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.players = players
 	elif enemy is Witch:
 		enemy.allies = enemies
-		enemy.seen.connect(_on_witch_seen.bind(enemy.type))
+		enemy.seen.connect(_on_witch_seen.bind(enemy.type, enemy.is_variant))
 		if enemy is SummonerZombie:
 			enemy.brood_called.connect(_on_brood_called)
 	elif enemy is Boss:
@@ -237,8 +240,12 @@ func add_enemy(enemy: Enemy) -> void:
 		elite_arrived.emit(enemy)
 
 
-func _on_witch_seen(type: Enemy.Type) -> void:
-	if type == Enemy.Type.SUMMONER:
+func _on_witch_seen(type: Enemy.Type, is_great: bool) -> void:
+	if is_great:
+		if not _met_great_summoner:
+			_met_great_summoner = true
+			great_summoner_seen.emit()
+	elif type == Enemy.Type.SUMMONER:
 		if not _met_summoner:
 			_met_summoner = true
 			summoner_seen.emit()
@@ -282,17 +289,40 @@ func random_type(wave: int) -> Enemy.Type:
 	return weights.keys()[_random.rand_weighted(PackedFloat32Array(weights.values()))]
 
 
-## El que sigue en la oleada. Las invocadoras son raras: si ya hay demasiadas vivas, sale un rápido.
+## El que sigue en la oleada.
 func _next_type() -> Enemy.Type:
-	var type := random_type(current_wave)
-	if type != Enemy.Type.SUMMONER:
+	return _allowed(random_type(current_wave))
+
+
+## El mismo tipo, o un rápido si es una bruja y ya hay demasiadas vivas.
+func _allowed(type: Enemy.Type) -> Enemy.Type:
+	if type != Enemy.Type.BUFFER and type != Enemy.Type.SUMMONER:
 		return type
-	var alive := 0
+	var summoners := _count_alive(Enemy.Type.SUMMONER)
+	if summoners + _count_alive(Enemy.Type.BUFFER) >= GameConfig.WITCH_MAX_ALIVE \
+			or (type == Enemy.Type.SUMMONER and summoners >= GameConfig.SUMMONER_MAX_ALIVE):
+		return Enemy.Type.FAST
+	return type
+
+
+## Cuántos hay vivos de ese tipo, contando los que están por entrar.
+func _count_alive(type: Enemy.Type) -> int:
+	var count := 0
 	for enemy in enemies:
-		alive += int(enemy.type == Enemy.Type.SUMMONER)
+		count += int(enemy.type == type and enemy.alive)
 	for enemy in _pending:
-		alive += int(enemy.type == Enemy.Type.SUMMONER)
-	return type if alive < GameConfig.SUMMONER_MAX_ALIVE else Enemy.Type.FAST
+		count += int(enemy.type == type)
+	return count
+
+
+## Si la próxima invocadora puede salir mayor.
+func _great_can_come() -> bool:
+	if current_wave < GameConfig.GREAT_SUMMONER_MIN_WAVE:
+		return false
+	for enemy in enemies:
+		if enemy.type == Enemy.Type.SUMMONER and enemy.is_variant and enemy.alive:
+			return false
+	return true
 
 
 ## Si quedan tan pocos que puede venir la oleada siguiente. Las crías de una invocadora no cuentan: nacen sin parar.
@@ -384,12 +414,14 @@ func _spawn_next() -> void:
 		var index := Enemy.VARIANTS.find(enemy.type)
 		if index >= 0 and current_wave >= Enemy.VARIANT_WAVES[index] and _random.randf() < GameConfig.VARIANT_CHANCE:
 			enemy.mutate()
+		elif enemy.type == Enemy.Type.SUMMONER and _great_can_come() and _random.randf() < GameConfig.GREAT_SUMMONER_CHANCE:
+			enemy.mutate()
 		add_enemy(enemy)
 
 
 func _random_elite() -> Enemy.Type:
 	var index := _random.randi_range(0, Enemy.ELITES.size() - 1)
-	while current_wave < ELITE_WAVES[index]:
+	while current_wave < ELITE_WAVES[index] or _allowed(Enemy.ELITES[index]) != Enemy.ELITES[index]:
 		index = (index + 1) % Enemy.ELITES.size()
 	return Enemy.ELITES[index]
 
@@ -403,16 +435,40 @@ func create_elite(type: Enemy.Type, corner: Vector2) -> Enemy:
 ## Los zombis que llama un jefe llegan corriendo desde los bordes.
 func _on_help_called(count: int, type := Enemy.Type.FAST) -> void:
 	for i in mini(count, max_enemies - enemies.size()):
-		_pending.append(create(type, _random_edge_point()))
+		_pending.append(create(_allowed(type), _random_edge_point()))
 
 
-## Una tanda de la estampida: llegan todos juntos por el mismo lado, corriendo. Entran aunque el mapa ya esté cargado.
+## Una tanda de la estampida: llegan todos juntos por el mismo lado, corriendo, y algunos son escupidores. Entran aunque el
+## mapa ya esté cargado.
 func send_stampede(count: int) -> void:
 	var from := _random_edge_point()
 	for i in mini(roundi(count * crowd), maxi(max_enemies, GameConfig.COOP_MAX_ENEMIES) - enemies.size() - _pending.size()):
-		var enemy := create(Enemy.Type.FAST, from + Vector2(_random.randf_range(-190, 190), _random.randf_range(-190, 190)))
+		var spits := current_wave >= GameConfig.SPITTER_MIN_WAVE and (i + 1) % GameConfig.EVENT_STAMPEDE_SPITTER_EVERY == 0
+		var enemy := create(Enemy.Type.SPITTER if spits else Enemy.Type.FAST, from + Vector2(_random.randf_range(-190, 190), _random.randf_range(-190, 190)))
 		enemy.toughen(GameConfig.EVENT_STAMPEDE_HEALTH, 1.0)
+		enemy.xp = GameConfig.XP_FAST_ZOMBIE
 		_pending.append(enemy)
+
+
+## Una tanda de la muralla: una fila de zombis con escudo, más débiles, a lo largo de un borde. Devuelve si entró alguno.
+func send_shields(count: int) -> bool:
+	count = mini(roundi(count * crowd), max_enemies - enemies.size() - _pending.size())
+	if count <= 0:
+		return false
+	var middle := _random_edge_point()
+	var is_side := middle.x <= 0.0 or middle.x >= Arena.size.x
+	var row := Vector2.DOWN if is_side else Vector2.RIGHT
+	# Que la fila entre entera, aunque toque cerca de una esquina
+	var half := (count - 1) / 2.0 * GameConfig.EVENT_SHIELDS_SPREAD
+	var margin := row * (half + GameConfig.EVENT_SHIELDS_SPREAD)
+	middle = middle.clamp(margin, Arena.size - margin)
+	for i in count:
+		var place := middle + row * (i * GameConfig.EVENT_SHIELDS_SPREAD - half)
+		var enemy := create(Enemy.Type.ARMORED, place, Vector3(GameConfig.EVENT_SHIELDS_HEALTH, GameConfig.EVENT_SHIELDS_SPEED, GameConfig.EVENT_SHIELDS_DAMAGE))
+		enemy.position = enemy.clamped_to_world(place)
+		enemy.xp = GameConfig.EVENT_SHIELDS_XP
+		_pending.append(enemy)
+	return true
 
 
 ## Los que cuidan los suministros: aparecen alrededor, nunca encima de una camioneta.
@@ -500,8 +556,9 @@ func _gap(point: Vector2) -> float:
 	return point.distance_squared_to(player.position if player != null else _target)
 
 
-func create(type: Enemy.Type, corner: Vector2) -> Enemy:
-	var scales := Vector3(pow(GameConfig.WAVE_HEALTH_SCALING * wave_toughness, current_wave - 1),
+## `factor` cambia su vida, su velocidad y su daño. Los blindados que nacen más débiles traen el escudo más simple.
+func create(type: Enemy.Type, corner: Vector2, factor := Vector3.ONE) -> Enemy:
+	var scales := factor * Vector3(pow(GameConfig.WAVE_HEALTH_SCALING * wave_toughness, current_wave - 1),
 			pow(GameConfig.WAVE_SPEED_SCALING, current_wave - 1),
 			pow(GameConfig.WAVE_DAMAGE_SCALING, current_wave - 1))
 	match type:
@@ -520,7 +577,7 @@ func create(type: Enemy.Type, corner: Vector2) -> Enemy:
 		Enemy.Type.LEAPER:
 			return LeaperZombie.new(corner, scales)
 		Enemy.Type.ARMORED:
-			return ArmoredZombie.new(corner, scales, ArmoredZombie.level_for_wave(current_wave))
+			return ArmoredZombie.new(corner, scales, ArmoredZombie.level_for_wave(current_wave) if factor.x >= 1.0 else 0)
 		_:
 			return FastZombie.new(corner, scales)
 
@@ -630,9 +687,16 @@ func _on_brood_called(summoner: SummonerZombie, count: int) -> void:
 	if count <= 0:
 		return
 	for i in count:
-		var half := Vector2.ONE * GameConfig.FAST_ZOMBIE_SIZE / 2.0
-		var cub := FastZombie.new(summoner.position + SummonerZombie.brood_place(i) - half, summoner.brood_scales)
-		cub.xp = GameConfig.XP_SUMMONER_BROOD
+		var cub: Enemy
+		var place := summoner.position + SummonerZombie.brood_place(i, summoner.brood, summoner.reach)
+		if summoner.is_variant:
+			cub = create(Enemy.Type.ARMORED if _random.randf() < 0.5 else Enemy.Type.SPITTER, place,
+					Vector3(GameConfig.GREAT_SUMMONER_BROOD_HEALTH, 1.0, GameConfig.GREAT_SUMMONER_BROOD_DAMAGE))
+			cub.xp = GameConfig.XP_GREAT_SUMMONER_BROOD
+		else:
+			cub = FastZombie.new(place, summoner.brood_scales)
+			cub.xp = GameConfig.XP_SUMMONER_BROOD
+		cub.position = cub.clamped_to_world(place)
 		cub.summoner = summoner.get_instance_id()
 		_pending.append(cub)
 	summoner.start_over()
