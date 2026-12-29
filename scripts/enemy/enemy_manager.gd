@@ -8,6 +8,7 @@ signal acid_landed(index: int, center: Vector2)
 signal bomb_thrown(center: Vector2)
 signal volley_thrown(center: Vector2, angle: float, pattern: int)
 signal blast_set(kind: int, center: Vector2, fuse: float)
+signal special_started(center: Vector2, angle: float)
 signal leapt(enemy: Enemy, target: Vector2)
 ## Cayó la oleada final.
 signal won
@@ -197,6 +198,7 @@ func add_enemy(enemy: Enemy) -> void:
 	elif enemy is Boss:
 		enemy.help_called.connect(_on_help_called)
 		enemy.blast_set.connect(blast_set.emit)
+		enemy.special_started.connect(special_started.emit)
 		enemy.prey = players
 		enemy.kin_called.connect(_on_help_called.bind(Boss.KIN[enemy.type]))
 		if not enemy.mirrored:

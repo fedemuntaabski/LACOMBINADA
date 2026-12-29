@@ -85,6 +85,8 @@ var _banner_detail := ""
 var _banner_time := BANNER_TIME
 var _banner_left := 0.0
 var _announced_wave := 0
+## Ya se avisó que el jefe de ahora se transformó.
+var _announced_last := false
 var _defeat_time := 0.0
 
 
@@ -129,7 +131,7 @@ func _process(delta: float) -> void:
 	for weapon in weapons.weapons:
 		levels = levels * 64 + weapon.type * 100 + weapon.level
 	_texts_state = _refresh(_texts, _texts_state, hash(Vector4i(health * 10000 + int(player.max_health), player.level * 1000 + enemies.current_wave,
-			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 + enemies.boss.type * 100 + enemies.boss.rank if enemies.boss else 0))
+			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 + enemies.boss.type * 100 + enemies.boss.rank + int(enemies.boss.unleashed) * 50 if enemies.boss else 0))
 	var rematch := 0
 	if is_over and game != null and game.session != null:
 		rematch = game.session.ready_mask + (ceili(game.session.countdown) + 1) * 16 + game.session.crew.size() * 128
@@ -183,6 +185,10 @@ func _update_banner(delta: float) -> void:
 			announce("OLEADA FINAL", "Vienen los cuatro jefes, de a uno, y toda la horda: si la limpiás, ganás")
 		else:
 			announce("OLEADA %d%s" % [_announced_wave, " · JEFE" if is_boss else ""])
+	var is_last := enemies.boss != null and enemies.boss.unleashed
+	if is_last and not _announced_last:
+		announce(enemies.boss.title(), Boss.LAST_HINTS[enemies.boss.type])
+	_announced_last = is_last
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		_banner.visible = _banner_left > 0.0 and player.alive and not _is_won()

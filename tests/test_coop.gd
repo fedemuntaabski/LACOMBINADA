@@ -716,7 +716,7 @@ func test_bosses_travel() -> void:
 	for i in Boss.FIRST_WAVES.size() * 2:
 		# La primera vez, y la tercera con todos sus ataques
 		var wave: int = Boss.FIRST_WAVES.values()[i / 2] + i % 2 * 2 * GameConfig.BOSS_REPEAT_WAVES
-		_connect_crew(2)
+		_connect_crew(2, 0.06, 0.05 if i % 2 == 0 else 0.25)
 		_run(1.5)
 		_immortal()
 		var manager := _games[0].enemies
@@ -759,10 +759,11 @@ func test_bosses_travel() -> void:
 			check(manager.boss.is_guarded() and _games[1].enemies.boss.is_guarded(), "recién enfurecido, los dos ven que no recibe daño")
 			manager.boss._guard = 0.0
 			if manager.boss is ScrapperBoss:
-				manager.boss.take_damage(manager.boss.max_health * 0.25)
+				manager.boss.take_damage(manager.boss.max_health * 0.2)
 				_run(0.4)
 				check_equal(_games[1].enemies.boss._plates, ScrapperBoss.PLATES, "el invitado ve las chapas")
 				manager.boss.take_damage(1e9)
+		_check_last_phase(manager.boss)
 		manager.boss.take_damage(1e9)
 		for step in 16:  # la experiencia de un jefe alcanza para muchos niveles, y en cada uno la partida se frena
 			_run(0.5)
@@ -773,6 +774,43 @@ func test_bosses_travel() -> void:
 			_sessions[slot].free()
 		_games.clear()
 		_sessions.clear()
+
+
+## El invitado ve la transformación y cada último ataque en el mismo lugar, y no se lastima por su cuenta.
+func _check_last_phase(boss: Boss) -> void:
+	_run(0.3)
+	_pick_everything()
+	for truck in _games[1].trucks:
+		truck.weapons.weapons.clear()
+	for truck in _games[0].trucks:
+		truck.weapons.weapons.clear()  # que las balas no lo maten en el medio
+	while not boss.unleashed:
+		boss._guard = 0.0
+		boss.take_damage(1e9)
+	var mirror := _games[1].enemies.boss
+	_run(0.4)
+	check(mirror.unleashed and mirror.is_guarded(), "%s: el invitado ve que se transforma" % boss.title())
+	check_equal(mirror.title(), boss.title(), "y su nombre nuevo")
+	_run(1.5)
+	_pick_everything()
+	var seen := 0
+	var sheets := 0
+	var away := 0.0
+	for step in 50:
+		_run(0.1, _circles)
+		_pick_everything()
+		if boss.special_time < 0.3 or mirror.special_time < 0.0:
+			continue  # recién empieza: la noticia está en viaje
+		seen += 1
+		check(mirror.special_center.distance_to(boss.special_center) < 1.0, "empieza en el mismo lugar")
+		check(absf(angle_difference(mirror.special_angle, boss.special_angle)) < 0.001, "y hacia el mismo lado")
+		check(absf(mirror.special_time - boss.special_time) < 0.12, "a la vez: %.2f y %.2f" % [mirror.special_time, boss.special_time])
+		away = maxf(away, mirror.position.distance_to(boss.position) if boss is not StalkerBoss else 0.0)
+		for blast in mirror.blasts:
+			sheets += int(blast.kind == Boss.Blast.Kind.SHEET)
+	check(seen > 12, "%s: el invitado ve su último ataque: %d" % [boss.title(), seen])
+	check(away < 110.0, "%s: y dónde está: a %.0f píxeles" % [boss.title(), away])
+	check_equal(sheets > 0, boss is ScrapperBoss, "las chapas que caen")
 
 
 func test_garbage_does_not_break_anything() -> void:

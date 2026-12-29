@@ -4,7 +4,7 @@ extends RefCounted
 
 ## Lo que avisa el anfitrión y no se puede perder, en orden.
 enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE, PICKED, RESUME, LEFT, OVER, LEAPT, MISSION_STARTED, MISSION_FINISHED, VOLLEY,
-		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, HUNT_ENDED }
+		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, HUNT_ENDED, SPECIAL }
 ## Qué le pasa a cada zombi, en los cuatro bits que sobran del tipo. La vida viaja solo si está lastimado.
 ## VARIANT es el mismo bit que DYING: los que tienen variante mueren en el acto y nunca viajan muriéndose.
 enum Flag { CHILLED = 16, BURNING = 32, DYING = 64, VARIANT = 64, WOUNDED = 128 }

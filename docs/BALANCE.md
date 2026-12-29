@@ -4,6 +4,39 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Los jefes se transforman en el último cuarto (29 de diciembre de 2026)
+
+Fede pidió una tercera evolución de los jefes, con ataques nuevos: en los primeros niveles caían muy fácil. No se tocó la vida ni el daño que ya tenían.
+
+- **Tercera fase:** con el 25 % de la vida (`BOSS_LAST_HEALTH`), en todas las visitas. Se queda quieto 1,5 segundos sin recibir daño, cambia de color, tamaño y nombre, y estrena un ataque que repite 4 segundos después de terminarlo.
+- **Ningún golpe se saltea una fase**, tampoco la primera vez que viene. Antes eso valía recién desde la segunda, y solo para la furia. En la primera visita, enfurecerse sigue sin dar un momento sin daño.
+
+| Jefe | Ataque nuevo | Daño | Cómo se esquiva |
+|---|---|---|---|
+| Aplastador desatado | Muestra un recorrido de 2700 píxeles y lo corre rebotando en los bordes | 22 cada pasada | Salir de la franja. Avisa 1,2 s |
+| Acechador dividido | Cinco lo rodean y cruza uno solo; tres veces seguidas | 18 | El verdadero se delata en rojo 0,7 s antes |
+| Infectador desbordado | Tres chorros de ácido giran 4 segundos a su alrededor | 13 cada toque | Girar con ellos o pasar por el hueco. Avisa 1,1 s |
+| Chatarrero imantado | Arrastra 2,8 segundos mientras caen chapas, y revienta | 10 cada chapa, 22 el estallido | Salir del círculo: arrastra a 80 y el vehículo más lento anda a 162 |
+
+Como referencia, la embestida del Aplastador pega 26 y el salto del Acechador, 22. Al vehículo que se queda quieto, un ataque entero no le saca más de tres cuartos de la vida (lo controla una prueba).
+
+**Pasan de la tercera visita a la segunda**, porque la tercera solo se ve en la oleada final: las grietas del Aplastador, las sombras del Acechador y las esporas del Infectador, estas solo cuando está furioso. Las chapas nuevas del Chatarrero quedan en la tercera: son más vida, y eso no se quería tocar.
+
+Medido con 40 partidas de a dos, vehículos mezclados y conductor normal, contra la versión anterior y con las mismas semillas:
+
+| Oleada | Dura el jefe | Le ganan | Peleas antes / ahora |
+|---|---|---|---|
+| 5 | 30 → 34 s | 100 % → 100 % | 40 / 40 |
+| 8 | 33 → 39 s | 95 % → 85 % | 39 / 40 |
+| 10 | 49 → 64 s | 86 % → 73 % | 36 / 33 |
+| 13 | 53 → 67 s | 83 % → 62 % | 24 / 24 |
+| 15 | 31 → 37 s | 100 % → 85 % | 17 / 13 |
+| 18 | 40 → 45 s | 93 % → 80 % | 14 / 10 |
+
+Oleada promedio: 14,6 → 13,4. La diferencia es de −1,2, con un margen de −2,9 a +0,3: puede ser suerte. Desde la 20 hay diez peleas o menos y no se puede decir nada. Todos los jefes apuntan a más difíciles; el de la 5 sigue cayendo siempre.
+
+Con el imán de 3,4 segundos y 190 de radio y los chorros de 5 segundos, lo primero que se probó, el Chatarrero duraba 74 segundos y le ganaba el 56 %. Se acortaron para que la pelea no se estirara.
+
 ## Armas, vehículos y jefes medidos con el simulador nuevo (29 de diciembre de 2026)
 
 Fede contó que dos personas con experiencia llegaron juntas solo a la oleada 10. Todo se midió con equipos de dos, vehículos mezclados y el conductor normal.

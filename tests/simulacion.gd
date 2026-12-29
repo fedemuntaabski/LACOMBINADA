@@ -425,7 +425,7 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 				score -= _acid_danger(game.enemies, next, ahead) * 2.5
 				score -= _lightning_danger(game.events, next) * 2.0
 				if game.enemies.boss != null:
-					score -= _boss_danger(game.enemies.boss, here, next) * 5.0
+					score -= _boss_danger(game.enemies.boss, here, next, ahead) * 5.0
 		if score > best_score:
 			best_score = score
 			best = direction.round() if i < 8 else direction
@@ -470,8 +470,11 @@ func _leap_danger(leaper: LeaperZombie, next: Vector2) -> float:
 
 
 ## Los ataques que el jefe está avisando: la franja de la embestida, el círculo del terremoto y las bombas.
-func _boss_danger(boss: Boss, now: Vector2, next: Vector2) -> float:
+func _boss_danger(boss: Boss, now: Vector2, next: Vector2, ahead: float) -> float:
 	var danger := 0.0
+	# Se pregunta por su nombre: así también se puede jugar una versión vieja, que no lo tiene
+	if boss.has_method(&"threatens") and boss.call(&"threatens", next, ahead, 25.0):
+		danger += 1.0
 	for blast in boss.blasts:
 		var distance := next.distance_to(blast.position)
 		if distance < blast.radius + 25.0 and distance > blast.inner - 25.0:

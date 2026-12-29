@@ -86,7 +86,9 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Survival analysis** (*Kaplan-Meier*) | Qué parte sigue viva después de cada oleada, y dónde se pierde más | `simular` y `docs/SIMULADOR.md` |
 | **Service worker** | Programa chico que guarda el juego en el navegador, para no bajarlo de nuevo | `web/guardado.js` |
 | **Racing** | Descartar rápido a los candidatos malos y probar más a los buenos | Las rondas de `buscar` |
-| **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los cuatro se enfurecen a la mitad |
+| **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los cuatro se enfurecen a la mitad y se transforman en el último cuarto (`BOSS_LAST_HEALTH`) |
+| **Invulnerability window** | Un momento en que no se lo puede lastimar | Mientras se transforma (`BOSS_LAST_GUARD`) |
+| **Phase skip** | Bajarlo de un golpe y no ver una parte de la pelea | Ya no pasa: cada golpe frena en la fase que sigue |
 | **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, `INFECTOR_HELP_COUNT` |
 | **Status effect** | Un efecto que queda un rato en el enemigo | Congelado y en llamas |
 | **Chain lightning** | Un rayo que salta de un enemigo a otro | Batería de alto voltaje |
