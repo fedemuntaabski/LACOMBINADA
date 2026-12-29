@@ -9,6 +9,8 @@ extends Node
 
 const DT := 1.0 / 60.0
 const MAX_TIME := 2400.0
+## Al medir un solo evento, cada cuánto se repite: siempre igual, para comparar versiones.
+const EVENT_GAP := 42.0
 ## - delay, delay_spread: segundos entre ver algo y mover la mano, y cuánto varía de una vez a otra.
 ## - period: cada cuánto vuelve a decidir hacia dónde ir.
 ## - attention: a cuántos zombis sigue uno por uno. Los demás los ve como un bulto de cada lado.
@@ -197,7 +199,7 @@ func _play(job: Dictionary) -> Dictionary:
 			if game.events.current == EventManager.NONE:
 				event_wait -= DT
 				if event_wait <= 0.0 and only_event >= 0:
-					event_wait = GameConfig.EVENT_WAIT + GameConfig.EVENT_WAIT_EXTRA / 2.0
+					event_wait = EVENT_GAP
 					game.events.start(only_event as EventManager.Kind)
 		for pilot in _pilots:
 			_drive(game, pilot, time)
