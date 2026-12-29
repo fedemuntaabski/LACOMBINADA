@@ -4,6 +4,33 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## El blindado se cura aplastando (29 de diciembre de 2026)
+
+Fede probó los cuatro vehículos y el blindado le pareció el peor: todas sus mejoras empujan a chocar, pero no había forma de curarse. También pidió que el tanque dure 55 segundos.
+
+- **Aplastar cura:** cada zombi que muere atropellado de frente le devuelve 3 de vida (`ARMORED_RAM_REPAIR`) y no llega a morderlo. Se ve un destello y un número verde.
+- **Tiene un tope:** dos zombis juntos, y después uno cada 2,5 segundos (`ARMORED_RAM_REPAIR_BURST` y `_RATE`). Los que sobran mueren igual, pero muerden la mitad, como antes.
+- **Atropellar mata:** su golpe es de 42 (antes 22, que es lo que sigue pegando el paragolpes en los demás vehículos). Mata de una al rápido y al explosivo en cualquier oleada, porque crece igual que la vida de ellos. Con la Topadora, a todos los livianos. Al lento, a los que tienen escudo y a los mini jefes no los mata de una, y muerden la mitad. A los jefes no les hace nada y pegan entero.
+- **Trituradora en lugar de Acero doble:** cada aplastado cura 6. Acero doble era la única de las tres que no tenía que ver con chocar: solo frenaba un poco más y no se notaba al jugar.
+- **Vida 165** (antes 180): con 180 el experto llegaba a 16,9. Sigue siendo el que más tiene.
+- **Tanque:** 137,5 litros (antes 125), 55 segundos.
+
+**Resultado**, 30 partidas con el experto solo: de 10,4 oleadas (8,8 a 12,5) a **15,7** (13,0 a 18,4). Gana el 23 %, antes el 7 %. La moto estaba en 14,8 y la camioneta en 12,1, medidas antes de los demás cambios del día.
+
+El conductor aprendió a chocar: con el blindado va a buscar a los que puede aplastar de un golpe, más cuanto más golpeado está. Con los demás vehículos maneja igual que antes. Apunta mejor que una persona, así que el número exagera algo lo que se gana chocando. Parte de la mejora viene de eso y no se separó.
+
+Lo que se probó y no quedó, 30 partidas cada una:
+
+| Golpe | Cura | Tope | Vida | Oleada promedio |
+|---:|---:|---|---:|---:|
+| 60 | 3 | 9 por segundo | 180 | 23,5 |
+| 60 | 1 | 3 por segundo | 180 | 19,6 |
+| 56 | 2 | uno por segundo | 180 | 14,8 |
+| 56 | 3 | dos juntos, uno cada 2,5 s | 180 | 18,7 |
+| 42 | 3 | dos juntos, uno cada 2,5 s | 180 | 16,9 |
+
+Con uno por segundo el número daba bien, pero meterse en un grupo salía a pérdida. Lo que más pesa es que el aplastado no muerda, más que cuánto cura. Si queda flojo, lo primero para tocar es `ARMORED_RAM_REPAIR_BURST`; si queda fuerte, `ARMORED_RAM_DAMAGE`. No se midió en equipo.
+
 ## Tanque y velocidad de cada vehículo (29 de diciembre de 2026)
 
 Fede pidió que la moto no dure lo mismo que el auto con el tanque lleno, y que el auto y la camioneta vayan más lento: si no, nadie elegiría la moto.

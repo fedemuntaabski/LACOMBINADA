@@ -14,6 +14,11 @@ const RED_SHELL := Color(0.66, 0.16, 0.12)
 const DUST := Color(0.5, 0.44, 0.36, 0.55)
 const FUMES := Color(0.42, 0.72, 0.2, 0.42)
 const ACID := Color(0.36, 0.6, 0.1)
+const REPAIR := Color(0.45, 1.0, 0.4)
+## El número verde de la vida recuperada: cuánto dura, cuánto sube y hasta cuándo se le suma lo que sigue llegando.
+const TALLY_TIME := 0.9
+const TALLY_RISE := 46.0
+const TALLY_JOIN := 0.35
 const MAX_SHAKE := 9.0
 ## Hasta dónde llevan el temblor las explosiones, por más seguidas que vengan.
 const MAX_EXPLOSION_SHAKE := 4.0
@@ -31,12 +36,17 @@ var _pool := ParticlePool.new(900)
 var _light_lives := PackedFloat32Array()
 var _next_light := 0
 var _flame_timer := 0.0
+## Los números verdes: lugar (x, y), cuánto dicen (z) y hace cuánto salieron (w), del más viejo al más nuevo.
+var _tallies := PackedVector4Array()
+var _tally_layer := Node2D.new()
 
 
 func _init() -> void:
 	lights.resize(LIGHTS)
 	_light_lives.resize(LIGHTS)
 	add_child(_pool)
+	_tally_layer.draw.connect(_draw_tallies)
+	add_child(_tally_layer)
 
 
 func step(delta: float) -> void:
@@ -47,6 +57,12 @@ func step(delta: float) -> void:
 	for i in LIGHTS:
 		if lights[i].w > 0.0:
 			lights[i].w = maxf(0.0, lights[i].w - delta / _light_lives[i])
+	if not _tallies.is_empty():
+		for i in _tallies.size():
+			_tallies[i].w += delta
+		if _tallies[0].w >= TALLY_TIME:
+			_tallies.remove_at(0)
+		_tally_layer.queue_redraw()
 
 
 func set_ambient(color: Color) -> void:
@@ -55,7 +71,7 @@ func set_ambient(color: Color) -> void:
 
 ## Cuántas cosas siguen en pantalla: 0 si no hay nada que dibujar.
 func is_idle() -> bool:
-	return _pool.is_idle()
+	return _pool.is_idle() and _tallies.is_empty()
 
 
 func shake_offset() -> Vector2:
@@ -266,6 +282,31 @@ func ram(center: Vector2, angle: float, blood: Color) -> void:
 	for i in 3:
 		hit(center, angle, blood)
 	add_shake(1.1)
+
+
+## El blindado se arregla con lo que aplastó. Los que caen casi juntos van en un solo número.
+func salvage(center: Vector2, amount: int) -> void:
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-40, 40), randf_range(-40, 40)), Vector2(0, -70), Vector2(26, 5),
+				randf_range(0.4, 0.7), REPAIR)
+	for i in _tallies.size():
+		if _tallies[i].w < TALLY_JOIN and Vector2(_tallies[i].x, _tallies[i].y).distance_squared_to(center) < 120.0 * 120.0:
+			_tallies[i].z += amount
+			return
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(210, 150), 0.3, Color(REPAIR, 0.55))
+	_tallies.append(Vector4(center.x, center.y, amount, 0.0))
+
+
+func _draw_tallies() -> void:
+	for tally in _tallies:
+		var age := tally.w / TALLY_TIME
+		# Nace grande y se acomoda; al final se apaga
+		var size := roundi(lerpf(40.0, 30.0, minf(1.0, age * 5.0)))
+		var fade := minf(1.0, (1.0 - age) * 3.0)
+		var text := "+%d" % int(tally.z)
+		var place := Vector2(tally.x - Fonts.plate.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0, tally.y - 74.0 - TALLY_RISE * ease(age, 0.5))
+		_tally_layer.draw_string_outline(Fonts.plate, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0, 0, 0, 0.85 * fade))
+		_tally_layer.draw_string(Fonts.plate, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(REPAIR, fade))
 
 
 ## La llamarada del nitro.

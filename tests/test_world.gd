@@ -111,17 +111,13 @@ func test_vehicles_are_different_and_fit() -> void:
 	check_equal(weapons.size(), Vehicle.ALL.size(), "cada uno sale con otra arma")
 
 
-func test_double_plating_stops_more() -> void:
+func test_reactive_plate_looks_before_the_armor() -> void:
 	var player := create_player(CENTER)
 	player.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
-	player.add_special(UpgradeOption.Type.VEHICLE_PLATING)
-	player.damage(20.0)
-	check_near(player.max_health - player.health, 20.0 * (1.0 - GameConfig.ARMORED_ARMOR - GameConfig.PLATING_ARMOR), 0.01, "el acero doble")
-	# Un golpe de 6 llega como 3,3: igual es un golpe y la chapa reactiva lo frena
-	var before := player.health
 	player.add_special(UpgradeOption.Type.VEHICLE_SHIELD)
+	# Un golpe de 6 llega como 4,8: igual es un golpe y la chapa reactiva lo frena
 	player.damage(6.0)
-	check_equal(player.health, before, "la chapa reactiva mira el golpe antes del blindaje")
+	check_equal(player.health, player.max_health, "la chapa reactiva mira el golpe antes del blindaje")
 
 
 func test_station_is_built_then_breaks_when_empty() -> void:

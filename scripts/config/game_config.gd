@@ -63,13 +63,21 @@ const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
 ## Vida del blindado
-const ARMORED_HEALTH := 180.0
+const ARMORED_HEALTH := 165.0
 ## Qué parte de cada golpe frena la chapa del blindado (0.2 = 20 %)
 const ARMORED_ARMOR := 0.20
 ## Cuánto más lejos llega el arma con la que sale el blindado (1.3 = 30 % más): es tan largo que la llama común casi no pasa de su trompa
 const ARMORED_WEAPON_REACH := 1.3
+## Blindado: daño al atropellar de frente, en vez de BUMPER_DAMAGE (crece con las oleadas). Mata de un golpe al rápido y al explosivo, y con la Topadora a todos los livianos
+const ARMORED_RAM_DAMAGE := 42.0
+## Blindado: vida que recupera con cada zombi que muere atropellado
+const ARMORED_RAM_REPAIR := 3.0
+## Blindado: lo más que recupera así por segundo, si aplasta sin parar. Pasado el tope, los aplastados también lo muerden
+const ARMORED_RAM_REPAIR_RATE := 1.2
+## Blindado: a cuántos puede aplastar juntos antes de llegar a ese tope
+const ARMORED_RAM_REPAIR_BURST := 2
 ## Tanque del blindado
-const ARMORED_FUEL := 125.0
+const ARMORED_FUEL := 137.5
 ## Velocidad del blindado
 const ARMORED_SPEED := 170.0
 ## Combustible que gasta el blindado, comparado con la camioneta
@@ -664,8 +672,8 @@ const BURST_ARMOR_COOLDOWN := 4.0
 const BULLDOZER_DAMAGE := 1.8
 ## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.3 = 30 %)
 const BULLDOZER_PROTECTION := 0.3
-## Blindado, Acero doble: cuánto se suma a la parte de cada golpe que frena la chapa (0.15 = 15 %)
-const PLATING_ARMOR := 0.15
+## Blindado, Trituradora: cuántas veces más cura aplastar zombis, también en el tope
+const GRINDER_REPAIR := 2.0
 
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 

@@ -373,6 +373,26 @@ func test_own_reactions_travel() -> void:
 	check_equal(_games[1].player.reactions, 1, "el invitado ve reventar su coraza una vez")
 
 
+## El blindado del invitado se cura en el anfitrión, y el número verde le sale a él. Más de 32: la cuenta da la vuelta.
+func test_crushing_repair_travels() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_games[0].enemies.spawn_enabled = false
+	_games[0].enemies.clear_all()
+	for game in _games:
+		game.truck_at(1).player.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
+	var original := _games[0].truck_at(1).player
+	original.health = 40.0
+	for i in 15:
+		original.salvage()
+		_run(2.6)
+	var healed := GameConfig.ARMORED_RAM_REPAIR * 15.0
+	check_near(original.health, 40.0 + healed, 0.01, "se cura")
+	check_near(_games[1].player.health, original.health, 0.1, "al invitado le llega")
+	check_equal(int(_games[1].player.salvaged), int(healed), "y ve cada punto que recuperó")
+	check_equal(_games[1]._gear._salvaged, int(healed), "en el número verde")
+
+
 func test_victory_travels() -> void:
 	_connect_crew(3)
 	_run(1.5)

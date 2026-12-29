@@ -18,7 +18,7 @@ func _ready() -> void:
 		"menu": _screen.bind(MainMenu), "vehiculos": _vehicles.bind(Vehicle.Type.PICKUP), "vehiculos_auto": _vehicles.bind(Vehicle.Type.CAR), "vehiculos_moto": _vehicles.bind(Vehicle.Type.MOTORCYCLE), "vehiculos_blindado": _vehicles.bind(Vehicle.Type.ARMORED), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
 		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "muralla": _shields, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "estampido": _boom, "propias_auto": _own.bind(Vehicle.Type.CAR),
-		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
+		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED), "aplastar": _crush,
 		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "invocadora_mayor": _great_summoner, "brujas": _coven, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
 		"minijefe_corre": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 74), "minijefe_escupe": _elite_strikes.bind(Enemy.Type.BROOD_CARRIER, Vector2(340, -90), 54),
 		"minijefe_maldice": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 50), "minijefe_revienta": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 73),
@@ -262,6 +262,19 @@ func _own(type: Vehicle.Type) -> Game:
 	return game
 
 
+## El blindado se lleva puestos a unos cuantos y se cura: el número verde.
+func _crush() -> Game:
+	var game := _game(NOON, 7)
+	game.player.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
+	game.player.add_special(UpgradeOption.Type.VEHICLE_GRINDER)
+	game.player.god_mode = false
+	game.player.health = 90.0
+	for i in 9:
+		_add(game, Enemy.Type.FAST, game.player.position + Vector2(100 + i % 5 * 42, -44 + i % 3 * 40), 30.0)
+	_run(game, 24, Vector2.RIGHT)
+	return game
+
+
 ## La onda del auto a mitad de camino, con el doble escape.
 func _boom() -> Game:
 	var game := _own(Vehicle.Type.CAR)
@@ -276,7 +289,7 @@ func _boom() -> Game:
 func _own_cards() -> Game:
 	var game := _battle(NOON)
 	var cards: Array[UpgradeOption] = []
-	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_AIR_INTAKE, UpgradeOption.Type.VEHICLE_CHAINS, UpgradeOption.Type.VEHICLE_PLATING]:
+	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_AIR_INTAKE, UpgradeOption.Type.VEHICLE_CHAINS, UpgradeOption.Type.VEHICLE_GRINDER]:
 		cards.append(UpgradeOption.new(type, UpgradeOption.OWN_SPECIALS[type][0], UpgradeOption.OWN_SPECIALS[type][1]))
 	game.upgrade_menu.open(cards, 4)
 	return game

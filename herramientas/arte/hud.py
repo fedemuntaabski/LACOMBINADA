@@ -201,8 +201,8 @@ PROPIAS = (
     ("  B   B   B   ", "  B   B   B   ", " BBB BBB BBB  ", "  B   B   B   ", "              ", " LLLLLLLLLLL  ", " LkkkkkkkkkG  ", " LGkGkGkGkGG  ", "  GGGGGGGGg   ", "   GGrrrGg    ", "    gRRRg     ", "    gROYg     ", "     ggg      "),
     # Moto: cadenas
     (" LLLL         ", "LG  LG        ", "L    L        ", "LG  LLLLL     ", " LLLLG  LG    ", "    L    L    ", "    LG  LLLLL ", "     LLLLG  LG", "        L    L", "        LG  LG", "         LLLL "),
-    # Blindado: acero doble, dos chapas encimadas
-    ("  LLLLLLLL    ", " LGGGGGGGGg   ", " LGkGGGGkGg   ", " LGGLLLLLLLL  ", " LGLBBBBBBBBg ", " LGLBkBBBBkBg ", " LGLBBWWBBBBg ", " LGLBBWBBBBBg ", " LkLBBBBBBBBg ", " LGLBkBBBBkBg ", "  gLBBBBBBBBg ", "    gggggggg  "),
+    # Blindado: trituradora, dos rodillos con dientes y la cruz de lo que cura
+    ("     vVVv     ", "     VWWV     ", "  vVVVWWVVVv  ", "  VWWWWWWWWV  ", "  vVVVWWVVVv  ", "     VWWV     ", "     vVVv     ", " L  L  L  L  L", "LGGLGGLGGLGGLG", "gGGgGGgGGgGGgG", " L  L  L  L  L", "LGGLGGLGGLGGLG", "gggggggggggggg"),
 )
 # En el orden de Weapon.Type
 ESPECIALES = (

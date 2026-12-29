@@ -50,7 +50,10 @@ static func tank_text(vehicle: Vehicle) -> String:
 ## Lo que ya tiene puesto al salir: una mejora, o que dispara más seguido. Null si no trae nada.
 static func factory(vehicle: Vehicle) -> Entry:
 	if vehicle.special != Vehicle.NO_SPECIAL:
-		return upgrade(vehicle.special as UpgradeOption.Type)
+		var built_in := upgrade(vehicle.special as UpgradeOption.Type)
+		if vehicle.ram_repair > 0.0:
+			built_in.text = "Atropellar de frente aplasta a los zombis: cada uno te cura %d de vida, hasta un tope" % vehicle.ram_repair
+		return built_in
 	if vehicle.fire_rate <= 1.0:
 		return null
 	var entry := Entry.new()

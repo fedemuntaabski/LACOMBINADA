@@ -12,7 +12,7 @@ enum Type {
 	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
 	VEHICLE_BOTH,
 	VEHICLE_TWIN_BOOM,
-	VEHICLE_AIR_INTAKE, VEHICLE_CHAINS, VEHICLE_PLATING,
+	VEHICLE_AIR_INTAKE, VEHICLE_CHAINS, VEHICLE_GRINDER,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -39,7 +39,7 @@ const OWN_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_CHAINS: ["Cadenas", "Andando, %d de daño por segundo a los zombis que pasás rozando" % (GameConfig.CHAINS_DAMAGE / GameConfig.CHAINS_TICK + 0.5)],
 	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan estalla: %d de daño alrededor, cada %d segundos" % [GameConfig.BURST_ARMOR_DAMAGE, GameConfig.BURST_ARMOR_COOLDOWN]],
 	Type.VEHICLE_BULLDOZER: ["Topadora", "Atropellar pega un %d %% más y recibís solo el %d %% del golpe" % [(GameConfig.BULLDOZER_DAMAGE - 1.0) * 100.0 + 0.5, GameConfig.BULLDOZER_PROTECTION * 100.0 + 0.5]],
-	Type.VEHICLE_PLATING: ["Acero doble", "La chapa frena otro %d %% de cada golpe" % (GameConfig.PLATING_ARMOR * 100.0 + 0.5)],
+	Type.VEHICLE_GRINDER: ["Trituradora", "Cada zombi que aplastás te cura %d de vida en vez de %d" % [GameConfig.ARMORED_RAM_REPAIR * GameConfig.GRINDER_REPAIR, GameConfig.ARMORED_RAM_REPAIR]],
 }
 ## Lo mismo para cada arma, en el orden de Weapon.Type.
 const WEAPON_SPECIALS: Array[Array] = [

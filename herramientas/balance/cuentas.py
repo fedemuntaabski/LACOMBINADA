@@ -191,7 +191,7 @@ def avisos(v):
     error(v["PLAYER_INITIAL_HEALTH"] > v["PLAYER_MAX_HEALTH"], "La vida inicial es mayor que la máxima")
     error(v["PLAYER_INITIAL_FUEL"] > v["PLAYER_MAX_FUEL"], "El combustible inicial es mayor que el máximo")
     error(v["MINE_THROW_MIN"] > v["MINE_THROW_MAX"], "Minas: la distancia mínima del tiro es mayor que la máxima")
-    error(max(v["PICKUP_ARMOR"], v["CAR_ARMOR"], v["MOTORCYCLE_ARMOR"], v["ARMORED_ARMOR"] + v["PLATING_ARMOR"]) >= 1,
+    error(max(v["PICKUP_ARMOR"], v["CAR_ARMOR"], v["MOTORCYCLE_ARMOR"], v["ARMORED_ARMOR"]) >= 1,
           "Hay un vehículo al que ningún golpe lastima: su blindaje tiene que ser menor que 1")
     error(v["NO_FUEL_SPEED_PENALTY"] >= 1, "Sin combustible la camioneta queda clavada: NO_FUEL_SPEED_PENALTY tiene que ser menor que 1")
     error(v["SHOTGUN_PROJECTILE_COUNT"] < 2, "La escopeta necesita al menos 2 proyectiles")

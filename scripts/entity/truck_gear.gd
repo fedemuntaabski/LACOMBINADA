@@ -36,6 +36,8 @@ var _boom_swept := 0
 var _chains_timer := 0.0
 ## Las reacciones de la camioneta que ya se mostraron.
 var _reactions := 0
+## La vida recuperada aplastando zombis que ya se mostró.
+var _salvaged := 0
 
 
 func step(delta: float) -> void:
@@ -61,6 +63,11 @@ func step(delta: float) -> void:
 	if player.reactions != _reactions:
 		_reactions = player.reactions
 		_react()
+	var salvaged := int(player.salvaged)
+	if salvaged > _salvaged:
+		if effects != null:
+			effects.salvage(player.position, salvaged - _salvaged)
+		_salvaged = salvaged
 
 
 ## Andando se carga. Cuando está listo y hay alguien adelante, sale solo hacia donde va el auto.

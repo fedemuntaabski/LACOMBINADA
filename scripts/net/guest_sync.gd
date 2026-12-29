@@ -359,6 +359,7 @@ func _read_truck(packet: Packet) -> void:
 		player.protect(0.2)
 	if (header & TruckFlag.REACTION != 0) != (player.reactions % 2 == 1):
 		player.reactions += 1
+	player.salvaged += posmod((turn >> 3) - int(player.salvaged), 32)
 	var shield := header & TruckFlag.SHIELD != 0
 	if shield != player.shield_ready:
 		player.shield_ready = shield
@@ -366,7 +367,7 @@ func _read_truck(packet: Packet) -> void:
 		if not shield:
 			game.effects.shield_hit(player.position)
 	if player != game.player:
-		truck.direction = Vector2.UP.rotated(turn * TAU / 8.0) if header & TruckFlag.MOVING else Vector2.ZERO
+		truck.direction = Vector2.UP.rotated((turn & 7) * TAU / 8.0) if header & TruckFlag.MOVING else Vector2.ZERO
 	if player.position.distance_to(point) > JUMP or not alive:
 		player.position = point
 
