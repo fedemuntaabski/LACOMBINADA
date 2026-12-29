@@ -6,11 +6,6 @@ var _sessions: Array[CoopSession] = []
 var _games: Array[Game] = []
 
 
-## Las demás pruebas son de a uno.
-func _exit_tree() -> void:
-	Arena.fit(1)
-
-
 ## Arma un equipo de `count` y arranca la partida en todas las computadoras, salvo que se pida quedarse en la sala.
 func _connect_crew(count: int, lag := 0.06, loss := 0.05, starts := true) -> void:
 	seed(7)

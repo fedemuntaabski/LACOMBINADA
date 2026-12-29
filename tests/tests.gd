@@ -23,5 +23,7 @@ func _ready() -> void:
 				failed += 1
 				print("FALLA %s · %s\n    %s" % [file, method.name, "\n    ".join(test.failures)])
 			test.free()
+			# Las de equipo agrandan el mapa: la que sigue arranca de a uno
+			Arena.fit(1)
 	print("%d pruebas, %d con fallas" % [count, failed])
 	get_tree().quit(1 if failed > 0 or count == 0 else 0)
