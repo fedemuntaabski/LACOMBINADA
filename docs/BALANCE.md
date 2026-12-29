@@ -4,6 +4,36 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Después de la partida de Fede: nafta, límite de mejoras, enjambre y arranque (29 de diciembre de 2026)
+
+Fede jugó solo con la camioneta y llegó a la oleada 20. Contó que cargar nafta era casi opcional, que en las primeras diez oleadas no se podía perder, que el nivel subía demasiado rápido al principio y que pudo elegir más de tres mejoras del vehículo. Las dos secciones que siguen a esta son de la misma tanda y se midieron por separado; acá está cómo quedó todo junto.
+
+- **Nafta:** se gastan 2,3 por segundo en vez de 1,6. Un tanque de la camioneta dura 48 segundos (antes 69). El auto y la moto gastan una parte menor (1,1 → 0,8 y 0,65 → 0,55) y duran 43; el blindado (1,25 → 1), 70. El surtidor carga 60 en vez de 45, y subir de nivel regala 2 en vez de 5. La noche que ahorra nafta deja el gasto en 60 % y no en 40 %.
+- **Tres mejoras por vehículo de verdad:** era un error. Las propias no se contaban, así que entraban tres comunes más tres propias. Ahora son tres en total, sin contar la que viene de fábrica, y la tarjeta dice qué lugar ocupa.
+- **Estampida:** un enjambre de cinco tandas en ocho segundos, cada una por un lado al azar, con 24 zombis más uno por oleada. Tienen el 40 % de la vida de un rápido. Deja 20 % más de experiencia, antes 60 %.
+- **Menos nivel al principio:** el primer nivel pide 280 de experiencia (antes 110) y cada uno pide 1,17 veces el anterior (antes 1,22). El Aplastador deja 400 (antes 650) y el Acechador 550 (antes 700).
+- **Más zombis al principio, y después más suave:** la primera oleada trae 17 (antes 14), y la vida de los zombis crece 5 % por oleada (antes 6 %). Los jefes que vuelven multiplican su vida por 1,6 (antes 1,8).
+- **En equipo**, cada vehículo de más suma 60 % de zombis (antes 75 %) y 80 % de vida a los jefes (antes 100 %). Sin esto, con todo junto, de a dos se bajaba de 14,9 oleadas a 9,8 (44 partidas).
+- **Mini jefes:** la vida quedó en 6 veces, los ataques cada 9 segundos y la experiencia en 8 veces. La sección de más abajo cuenta la primera versión: 7 veces, 7 segundos y 10 veces.
+
+**Resultado, solo con la camioneta y el conductor experto**, el más parecido a Fede. 60 partidas contra la versión que él jugó:
+
+| | Antes | Ahora |
+|---|---|---|
+| Oleada promedio | 22,0 (20,9 a 23,0) | 15,1 (13,3 a 16,9) |
+| Siguen vivos después de la 5 | 100 % | 87 % |
+| Siguen vivos después de la 10 | 93 % | 62 % |
+| Siguen vivos después de la 20 | 63 % | 26 % |
+| Ganan | 50 % | 15 % |
+| Tiempo con menos de un quinto de tanque | 2 % | 11 % |
+| Aplastador de la 5 | 18 s, le ganan siempre | 29 s, le gana el 90 % |
+| Nivel al empezar la 6 / la 11 | 15 / 24 | 12 / 24 |
+
+El conductor no sabe ir a buscar a las brujas, así que una persona debería llegar algo más lejos.
+
+**De a dos**, conductor normal: 14,0 oleadas (12,0 a 16,1) con 30 partidas, contra 14,9 (13,5 a 16,3) con 44 de la versión anterior. Se midió antes de agrandar la estampida, y no se repitió después: Fede prefirió probarlo jugando. Los otros vehículos solos y el novato tampoco se midieron con todo junto.
+
+Si resulta demasiado difícil, lo primero para tocar es `WAVE_BASE_ENEMIES`, `EVENT_STAMPEDE_COUNT` y `ELITE_HEALTH`.
 ## Los jefes se transforman en el último cuarto (29 de diciembre de 2026)
 
 Fede pidió una tercera evolución de los jefes, con ataques nuevos: en los primeros niveles caían muy fácil. No se tocó la vida ni el daño que ya tenían.
