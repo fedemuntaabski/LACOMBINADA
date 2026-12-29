@@ -245,9 +245,9 @@ const SUMMONER_BROOD := 5
 const SUMMONER_MAX_BROOD := 10
 ## A cuánta distancia de ella nacen (píxeles)
 const SUMMONER_RADIUS := 78.0
-## Vida y daño de las crías, comparados con los del zombi rápido (0.4 = 40 %)
-const SUMMONER_BROOD_HEALTH := 0.4
-const SUMMONER_BROOD_DAMAGE := 0.5
+## Vida y daño de las crías, comparados con los del zombi rápido (0.3 = 30 %)
+const SUMMONER_BROOD_HEALTH := 0.3
+const SUMMONER_BROOD_DAMAGE := 0.35
 ## Cuántas invocadoras puede haber vivas a la vez
 const SUMMONER_MAX_ALIVE := 2
 
@@ -361,7 +361,7 @@ const SPITTER_ZOMBIE_SPAWN_CHANCE := 10
 ## Peso de la bruja en el sorteo de aparición
 const BUFFER_ZOMBIE_SPAWN_CHANCE := 8
 ## Peso de la invocadora en el sorteo de aparición
-const SUMMONER_SPAWN_CHANCE := 2
+const SUMMONER_SPAWN_CHANCE := 1.5
 ## Peso del zombie portador en el sorteo de aparición
 const BROOD_CARRIER_SPAWN_CHANCE := 5
 ## Peso del zombie saltador en el sorteo de aparición
@@ -1155,7 +1155,7 @@ const ELITE_SPEED := 1.18
 ## Cuánto más grandes son
 const ELITE_SIZE := 1.5
 ## Cuántas veces más experiencia dejan
-const ELITE_XP := 8.0
+const ELITE_XP := 10.0
 ## Cuántas veces más zombis salen del portador gigante
 const ELITE_BROOD := 2
 ## En cuántos orbes la dejan
@@ -1170,13 +1170,13 @@ const ELITE_SHOCK_RADIUS := 130.0
 const ELITE_SHOCK_DAMAGE := 0.5
 ## Su ataque propio: cuánto esperan antes del primero y entre uno y otro (segundos)
 const ELITE_ATTACK_FIRST := 1.5
-const ELITE_ATTACK_WAIT := 5.0
+const ELITE_ATTACK_WAIT := 7.0
 ## Embestida del blindado: desde qué distancia, cuánto avisa, cuánto recorre, a qué velocidad y cuántas veces su golpe
 const ELITE_CHARGE_RANGE := 400.0
 const ELITE_CHARGE_WARNING := 0.9
 const ELITE_CHARGE_LENGTH := 460.0
 const ELITE_CHARGE_SPEED := 620.0
-const ELITE_CHARGE_DAMAGE := 1.25
+const ELITE_CHARGE_DAMAGE := 1.0
 ## Después de embestir queda clavado este tiempo: es el momento de rodearlo (segundos)
 const ELITE_CHARGE_REST := 1.0
 ## Escupida del portador: tres bombas de ácido. Desde qué distancia, cuánto tardan, su radio, cuánto se abren y cuántas veces su golpe
@@ -1184,12 +1184,12 @@ const ELITE_ACID_RANGE := 440.0
 const ELITE_ACID_WARNING := 1.1
 const ELITE_ACID_RADIUS := 62.0
 const ELITE_ACID_GAP := 125.0
-const ELITE_ACID_DAMAGE := 0.7
+const ELITE_ACID_DAMAGE := 0.6
 ## Maldición de la bruja: un círculo donde está la camioneta. Desde qué distancia, cuánto tarda, su radio y cuántas veces su golpe
 const ELITE_HEX_RANGE := 620.0
-const ELITE_HEX_WARNING := 1.1
-const ELITE_HEX_RADIUS := 125.0
-const ELITE_HEX_DAMAGE := 2.0
+const ELITE_HEX_WARNING := 1.3
+const ELITE_HEX_RADIUS := 110.0
+const ELITE_HEX_DAMAGE := 1.0
 ## El saltador encadena tantos saltos, y entre uno y otro se agazapa este tiempo (segundos)
 const ELITE_LEAPS := 3
 const ELITE_LEAP_CROUCH := 0.4
