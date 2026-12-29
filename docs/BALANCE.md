@@ -39,6 +39,16 @@ Se siguen notando distintos en la misma medición, jugando solos:
 | Moto | 143 | 44 | 219 |
 | Blindado | 107 | 84 | 153 |
 
+**Cuánto pesa cada cosa.** Al blindado, jugando solo, se le sacó una por vez, con las mismas semillas:
+
+| Qué se le cambió | Oleadas que pierde | Margen de 95 % | Partidas |
+|---|---|---|---|
+| Sin blindaje (25 % → 0) | 6,3 | 3,1 a 9,5 | 20 |
+| Con menos vida (135 → 85) | 5,7 | 1,8 a 9,2 | 20 |
+| Con el tanque de la moto (160 → 55) | 3,2 | 1,1 a 5,3 | hasta 60, con tope de tiempo |
+
+Las tres pasan el margen de error.
+
 ### Armas
 
 Nota de cada arma contra una horda, donde 100 es lo normal. Junta la vida que saca y los golpes que evita.
