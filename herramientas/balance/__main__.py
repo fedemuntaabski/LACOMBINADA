@@ -4,8 +4,13 @@
     python herramientas/balance informe                  armas, zombis y oleadas en números
     python herramientas/balance revisar                  busca valores rotos o sospechosos
     python herramientas/balance cambiar NOMBRE=valor ... guarda valores en game_config.gd
-    python herramientas/balance simular [N] [novato|normal|experto|todos] [equipo=2] [vehiculo=moto] [NOMBRE=valor ...]
+    python herramientas/balance simular [N] [novato|normal|experto|todos] [equipo=2] [vehiculo=moto|mezcla] [contra=HEAD] [NOMBRE=valor ...]
                                                          juega N partidas solo; con valores, compara sin guardar
+    python herramientas/balance vehiculos [N]            cuánto aporta cada vehículo, solo y en todas las parejas posibles
+    python herramientas/balance armas [N]                cada arma contra una horda: recién conseguida, por la mitad y evolucionada
+    python herramientas/balance propias [N]              cuánto ayuda cada mejora propia de cada vehículo
+    python herramientas/balance eventos [N]              qué pasa si solo sale un evento, comparado con que no salga ninguno
+                                                         a todas: minutos=2 corta ahí y cuenta lo que se llegó a jugar
     python herramientas/balance buscar [RONDAS]          busca los valores que cumplen objetivos.json; no los guarda
 """
 import json
@@ -69,7 +74,7 @@ def revisar():
     return int(any(gravedad == "error" for gravedad, _ in lista))
 
 
-FILAS = [("Oleada promedio", "oleada_media"), ("Oleada típica", "oleada_tipica"), ("Peor partida", "peor"), ("Mejor partida", "mejor"),
+FILAS = [("Oleada promedio", "oleada_media"), ("  con 95 % de seguridad, entre", "margen"), ("Oleada típica", "oleada_tipica"), ("Peor partida", "peor"), ("Mejor partida", "mejor"),
          ("Minutos", "minutos"), ("Zombis a la vez", "a_la_vez"), ("Puntería %", "punteria"), ("Pierden antes del primer jefe %", "temprano"), ("Ganan la partida %", "ganan"),
          ("Tiempo con menos de 20% de nafta %", "poco_combustible"), ("Tiempo sin combustible %", "sin_combustible")]
 
@@ -88,6 +93,8 @@ def imprimir_resultados(columnas):
     def unir(clave, celda, vacio="–"):
         nombres = dict.fromkeys(n for r in todos for n in r[clave])
         return [(str(n), [celda(r[clave][n]) if n in r[clave] else vacio for r in todos]) for n in nombres]
+    _tabla("SIGUEN VIVOS al terminar la oleada, %", unir("vivos", str), columnas)
+    _tabla("SE PIERDE EN ESA OLEADA, % de los que llegan", unir("riesgo", str), columnas)
     _tabla("JEFES (oleada): segundos, le ganan", unir("jefes", lambda j: f"{j['segundos']} s, {j['vencido']}% de {j['partidas']}"), columnas)
     _tabla("NIVEL al empezar cada oleada", unir("niveles", lambda n: f"{n:g}"), columnas)
     _tabla("SEGUNDOS que dura cada oleada", unir("duraciones", str), columnas)
@@ -96,30 +103,72 @@ def imprimir_resultados(columnas):
     _tabla("MEJORAS: niveles de más que da", unir("mejoras", lambda m: f"{m['ventaja']:+} ({m['veces']})"), columnas)
 
 
-def simular(args):
+def _avance(hechas, total=None):
+    if sys.stderr.isatty():
+        print(f"\r  {hechas}" + (f" de {total}" if total else "") + " partidas ", end="", file=sys.stderr, flush=True)
+
+
+def _opcion(args, nombre, sino):
+    return next((a[len(nombre) + 1:] for a in args if a.startswith(nombre + "=")), sino)
+
+
+OPCIONES = ("equipo", "vehiculo", "minutos", "contra")
+
+
+def _leer_pedido(args, cantidad):
+    """Separa lo que se puede pedir en cualquier experimento de los valores que se quieren probar."""
     import partidas
-    cantidad = int(args.pop(0)) if args and args[0].isdigit() else 30
+    import motor
+    args = list(args)
+    motor.minutos = float(_opcion(args, "minutos", "inf"))
+    if args and args[0].isdigit():
+        cantidad = int(args.pop(0))
     conductores = tuple(c for c in partidas.CONDUCTORES if c in args or "todos" in args) or ("normal",)
-    equipo = next((int(a[7:]) for a in args if a.startswith("equipo=")), 1)
-    vehiculo = next((a[9:] for a in args if a.startswith("vehiculo=")), "camioneta")
-    if vehiculo not in partidas.VEHICULOS:
-        raise SystemExit(f"No hay ningún vehículo «{vehiculo}»: elegí entre {', '.join(partidas.VEHICULOS)}.")
-    args = [a for a in args if a not in (*partidas.CONDUCTORES, "todos") and not a.startswith(("equipo=", "vehiculo="))]
-    cambios = valores.comprobar(valores.leer(), separar(args)) if args else {}
-    columnas = {}
-    for nombre, puestos in [("actual", {})] + ([("con cambios", cambios)] if cambios else []):
-        for conductor, resumen in partidas.simular(cantidad, puestos, conductores=conductores, equipo=equipo, vehiculo=vehiculo).items():
-            columnas[f"{conductor}, {nombre}" if cambios else conductor] = resumen
+    vehiculo = _opcion(args, "vehiculo", "camioneta")
+    if vehiculo not in (*partidas.VEHICULOS, "mezcla"):
+        raise SystemExit(f"No hay ningún vehículo «{vehiculo}»: elegí entre {', '.join(partidas.VEHICULOS)} o mezcla.")
+    equipo, contra = int(_opcion(args, "equipo", 1)), _opcion(args, "contra", None)
+    resto = [a for a in args if a not in (*partidas.CONDUCTORES, "todos") and a.split("=")[0] not in OPCIONES]
+    cambios = valores.comprobar(valores.leer(), separar(resto)) if resto else {}
+    return cantidad, conductores, equipo, vehiculo, contra, cambios
+
+
+def simular(args):
+    import estadistica
+    import partidas
+    cantidad, conductores, equipo, vehiculo, contra, cambios = _leer_pedido(args, 30)
+    versiones = [("actual", ({}, None))]
+    if contra:
+        versiones.insert(0, (contra, ({}, contra)))
+    if cambios:
+        versiones.append(("con cambios", (cambios, None)))
+    salida = partidas.simular_varios([v for _, v in versiones], cantidad, _avance, conductores, True, equipo, vehiculo)
+    columnas = {f"{c}, {nombre}" if len(versiones) > 1 else c: r[c] for c in conductores for (nombre, _), r in zip(versiones, salida)}
     imprimir_resultados(columnas)
+    for c in conductores if len(versiones) > 1 else ():
+        for (nombre, _), r in list(zip(versiones, salida))[1:]:
+            antes, ahora = salida[0][c]["por_semilla"], r[c]["por_semilla"]
+            ambas = sorted(antes.keys() & ahora.keys())
+            media, bajo, alto, se_nota = estadistica.diferencia([antes[s] for s in ambas], [ahora[s] for s in ambas])
+            print(f"\n{c}, {nombre} contra {versiones[0][0]}: {media:+.1f} oleadas (entre {bajo:+.1f} y {alto:+.1f}). " + ("Se nota." if se_nota else "Puede ser suerte."))
     if cantidad < 60:
         print("\nCon menos de 60 partidas la suerte pesa mucho: no saques conclusiones de diferencias chicas.")
+
+
+def experimento(orden, args):
+    import experimentos
+    cantidad, conductores, equipo, _, contra, cambios = _leer_pedido(args, experimentos.CANTIDAD[orden])
+    if "equipo" not in {a.split("=")[0] for a in args}:
+        equipo = 2
+    getattr(experimentos, orden)(cantidad, conductores[0], equipo, (cambios, contra), _avance)
 
 
 def buscar(args):
     import buscar as buscador
     objetivos = buscador.leer_objetivos()
     rondas = int(args[0]) if args else 6
-    cambios, resultados, lejos = buscador.buscar(objetivos["valores"], objetivos["metas"], rondas, avisar=lambda t: print(t, flush=True))
+    cambios, resultados, lejos = buscador.buscar(objetivos["valores"], objetivos["metas"], rondas, avisar=lambda t: print(t, flush=True),
+                                                 equipo=objetivos.get("equipo", 1), vehiculo=objetivos.get("vehiculo", "camioneta"))
     imprimir_resultados(resultados)
     print(f"\nQuedó a {lejos:.2f} de los objetivos. Para guardarlo:\n  python herramientas/balance cambiar " + " ".join(f"{n}={v}" for n, v in cambios.items()))
 
@@ -151,6 +200,8 @@ def main():
         return revisar()
     elif orden == "simular":
         simular(args)
+    elif orden in ("vehiculos", "armas", "propias", "eventos"):
+        experimento(orden, args)
     elif orden == "buscar":
         buscar(args)
     elif orden == "hook":

@@ -9,36 +9,38 @@ Todos los números del juego están en `scripts/config/game_config.gd`. No ponga
 
 ## Pasos
 
-1. Mirá cómo está: `python herramientas/balance informe`.
+1. Mirá cómo está. Cada experimento aísla una cosa y da el margen de error (qué hace cada uno: `docs/SIMULADOR.md`):
+   - `python herramientas/balance armas`: cada arma contra una horda, en tres momentos. Tarda 7 segundos.
+   - `python herramientas/balance vehiculos 24`: cada vehículo solo, y cuánto aporta en todas las parejas.
+   - `python herramientas/balance propias 24`: cuánto suma cada mejora propia.
+   - `python herramientas/balance eventos 24`: qué pasa si solo sale ese evento, contra ninguno.
+   - `python herramientas/balance informe`: las cuentas, sin jugar.
 2. Traducí el pedido a una o dos constantes. Ejemplos: "el lanzallamas mata todo" → `FLAMETHROWER_DAMAGE`; "se hace eterno" → `WAVE_ENEMY_INCREMENT`, `WAVE_HEALTH_SCALING`; "me quedo sin nafta" → `STATION_*`.
-3. Probalo **sin guardar**, contra lo actual y con las mismas semillas:
-   `python herramientas/balance simular 60 FLAMETHROWER_DAMAGE=9 SNIPER_FIRE_DELAY=3`
-   (60 partidas tardan unos 15 segundos en 12 núcleos). Con `todos` juegan los tres conductores.
-   Con `equipo=2` juegan dos juntos (hasta cuatro); tarda bastante más. Con `vehiculo=moto` (o `auto`, `blindado`) salen con ese.
-   Si hay que mover muchos valores a la vez, no lo hagas a mano: ver "Buscar solo".
+3. Probalo **sin guardar**: a cualquiera de esas órdenes se le agregan valores, `NOMBRE=valor`. Para ver hasta dónde se llega:
+   `python herramientas/balance simular 40 equipo=2 vehiculo=mezcla FLAMETHROWER_DAMAGE=9`
 4. Contale al usuario qué cambia, con números de antes y después. No guardes un cambio de balance que no pidió.
 5. Guardá: `python herramientas/balance cambiar FLAMETHROWER_DAMAGE=9`. Revisa solo y avisa si algo quedó roto.
-6. Corré las pruebas (skill `probar`): algunas fijan valores a propósito.
+6. Corré las pruebas (skill `probar`): algunas fijan valores a propósito, como cuánto mejora cada evolución (1,4 a 1,8 veces).
 
+Contra una versión guardada, código incluido: `python herramientas/balance simular 40 equipo=2 contra=HEAD`.
 Para que el usuario pruebe por su cuenta: doble clic en `Abrir balance.cmd`.
-
-Para ver qué cambió en total desde la última versión guardada, incluidos los cambios de código: `python herramientas/comparar.py 30 todos`.
 
 ## Cómo leer los resultados
 
-- Cambiá de a un valor por vez y de a 10 a 25 %. Si no se nota, duplicá el paso; no toques cinco cosas juntas.
-- Con menos de 60 partidas, una diferencia de una o dos oleadas es suerte. Para comparar armas entre sí, 200 o más.
-- En "qué arma ayuda más" cada partida recibe un arma distinta como primera mejora. Una muy por arriba es obligada; una muy por abajo, una trampa.
-- El daño por segundo solo no alcanza: el francotirador es el que menos hace y de los que más ayuda, porque pega de lejos.
-- Hay tres conductores: `novato` (reacciona tarde, no ve los avisos), `normal` (elige mejoras al azar) y `experto` (esquiva y planea). Sirven para comparar dos balances, no para predecir a una persona. Fede juega mejor que el experto: si dice que algo es fácil, creéle a él y mirá el experto.
+- **Se juega de a dos.** Es como juega Fede: mirá primero `equipo=2`, y después solo.
+- El conductor `normal` está ajustado con una partida de personas: Fede y un compañero llegaron a la 10. Si cuenta otra, anotala en `docs/SIMULADOR.md`.
+- Creele a «se nota», no a la diferencia. Con 24 partidas, menos de 2 oleadas suele ser suerte.
+- En `armas`, la nota 100 es lo normal, y de 85 a 120 está bien. El francotirador y la pistola recién conseguidos dan menos a propósito: uno pega de lejos, que ahí no se ve, y la otra viene gratis.
+- En `vehiculos`, un aporte de más de 2 oleadas para cualquier lado es un problema. Vida efectiva = vida / (1 − blindaje).
 - "Qué saca el blindaje" muestra la causa. Antes de bajar la vida de un jefe, fijate si lo que mata es otra cosa.
-- "Mejoras: niveles de más" compara contra los que eligieron otra cosa en ese mismo momento. Una siempre arriba de +1 es obligada; una debajo de −1, una trampa.
-- Un arma de corto alcance puede pegar más: el riesgo es parte del precio.
+- "Mejoras: niveles de más" compara contra los que eligieron otra cosa en ese mismo momento. Las que aparecen poco dan cualquier número: mirá cuántas veces salió.
+- Cambiá de a 10 a 25 %. Si no se nota, duplicá el paso.
 
 ## Buscar solo
 
 `python herramientas/balance buscar 6` prueba combinaciones hasta acercarse a `herramientas/balance/objetivos.json` (unos 4 minutos por ronda; corrélo en segundo plano). Todos los candidatos juegan con la misma suerte y los peores quedan afuera con pocas partidas. No guarda: imprime la orden para hacerlo.
 
+- `equipo` y `vehiculo`: cuántos juegan y con qué.
 - `metas`: por conductor, `"dato": [ideal, margen]`. El dato es una clave del resumen de `partidas.py`, por ejemplo `jefes.5.segundos`.
 - `valores`: qué constantes puede mover y entre qué límites. Los límites son lo que pidió el usuario: si pidió más zombis, el mínimo va por encima de lo que había.
 - Mientras busca no edites `scripts/` ni `tests/`: cada tanda copia el proyecto.

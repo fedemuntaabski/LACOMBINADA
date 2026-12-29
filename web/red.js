@@ -14,7 +14,11 @@ window.redCombinada = (() => {
 	const LARGO_CODIGO = 5;
 	const TODOS = 255;
 	const ANUNCIO = 2000, ESCUCHA = 2600, SALUDO = 1000, SIN_RESPUESTA = 7000, SIN_CONEXION = 12000, SIN_SENALES = 9000;
-	const MENSAJE_MAXIMO = 16384, COLA_MAXIMA = 32768;
+	const MENSAJE_MAXIMO = 16384;
+	// Lo que puede quedar esperando para salir: unas tres fotos de la partida. Con más, llegarían viejas
+	const COLA_MAXIMA = 1500;
+	// Con cuántas mediciones se calcula la demora
+	const MEDICIONES = 7;
 	const ESTADO = 0, ENTRO = 1, SALIO = 2, DATOS = 3;
 
 	const texto = new TextEncoder(), lector = new TextDecoder();
@@ -162,7 +166,8 @@ window.redCombinada = (() => {
 			this.lugar = lugar;
 			this.abierto = false;
 			this.cerrado = false;
-			this.ida = 0; // milisegundos que tarda un mensaje en ir y volver
+			this.ida = 0; // milisegundos que tarda un mensaje en ir y volver: lo típico de las últimas mediciones
+			this.mediciones = [];
 			this.alCerrar = alCerrar;
 			this.pc = new RTCPeerConnection({ iceServers: STUN });
 			// Uno no reenvía lo que se pierde (posiciones: enseguida llega otra más nueva); el otro no pierde nada
@@ -194,8 +199,15 @@ window.redCombinada = (() => {
 				if (this.seguro.readyState === 'open') this.rapido.send('!' + datos.slice(1, 24));
 			} else if (datos[0] === '!') {
 				const tardo = performance.now() - Number(datos.slice(1));
-				if (tardo >= 0 && tardo < 10000) this.ida = this.ida ? this.ida * 0.8 + tardo * 0.2 : tardo;
+				if (tardo >= 0 && tardo < 10000) this.medir(tardo);
 			}
+		}
+
+		// La del medio y no el promedio: una sola lenta (el juego cargando, un tirón) la dejaría mal por varios segundos
+		medir(tardo) {
+			this.mediciones.push(tardo);
+			if (this.mediciones.length > MEDICIONES) this.mediciones.shift();
+			this.ida = [...this.mediciones].sort((a, b) => a - b)[this.mediciones.length >> 1];
 		}
 
 		// Va por acá y no por el juego: sigue latiendo aunque el juego esté ocupado cargando

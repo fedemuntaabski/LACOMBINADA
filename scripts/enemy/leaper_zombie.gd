@@ -49,7 +49,7 @@ func step(delta: float, player_position: Vector2) -> void:
 		return
 	if state == State.RUNNING:
 		super(delta, player_position)
-		if position.distance_squared_to(player_position) <= GameConfig.LEAPER_LEAP_RANGE * GameConfig.LEAPER_LEAP_RANGE:
+		if get_position().distance_squared_to(player_position) <= GameConfig.LEAPER_LEAP_RANGE * GameConfig.LEAPER_LEAP_RANGE:
 			_crouch(player_position)
 			leapt.emit(self, landing)
 		return

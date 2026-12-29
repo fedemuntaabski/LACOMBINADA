@@ -40,7 +40,7 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 	var hit := false
 	for enemy in enemies:
 		var reach := (size + enemy.size) / 2.0
-		if enemy.alive and position.distance_squared_to(enemy.position) <= reach * reach and not enemy in _damaged:
+		if position.distance_squared_to(enemy.get_position()) <= reach * reach and enemy.alive and not enemy in _damaged:
 			blocked = not enemy.hit_from(damage, velocity)
 			_damaged.append(enemy)
 			last_hit = enemy

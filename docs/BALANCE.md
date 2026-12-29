@@ -4,6 +4,37 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Blindaje, tanques y tres mejoras propias por vehículo (29 de diciembre de 2026)
+
+Lo que antes se llamaba blindaje en la pantalla ahora se llama vida. El blindaje es otra cosa: qué parte de cada golpe no entra.
+
+| | Blindaje | Tanque | Segundos con el tanque lleno | Mejora propia nueva |
+|---|---|---|---|---|
+| Camioneta | 10 % | 100 → 110 | 63 → 69 | Ya tenía tres |
+| Auto | 0 | 100 → 80 | 57 → 45 | Toma de aire: 1 de combustible por zombi barrido, hasta 6 por derrape |
+| Moto | 0 | 100 → 55 | 96 → 53 | Cadenas: 22 de daño cada 0,35 segundos a los que pasa rozando |
+| Blindado | 30 % | 100 → 160 | 50 → 80 | Acero doble: 15 % más de blindaje |
+
+- **Minas:** caen entre 85 y 170 píxeles del vehículo, nunca debajo, y tardan 0,35 segundos en llegar.
+- **Campo minado:** cada mina pega 0,6 de lo normal en vez de 0,5. Tirándolas lejos, la evolución mejoraba solo 1,24 veces, y el resto de las armas está entre 1,4 y 1,8.
+
+**Falta medir** con partidas simuladas: estos números son los de partida.
+
+## Eventos con riesgo y recompensa (29 de diciembre de 2026)
+
+Los eventos hacían la partida demasiado fácil: casi todos daban más de lo que sacaban.
+
+| Evento | A favor | En contra |
+|---|---|---|
+| Furia | Las armas pegan 50 % → 35 % más | Los zombis pegan 50 % más, igual que antes |
+| Todo acelerado | Vehículos y armas 30 % → 20 % más rápidos | Los zombis van 30 % más rápido, igual que antes |
+| Tormenta | Cada rayo les saca 150 → 80 a los zombis | Cada rayo le saca 14 → 16 al vehículo |
+| Estampida | Experiencia x2 → x1,6 | Llegan 16 → 20 zombis, más 1,5 por oleada |
+| Suministros | 3 de chatarra, igual que antes | Nuevo: la cuidan 8 zombis, más 0,8 por oleada |
+| Cacería (nuevo, desde la oleada 5) | Si el mini jefe cae a tiempo deja 2 de chatarra, además de su experiencia | Si no, sigue vivo y va 20 % más rápido |
+
+**Falta medir** con partidas simuladas.
+
 ## Vehículos bien distintos (28 de diciembre de 2026)
 
 Con los números más parejos los cuatro se sentían iguales. Fede pidió que se note más la diferencia, sin perder el equilibrio.

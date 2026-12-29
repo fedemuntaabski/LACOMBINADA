@@ -59,7 +59,7 @@ func step(delta: float) -> void:
 func check_hits(enemies: Array[Enemy]) -> bool:
 	for enemy in enemies:
 		var reach := (size + enemy.size) / 2.0
-		if position.distance_squared_to(enemy.position) <= reach * reach and enemy.alive and enemy != last_hit:
+		if position.distance_squared_to(enemy.get_position()) <= reach * reach and enemy.alive and enemy != last_hit:
 			last_hit = enemy
 			blocked = not enemy.hit_from(damage, velocity)
 			if blocked:

@@ -26,20 +26,22 @@ func step(delta: float, player_position: Vector2) -> void:
 	if not alive:
 		return
 	_cool_down(delta)
-	var distance := position.distance_to(player_position)
+	var here := get_position()
+	var distance := here.distance_to(player_position)
 	_fire_timer += delta
 	if distance <= GameConfig.SPITTER_ATTACK_RANGE and _fire_timer >= GameConfig.SPITTER_FIRE_RATE:
 		_spit(player_position)
 		_fire_timer = 0.0
 	var walked := 0.0
 	if distance < GameConfig.SPITTER_ATTACK_RANGE * 0.6 * 0.7:
-		position += player_position.direction_to(position) * speed * delta
+		here += player_position.direction_to(here) * speed * delta
 		walked = -speed * delta  # retrocede sin dejar de mirar a la camioneta
 	elif distance > GameConfig.SPITTER_ATTACK_RANGE * 0.9:
-		_move_towards(player_position, delta)
+		here += here.direction_to(player_position) * speed * delta
 		walked = speed * delta
-	_animate_walk(player_position - position, walked)
-	_clamp_to_world()
+	if walked != 0.0:
+		set_position(clamped_to_world(here))
+	_animate_walk(player_position - here, walked)
 	_refresh_bar()
 
 

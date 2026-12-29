@@ -7,7 +7,7 @@ const OPTION_COUNT := 3
 ## Las tres tarjetas: la evolución de un arma, si alguna puede; un arma nueva o la especial de una, mientras queden; y
 ## siempre una del vehículo. Lo propio del vehículo es seguro a partir de ciertos niveles, y la especial de un arma que ya
 ## subió bastante, también. Si queda lugar se completa con las comunes de las armas. Cuando ya no queda nada por conseguir,
-## las tres son de blindaje y velocidad.
+## las tres son de vida y velocidad.
 static func generate_options(player: Player, weapons: WeaponManager) -> Array[UpgradeOption]:
 	var unique := _unique_weapon_options(weapons)
 	unique.shuffle()
@@ -44,7 +44,7 @@ static func generate_options(player: Player, weapons: WeaponManager) -> Array[Up
 
 static func _common_vehicle_options() -> Array[UpgradeOption]:
 	return [
-		UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Blindaje +",
+		UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Vida +",
 				"+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT),
 		UpgradeOption.new(UpgradeOption.Type.VEHICLE_SPEED, "Motor Mejorado",
 				"+%d Velocidad" % GameConfig.UPGRADE_SPEED_AMOUNT),

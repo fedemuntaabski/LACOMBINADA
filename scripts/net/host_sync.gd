@@ -3,16 +3,24 @@ extends GameSync
 ## El anfitrión: recibe cómo manejan los demás y les cuenta la partida.
 ##
 ## Las posiciones van en una foto, quince veces por segundo y sin confirmar: si una se pierde, la siguiente la
-## reemplaza. En cada una van los zombis que están cerca de alguna camioneta y un tercio de los demás. Lo que pasa
-## una sola vez (un orbe, una mejora) va por el canal que no pierde nada.
+## reemplaza. En cada una van los zombis que están cerca de alguna camioneta y un cuarto de los demás. Si alguien dobla
+## entre dos fotos, sale una chiquita solo con las camionetas. Lo que pasa una sola vez (un orbe, una mejora) va por el
+## canal que no pierde nada.
 
 const SNAPSHOT_TIME := 1.0 / 15.0
-## Si alguna camioneta dobla, la foto sale antes: es lo que más se nota. Nunca más seguido que esto.
-const TURN_TIME := 1.0 / 30.0
+## Si alguna camioneta dobla, es lo que más se nota: a partir de este momento entre dos fotos sale una chiquita, a lo sumo
+## una.
+const TURN_TIME := 1.0 / 60.0
 ## Más cerca que esto de una camioneta, a lo ancho y a lo alto, un zombi viaja en todas las fotos.
 const NEAR := 280.0
 ## En cuántas fotos seguidas se avisa que un zombi murió, por si alguna se pierde.
 const GONE_NOTICES := 3
+## Al que está sano y sin efectos le alcanza con el lugar. De qué tipo es se dice en sus primeras fotos y, por si se
+## perdieron, una vez cada tantas vueltas.
+const TYPE_NOTICES := 3
+const TYPE_LAPS := 4
+## Con menos combustible que esta parte, el tanque viaja en todas las fotos: quedarse seco cambia cómo se maneja.
+const LOW_FUEL := 0.1
 ## Lo que no apura se junta este tiempo: cada mensaje suelto pesa más por el sobre que por lo que lleva.
 const EVENT_WAIT := 0.066
 ## Cuánto se espera a que todos armen la partida, y cuánto de más al que no eligió su mejora.
@@ -36,7 +44,13 @@ var _now := PackedByteArray()
 var _gone_ids := PackedByteArray()
 ## Dónde está cada camioneta, para saber qué zombis tiene cerca.
 var _near_points := PackedVector2Array()
+var _near_ids := PackedByteArray()
+var _group_ids := PackedByteArray()
 var _group := 0
+## Cuántas vueltas dieron los grupos, y en cuántas fotos falta decir de qué tipo es cada zombi.
+var _lap := 0
+var _told_wave := 0
+var _untold := PackedByteArray()
 var _event_timer := 0.0
 var _is_urgent := false
 var _missing: Array[int] = []
@@ -45,6 +59,7 @@ var _choice_time := 0.0
 var _is_over := false
 ## Alguna camioneta cambió de dirección desde la última foto, y hacia dónde iba cada una.
 var _has_turned := false
+var _is_turn_told := false
 var _directions := PackedVector2Array()
 ## De cada invitado, por lugar: dónde dijo que estaba, hace cuánto, y la hora de su mensaje (-1: ninguno).
 var _points := PackedVector2Array()
@@ -59,6 +74,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	super(game_, session_)
 	_by_id.resize(MAX_ID + 1)
 	_gone.resize(MAX_ID + 1)
+	_untold.resize(MAX_ID + 1)
 	_points.resize(CoopSession.MAX_CREW)
 	_directions.resize(CoopSession.MAX_CREW)
 	_ages.resize(CoopSession.MAX_CREW)
@@ -88,6 +104,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.events.started.connect(_on_event_started)
 	game.events.night_changed.connect(_on_night_changed)
 	game.events.strike_warned.connect(_on_strike_warned)
+	game.events.hunt_ended.connect(_on_hunt_ended)
 	session.crew_left.connect(_on_crew_left)
 
 
@@ -132,10 +149,15 @@ func after_step(delta: float) -> void:
 		if direction != _directions[truck.slot]:
 			_directions[truck.slot] = direction
 			_has_turned = true
-	if _snapshot_timer >= SNAPSHOT_TIME or _has_turned and _snapshot_timer >= TURN_TIME:
-		_snapshot_timer = 0.0 if _has_turned else fmod(_snapshot_timer, SNAPSHOT_TIME)
+	if _snapshot_timer >= SNAPSHOT_TIME:
+		_snapshot_timer = fmod(_snapshot_timer, SNAPSHOT_TIME)
 		_has_turned = false
+		_is_turn_told = false
 		_send_snapshot()
+	elif _has_turned and not _is_turn_told and _snapshot_timer >= TURN_TIME:
+		_has_turned = false
+		_is_turn_told = true
+		_send_trucks()
 
 
 func receive(from: int, type: CoopSession.Message, packet: Packet) -> void:
@@ -276,6 +298,11 @@ func _on_strike_warned(kind: EventManager.Strike, place: Vector2, delay: float) 
 	_events.add_short(int(delay * 1000.0))
 
 
+func _on_hunt_ended(caught: bool) -> void:
+	_events.add_byte(Event.HUNT_ENDED)
+	_events.add_byte(int(caught))
+
+
 ## Todo lo que pasó desde el último va en un solo mensaje.
 func _flush() -> void:
 	_event_timer = 0.0
@@ -288,15 +315,29 @@ func _flush() -> void:
 	_events.clear()
 
 
+func _start_snapshot(group: int) -> Packet:
+	_snapshot.clear()
+	_snapshot.add_byte(CoopSession.Message.SNAPSHOT)
+	_snapshot.add_byte(_round)
+	_snapshot.add_short(int(_clock * 1000.0))
+	_snapshot.add_byte(group | game.trucks.size() << 4)
+	return _snapshot
+
+
+## La foto chiquita: hacia dónde van ahora las camionetas.
+func _send_trucks() -> void:
+	var packet := _start_snapshot(TRUCKS_ONLY)
+	for truck in game.trucks:
+		_add_truck(packet, truck, false)
+	session.send(NetLink.EVERYONE, false, packet)
+
+
 func _send_snapshot() -> void:
-	var packet := _snapshot
-	packet.clear()
-	packet.add_byte(CoopSession.Message.SNAPSHOT)
-	packet.add_byte(_round)
-	packet.add_short(int(_clock * 1000.0))
-	packet.add_byte(_group | game.trucks.size() << 4)
-	# Los números del tablero cambian poco: van con el primer grupo
-	if _group == 0:
+	# Los números del tablero cambian poco: van con el primer grupo, y apenas empieza otra oleada
+	var with_board := _group == 0 or game.enemies.current_wave != _told_wave
+	var packet := _start_snapshot(_group | (WITH_BOARD if with_board else 0))
+	if with_board:
+		_told_wave = game.enemies.current_wave
 		packet.add_byte(mini(game.enemies.current_wave, 255))
 		packet.add_short(game.enemies.total_kills)
 		packet.add_short(int(game.day.moment * 65535.0))
@@ -311,13 +352,15 @@ func _send_snapshot() -> void:
 		packet.add_short(int(mission.time_left * 10.0) if mission != null else 0)
 		packet.add_point(mission.place if mission != null else Vector2.ZERO)
 	for truck in game.trucks:
-		_add_truck(packet, truck)
+		_add_truck(packet, truck, _group == 0)
 	_number_enemies()
 	_add_gone(packet)
 	_add_near(packet)
 	_add_group(packet)
 	session.send(NetLink.EVERYONE, false, packet)
 	_group = (_group + 1) % GROUPS
+	if _group == 0:
+		_lap += 1
 
 
 ## Los que murieron hace poco, para que desaparezcan en el acto y no cuando le toque a su grupo.
@@ -336,9 +379,7 @@ func _add_gone(packet: Packet) -> void:
 
 
 func _add_near(packet: Packet) -> void:
-	var count_at := packet.bytes.size()
-	var count := 0
-	packet.add_byte(0)
+	_near_ids.clear()
 	_near_points.clear()
 	for truck in game.trucks:
 		_near_points.append(truck.player.position)
@@ -347,51 +388,73 @@ func _add_near(packet: Packet) -> void:
 			continue
 		var enemy := _by_id[id]
 		var point := enemy.position
-		var is_near := enemy.is_boss
+		# El recién aparecido no espera a que le toque a su grupo
+		var is_near := enemy.is_boss or _untold[id] > 0
 		for center in _near_points:
 			if absf(point.x - center.x) < NEAR and absf(point.y - center.y) < NEAR:
 				is_near = true
 				break
 		if is_near:
-			packet.add_byte(id)
-			_add_enemy(packet, enemy)
-			count += 1
-	packet.bytes[count_at] = count
+			_near_ids.append(id)
+	packet.add_byte(_near_ids.size())
+	for id in _near_ids:
+		packet.add_byte(id)
+	_add_enemies(packet, _near_ids, false)
 
 
 ## El grupo va completo: el que falta es porque ya no está.
 func _add_group(packet: Packet) -> void:
-	var count := 0
-	for id in range(_group, MAX_ID + 1, GROUPS):
-		count += int(_by_id[id] != null)
-	packet.add_byte(count)
-	var mask_at := packet.bytes.size()
-	if count > MAX_LISTED:
-		for i in GROUP_MASK_BYTES:
-			packet.add_byte(0)
-	for id in range(_group, MAX_ID + 1, GROUPS):
-		if _by_id[id] == null:
-			continue
-		if count > MAX_LISTED:
-			var place := id / GROUPS
-			packet.bytes[mask_at + place / 8] |= 1 << place % 8
-		else:
-			packet.add_byte(id)
+	_group_ids.clear()
 	for id in range(_group, MAX_ID + 1, GROUPS):
 		if _by_id[id] != null:
-			_add_enemy(packet, _by_id[id])
+			_group_ids.append(id)
+	packet.add_byte(_group_ids.size())
+	if _group_ids.size() > MAX_LISTED:
+		var mask_at := packet.bytes.size()
+		packet.add_zeros(GROUP_MASK_BYTES)
+		for id in _group_ids:
+			var place := id / GROUPS
+			packet.bytes[mask_at + place / 8] |= 1 << place % 8
+	else:
+		packet.bytes.append_array(_group_ids)
+	_add_enemies(packet, _group_ids, true)
 
 
-func _add_truck(packet: Packet, truck: Truck) -> void:
+## Después de los números, un sí o no por cada zombi dice cuáles traen algo más que el lugar.
+func _add_enemies(packet: Packet, ids: PackedByteArray, reminds_type: bool) -> void:
+	var full_at := packet.bytes.size()
+	packet.add_zeros((ids.size() + 7) / 8)
+	for i in ids.size():
+		var id := ids[i]
+		var enemy := _by_id[id]
+		if _untold[id] > 0:
+			_untold[id] -= 1
+		elif not (reminds_type and (id / GROUPS + _lap) % TYPE_LAPS == 0) and _is_plain(enemy):
+			packet.add_point(enemy.position)
+			continue
+		packet.bytes[full_at + i / 8] |= 1 << i % 8
+		_add_enemy(packet, enemy)
+
+
+## Si no hay nada para contar de este zombi, además de dónde está.
+func _is_plain(enemy: Enemy) -> bool:
+	return enemy.alive and enemy.health >= enemy.max_health and not (enemy is Boss or enemy is ArmoredZombie) \
+			and not (enemy.timers_running and (enemy.is_chilled() or enemy.is_burning()))
+
+
+func _add_truck(packet: Packet, truck: Truck, with_extras: bool) -> void:
 	var player := truck.player
+	with_extras = with_extras or player.repair > 0.0 or player.fuel < player.max_fuel * LOW_FUEL
 	packet.add_byte(truck.slot | (TruckFlag.ALIVE if player.alive else 0) | (TruckFlag.MOVING if player.is_moving() else 0)
 			| (TruckFlag.SHIELD if player.shield_ready else 0) | (TruckFlag.GRACE if player.grace > 0.0 else 0)
-			| (TruckFlag.REACTION if player.reactions % 2 == 1 else 0))
+			| (TruckFlag.REACTION if player.reactions % 2 == 1 else 0)
+			| (TruckFlag.EXTRAS if with_extras else 0))
 	packet.add_point(player.position)
 	packet.add_byte(roundi(fposmod(player.rotation, TAU) / TAU * 8.0) & 7)
 	packet.add_short(ceili(player.health * 10.0))
-	packet.add_ratio(player.fuel / player.max_fuel)
-	packet.add_ratio(player.repair)
+	if with_extras:
+		packet.add_ratio(player.fuel / player.max_fuel)
+		packet.add_ratio(player.repair)
 
 
 func _add_enemy(packet: Packet, enemy: Enemy) -> void:
@@ -441,5 +504,6 @@ func _number_enemies() -> void:
 			if _by_id[_next_id] == null and _gone[_next_id] == 0 and not _before.has(_next_id):
 				_by_id[_next_id] = enemy
 				enemy.net_id = _next_id
+				_untold[_next_id] = TYPE_NOTICES
 				_now.append(_next_id)
 				break

@@ -15,9 +15,9 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Cuatro jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas, con ataques nuevos en cada vuelta. Cada uno trae a los suyos.
 - **Mini jefes.** Desde la oleada 6, el blindado, la bruja, el portador y el saltador también vienen en versión gigante: pegan más, aguantan más y dejan mucha más experiencia.
 - **Un final.** La oleada 25 es la última: llegan los cuatro jefes, de a uno, con mini jefes y horda. Si la limpiás, ganás.
-- **Misiones** cortas durante la partida, con una flecha que marca adónde ir. El premio cambia: experiencia, blindaje, algo de combustible, más daño, disparo más rápido, escudo, zombis lentos o un bombardeo.
+- **Misiones** cortas durante la partida, con una flecha que marca adónde ir. El premio cambia: experiencia, vida, algo de combustible, más daño, disparo más rápido, escudo, zombis lentos o un bombardeo.
 - **Eventos.** Cada tanto cambian las reglas por un rato: furia (todos pegan 50 % más, vos y ellos), tormenta con rayos, estampida, y otros.
-- **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. En cada nivel hay siempre una tarjeta del vehículo, y cada vehículo tiene además mejoras que son solo suyas. Cuando ya conseguiste todo, quedan las de blindaje y velocidad.
+- **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. En cada nivel hay siempre una tarjeta del vehículo, y cada vehículo tiene además mejoras que son solo suyas. Cuando ya conseguiste todo, quedan las de vida y velocidad.
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. De noche los zombis pegan un 10 % más, pero a cambio ganás más experiencia o gastás menos nafta.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
 - **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te carga medio tanque y se rompe. Al rato aparece otro, lejos.
@@ -83,7 +83,7 @@ Las herramientas usan Python 3.11 o más nuevo, y buscan Godot en la variable de
 | Ajustar el balance en una página | `python herramientas/balance` |
 | Ver los números en la consola | `python herramientas/balance informe` |
 | Simular partidas | `python herramientas/balance simular 200` |
-| Comparar cómo se juega ahora con la última versión guardada | `python herramientas/comparar.py 30 todos` |
+| Comparar cómo se juega ahora con la última versión guardada | `python herramientas/balance simular 40 equipo=2 contra=HEAD` |
 | Buscar archivos, imágenes y constantes que ya nadie usa | `python herramientas/sobras.py` |
 | Volver a armar las imágenes | `python herramientas/arte` |
 | Volver a dibujar zombis, jefes y vehículos | `python herramientas/arte figuras` |

@@ -5,7 +5,7 @@ extends Node2D
 ## `position` es el centro y `rotation` la dirección en la que mira (0 = arriba).
 
 signal leveled_up(new_level: int)
-## Perdió blindaje. `source` dice por qué: la usa el simulador para saber qué lastima más.
+## Perdió vida. `source` dice por qué: la usa el simulador para saber qué lastima más.
 signal hurt(amount: float, source: StringName)
 
 const FONT := preload("res://assets/fonts/Arimo-Regular.ttf")
@@ -26,7 +26,10 @@ var vehicle := Vehicle.of(Vehicle.Type.PICKUP):
 		half_hitbox = value.half_hitbox
 		max_health = value.health
 		health = value.health
+		armor = value.armor
 		speed = value.speed
+		max_fuel = value.tank
+		fuel = value.tank
 		specials.clear()
 		if value.special != Vehicle.NO_SPECIAL:
 			add_special(value.special as UpgradeOption.Type)
@@ -34,6 +37,8 @@ var vehicle := Vehicle.of(Vehicle.Type.PICKUP):
 var half_hitbox := Vector2(GameConfig.PLAYER_WIDTH, GameConfig.PLAYER_HEIGHT) / 2.0
 var health := GameConfig.PLAYER_INITIAL_HEALTH
 var max_health := GameConfig.PLAYER_MAX_HEALTH
+## Qué parte de cada golpe frena la chapa, de 0 a 1.
+var armor := GameConfig.PICKUP_ARMOR
 var fuel := GameConfig.PLAYER_INITIAL_FUEL
 var max_fuel := GameConfig.PLAYER_MAX_FUEL
 var speed := GameConfig.PLAYER_SPEED
@@ -201,7 +206,9 @@ func damage(amount: float, source := &"otro") -> void:
 	if god_mode or grace > 0.0 or nitro_left > 0.0:
 		return
 	amount *= fragility
+	# Si es un golpe grande se mira antes de descontar la chapa: el blindado no pierde sus reacciones por aguantar más
 	var is_blow := amount >= SHIELD_MIN_DAMAGE
+	amount *= 1.0 - armor
 	if is_blow and has_special(UpgradeOption.Type.VEHICLE_DODGE) and randf() < GameConfig.DODGE_CHANCE:
 		reactions += 1
 		return
@@ -209,7 +216,7 @@ func damage(amount: float, source := &"otro") -> void:
 		burst_wait = GameConfig.BURST_ARMOR_COOLDOWN
 		reactions += 1
 	unhurt_time = 0.0
-	if shield_ready and amount >= SHIELD_MIN_DAMAGE:
+	if shield_ready and is_blow:
 		shield_ready = false
 		shield_wait = GameConfig.SHIELD_COOLDOWN
 		queue_redraw()
@@ -260,6 +267,8 @@ func add_special(type: UpgradeOption.Type) -> void:
 		shield_ready = true
 	elif type == UpgradeOption.Type.VEHICLE_MAGNET:
 		magnet_reach = GameConfig.XP_ORB_MAGNET_DISTANCE * GameConfig.MAGNET_FACTOR
+	elif type == UpgradeOption.Type.VEHICLE_PLATING:
+		armor += GameConfig.PLATING_ARMOR
 
 
 ## Cuánto más rápido disparan sus armas por el vehículo y el equipo que lleva.
@@ -274,7 +283,7 @@ func fire_rate() -> float:
 	return rate
 
 
-## Con poco blindaje, el motor al límite acelera todo.
+## Con poca vida, el motor al límite acelera todo.
 func has_adrenaline() -> bool:
 	return health < max_health * GameConfig.ADRENALINE_HEALTH and has_special(UpgradeOption.Type.VEHICLE_ADRENALINE)
 
@@ -351,6 +360,10 @@ func _draw() -> void:
 	vehicle.draw_on(self, Vector2.ZERO, 1.0, paint)
 	if has_special(UpgradeOption.Type.VEHICLE_BULLDOZER):
 		_draw_blade()
+	if has_special(UpgradeOption.Type.VEHICLE_PLATING):
+		_draw_plating()
+	if has_special(UpgradeOption.Type.VEHICLE_CHAINS):
+		_draw_chains()
 	if has_special(UpgradeOption.Type.VEHICLE_TURRET):
 		_draw_turret()
 	if shield_ready or grace > 0.0:
@@ -378,6 +391,26 @@ func _draw_blade() -> void:
 	DrawUtil.rect(self, Rect2(blade.position, Vector2(blade.size.x, 3.0)), Color(0.78, 0.78, 0.74))
 	for i in 5:
 		DrawUtil.rect(self, Rect2(blade.position.x + 6.0 + i * (blade.size.x - 12.0) / 5.0, blade.position.y + 4.0, 6.0, 7.0), Color(0.1, 0.09, 0.08))
+
+
+## Las chapas de más del acero doble, abulonadas a los costados.
+func _draw_plating() -> void:
+	for side: float in [-1.0, 1.0]:
+		var plate := Rect2(side * (half_hitbox.x - 2.0) - 5.0, -half_hitbox.y * 0.55, 10.0, half_hitbox.y * 1.25)
+		DrawUtil.rect(self, plate.grow(1.5), Color(0.07, 0.07, 0.07))
+		DrawUtil.rect(self, plate, Color(0.46, 0.5, 0.52))
+		DrawUtil.rect(self, Rect2(plate.position, Vector2(3.0, plate.size.y)), Color(0.64, 0.68, 0.7))
+		for i in 4:
+			DrawUtil.disc(self, plate.position + Vector2(5.0, plate.size.y * (i + 0.5) / 4.0), 2.0, Color(0.12, 0.13, 0.13))
+
+
+## Dos cadenas que cuelgan de atrás y se abren hacia los costados.
+func _draw_chains() -> void:
+	for side: float in [-1.0, 1.0]:
+		for i in 7:
+			var link := Vector2(side * (half_hitbox.x * 0.5 + i * 4.5), half_hitbox.y * 0.35 + i * 6.0)
+			DrawUtil.disc(self, link, 4.0, Color(0.07, 0.07, 0.07))
+			DrawUtil.disc(self, link, 2.6, Color(0.72, 0.74, 0.74) if i % 2 else Color(0.5, 0.52, 0.52))
 
 
 ## La torreta atornillada en la caja.

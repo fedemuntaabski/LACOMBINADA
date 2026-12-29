@@ -10,19 +10,22 @@ signal started(kind: Kind, place: Vector2)
 signal night_changed(boon: int)
 ## Va a caer algo ahí dentro de `delay` segundos.
 signal strike_warned(kind: Strike, place: Vector2, delay: float)
+## Terminó la cacería: cayó el mini jefe (`caught`) o se enojó.
+signal hunt_ended(caught: bool)
 
-enum Kind { FRENZY, RUSH, STORM, STAMPEDE, SUPPLIES }
+enum Kind { FRENZY, RUSH, STORM, STAMPEDE, SUPPLIES, HUNT }
 enum Boon { XP, FUEL }
 enum Strike { LIGHTNING, BOMB }
 const NONE := -1
 
-const NAMES: Array[String] = ["FURIA", "TODO ACELERADO", "TORMENTA ELÉCTRICA", "ESTAMPIDA", "CAEN SUMINISTROS"]
+const NAMES: Array[String] = ["FURIA", "TODO ACELERADO", "TORMENTA ELÉCTRICA", "ESTAMPIDA", "CAEN SUMINISTROS", "CACERÍA"]
 const DETAILS: Array[String] = [
-	"Todos pegan %d %% más: tus armas y también los zombis" % roundi((GameConfig.EVENT_FRENZY_DAMAGE - 1.0) * 100.0),
-	"Vos, tus armas y los zombis van más rápido",
+	"Tus armas pegan %d %% más, y los zombis %d %% más" % [roundi((GameConfig.EVENT_FRENZY_WEAPONS - 1.0) * 100.0), roundi((GameConfig.EVENT_FRENZY_DAMAGE - 1.0) * 100.0)],
+	"Vos y tus armas van %d %% más rápido, y los zombis %d %%" % [roundi((GameConfig.EVENT_RUSH_TRUCK - 1.0) * 100.0), roundi((GameConfig.EVENT_RUSH_SPEED - 1.0) * 100.0)],
 	"Los rayos lastiman a todos: salí de los círculos",
-	"Vienen todos juntos, pero dejan el doble de experiencia",
-	"Hay chatarra para reparar: seguí la flecha",
+	"Vienen todos juntos, pero dejan %d %% más de experiencia" % roundi((GameConfig.EVENT_STAMPEDE_XP - 1.0) * 100.0),
+	"Hay chatarra para reparar, pero la cuidan: seguí la flecha",
+	"Un mini jefe te busca: si cae a tiempo deja chatarra, si no se enoja",
 ]
 const BOON_NAMES: Array[String] = ["Más experiencia", "Gastás menos nafta"]
 ## Lo que tiene en contra cualquier noche.
@@ -35,6 +38,8 @@ const STORM_REACH := 520.0
 ## Lo que se separa la chatarra de los suministros.
 const SUPPLY_GAP := 46.0
 const PLACE_MARGIN := 220.0
+## Hasta dónde busca un invitado al mini jefe de la cacería, desde el lugar por donde entró.
+const PREY_REACH := 300.0
 
 ## En la computadora de un invitado: no decide nada, muestra lo que cuenta el anfitrión.
 var mirrored := false
@@ -46,7 +51,7 @@ var effects: EffectLayer
 ## El evento en curso, o NONE, y los segundos que le quedan.
 var current := NONE
 var time_left := 0.0
-## Dónde cayeron los suministros.
+## Dónde cayeron los suministros, o por dónde anda el mini jefe de la cacería.
 var place := Vector2.ZERO
 ## La ventaja de esta noche, o NONE de día.
 var boon := NONE
@@ -61,6 +66,9 @@ var _is_night := false
 var _storm_timer := 0.0
 ## Lo que está por caer: lugar (x, y), segundos que faltan (z) y qué es (w).
 var _strikes := PackedVector4Array()
+## El mini jefe de la cacería. Al morir se borra, por eso se anota aparte si ya entró.
+var _prey: Enemy
+var _has_prey := false
 
 
 func set_seed(value: int) -> void:
@@ -73,6 +81,8 @@ func step(delta: float, is_night: bool) -> void:
 	_step_strikes(delta)
 	if current != NONE:
 		time_left -= delta
+		if current == Kind.HUNT:
+			_step_hunt()
 		if time_left <= 0.0:
 			current = NONE
 			_wait = GameConfig.EVENT_WAIT + delta
@@ -94,12 +104,18 @@ func step(delta: float, is_night: bool) -> void:
 
 ## Empieza un evento. Sirve también para probarlos.
 func start(kind: Kind) -> void:
-	begin(kind, _pick_place() if kind == Kind.SUPPLIES else Vector2.ZERO)
+	var prey: Enemy = enemies.send_hunted() if kind == Kind.HUNT and enemies != null else null
+	var where := prey.position if prey != null else Vector2.ZERO
+	begin(kind, _pick_place() if kind == Kind.SUPPLIES else where)
+	_prey = prey
+	_has_prey = prey != null
 	if kind == Kind.STAMPEDE and enemies != null:
 		enemies.send_stampede(int(GameConfig.EVENT_STAMPEDE_COUNT + GameConfig.EVENT_STAMPEDE_PER_WAVE * maxi(0, enemies.current_wave - 1)))
 	elif kind == Kind.SUPPLIES and loot != null:
 		for i in GameConfig.EVENT_SUPPLIES:
 			loot.add_item(LootManager.Kind.SCRAP, place + Vector2.from_angle(i * TAU / GameConfig.EVENT_SUPPLIES) * SUPPLY_GAP)
+		if enemies != null:
+			enemies.send_guards(place, int(GameConfig.EVENT_SUPPLIES_GUARDS + GameConfig.EVENT_SUPPLIES_GUARDS_PER_WAVE * maxi(0, enemies.current_wave - 1)))
 
 
 ## Lo que se ve igual en todas las computadoras.
@@ -109,9 +125,18 @@ func begin(kind: Kind, where: Vector2) -> void:
 	time_left = GameConfig.EVENT_TIME
 	place = where
 	_storm_timer = 0.0
+	_prey = null
+	_has_prey = false
 	if kind == Kind.SUPPLIES and effects != null:
 		effects.heavy_landing(place, 95.0)
 	started.emit(kind, place)
+
+
+## Al invitado se lo cuenta el anfitrión.
+func mirror_hunt_end(caught: bool) -> void:
+	if current == Kind.HUNT:
+		current = NONE
+	hunt_ended.emit(caught)
 
 
 func set_night(new_boon: int) -> void:
@@ -134,15 +159,15 @@ func bombard() -> void:
 
 
 func weapon_damage() -> float:
-	return (GameConfig.EVENT_FRENZY_DAMAGE if current == Kind.FRENZY else 1.0) * (GameConfig.MISSION_DAMAGE if damage_time > 0.0 else 1.0)
+	return (GameConfig.EVENT_FRENZY_WEAPONS if current == Kind.FRENZY else 1.0) * (GameConfig.MISSION_DAMAGE if damage_time > 0.0 else 1.0)
 
 
 func weapon_rate() -> float:
-	return (GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0) * (GameConfig.MISSION_RATE if rate_time > 0.0 else 1.0)
+	return (GameConfig.EVENT_RUSH_TRUCK if current == Kind.RUSH else 1.0) * (GameConfig.MISSION_RATE if rate_time > 0.0 else 1.0)
 
 
 func truck_speed() -> float:
-	return GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0
+	return GameConfig.EVENT_RUSH_TRUCK if current == Kind.RUSH else 1.0
 
 
 func fuel_use() -> float:
@@ -172,10 +197,55 @@ func has_supplies() -> bool:
 	return false
 
 
+## Anda suelto el mini jefe de la cacería.
+func has_prey() -> bool:
+	return current == Kind.HUNT and _has_prey
+
+
+func _step_hunt() -> void:
+	if mirrored:
+		_follow_prey()
+		return
+	if not _has_prey:
+		return
+	var is_here := is_instance_valid(_prey)
+	if is_here:
+		place = _prey.position
+	if not is_here or not _prey.alive:
+		_has_prey = false
+		time_left = 0.0
+		if loot != null:
+			for i in GameConfig.EVENT_HUNT_SCRAP:
+				loot.add_item(LootManager.Kind.SCRAP, place + Vector2.from_angle(i * TAU / GameConfig.EVENT_HUNT_SCRAP) * SUPPLY_GAP)
+		hunt_ended.emit(true)
+	elif time_left <= 0.0:
+		_has_prey = false
+		enemies.anger(_prey)
+		hunt_ended.emit(false)
+
+
+## En un invitado el mini jefe llega con los demás zombis: es el que aparece más cerca de donde entró.
+func _follow_prey() -> void:
+	if _has_prey:
+		if is_instance_valid(_prey):
+			place = _prey.position
+		return
+	if enemies == null:
+		return
+	var best := PREY_REACH
+	for enemy in enemies.enemies:
+		if enemy.is_elite and enemy.alive and enemy.position.distance_to(place) < best:
+			best = enemy.position.distance_to(place)
+			_prey = enemy
+			_has_prey = true
+
+
 func _pick() -> Kind:
-	var kind := _random.randi_range(0, Kind.size() - 1)
+	# La cacería es la última: antes de su oleada queda afuera del sorteo
+	var count: int = Kind.size() if enemies != null and enemies.current_wave >= GameConfig.EVENT_HUNT_MIN_WAVE else Kind.HUNT
+	var kind := _random.randi_range(0, count - 1)
 	if kind == _last:
-		kind = (kind + 1) % Kind.size()
+		kind = (kind + 1) % count
 	return kind as Kind
 
 

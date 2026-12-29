@@ -14,3 +14,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .claude/settings.local.json
+
+# Copias de trabajo y resultados guardados del simulador
+/.claude/worktrees/
+/.simulaciones/

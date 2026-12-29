@@ -16,7 +16,7 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"flechas": _guides, "marcado": _target, "minijefes": _elites, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "ventajas": _night_deal,
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
 		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch, "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
@@ -24,7 +24,7 @@ func _ready() -> void:
 		"pistola": _weapon.bind(Weapon.Type.PISTOL, 3, 230), "ametralladora": _weapon.bind(Weapon.Type.LIGHT_MACHINE_GUN, 36, 205),
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
-		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 230, 120),
+		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 188, 120),
 		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "final": _final, "completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
@@ -228,7 +228,7 @@ func _own(type: Vehicle.Type) -> Game:
 func _own_cards() -> Game:
 	var game := _battle(NOON)
 	var cards: Array[UpgradeOption] = []
-	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_TURRET, UpgradeOption.Type.VEHICLE_BURST_ARMOR, UpgradeOption.Type.VEHICLE_DODGE]:
+	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_FUEL_DRIFT, UpgradeOption.Type.VEHICLE_CHAINS, UpgradeOption.Type.VEHICLE_PLATING]:
 		cards.append(UpgradeOption.new(type, UpgradeOption.OWN_SPECIALS[type][0], UpgradeOption.OWN_SPECIALS[type][1]))
 	game.upgrade_menu.open(cards, 4)
 	return game
@@ -493,7 +493,7 @@ func _upgrades() -> Game:
 	var machine_gun := Weapon.Type.LIGHT_MACHINE_GUN
 	var tesla := UpgradeOption.Type.VEHICLE_TESLA
 	game.upgrade_menu.open([UpgradeOption.new(tesla, UpgradeOption.VEHICLE_SPECIALS[tesla][0], UpgradeOption.VEHICLE_SPECIALS[tesla][1]),
-			UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Blindaje +", "+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT),
+			UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Vida +", "+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT),
 			UpgradeOption.new(UpgradeOption.Type.WEAPON_MULTI_TARGET, "Ametralladora Ligera: Multi-Objetivo", "+1 Objetivo Simultáneo", machine_gun)], 10)
 	return game
 

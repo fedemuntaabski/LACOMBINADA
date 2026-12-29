@@ -65,7 +65,7 @@ func progress_text() -> String:
 func reward_text() -> String:
 	match reward:
 		Reward.REPAIR:
-			return "+%d de blindaje" % int(GameConfig.MISSION_REPAIR)
+			return "+%d de vida" % int(GameConfig.MISSION_REPAIR)
 		Reward.FUEL:
 			return "+%d de combustible" % int(GameConfig.MISSION_FUEL)
 		Reward.DAMAGE:

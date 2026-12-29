@@ -6,13 +6,13 @@ class_name GameConfig
 # ---------- JUGADOR
 
 ## Salud máxima del jugador
-const PLAYER_MAX_HEALTH := 115.0
+const PLAYER_MAX_HEALTH := 135.0
 ## Salud inicial del jugador
-const PLAYER_INITIAL_HEALTH := 115.0
-## Combustible máximo del jugador
-const PLAYER_MAX_FUEL := 100.0
+const PLAYER_INITIAL_HEALTH := 135.0
+## Combustible máximo del jugador (el tanque de la camioneta)
+const PLAYER_MAX_FUEL := 110.0
 ## Combustible inicial del jugador
-const PLAYER_INITIAL_FUEL := 100.0
+const PLAYER_INITIAL_FUEL := 110.0
 ## Consumo de combustible por segundo mientras se mueve
 const FUEL_CONSUMPTION_RATE := 1.6
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
@@ -29,9 +29,15 @@ const PLAYER_HEIGHT := 145
 # ---------- VEHÍCULOS
 
 ## Cuánto más seguido disparan todas las armas de la camioneta (1.15 = 15 % más)
-const PICKUP_FIRE_RATE := 1.15
-## Blindaje del auto
-const CAR_HEALTH := 85.0
+const PICKUP_FIRE_RATE := 1.2
+## Qué parte de cada golpe frena la chapa de la camioneta (0.1 = 10 %)
+const PICKUP_ARMOR := 0.10
+## Vida del auto
+const CAR_HEALTH := 115.0
+## Qué parte de cada golpe frena la chapa del auto
+const CAR_ARMOR := 0.05
+## Tanque del auto
+const CAR_FUEL := 80.0
 ## Velocidad del auto
 const CAR_SPEED := 240.0
 ## Combustible que gasta el auto, comparado con la camioneta
@@ -40,8 +46,12 @@ const CAR_CONSUMPTION := 1.1
 const CAR_WIDTH := 52
 ## Largo del auto en píxeles
 const CAR_HEIGHT := 114
-## Blindaje de la moto
-const MOTORCYCLE_HEALTH := 72.0
+## Vida de la moto
+const MOTORCYCLE_HEALTH := 105.0
+## Qué parte de cada golpe frena la chapa de la moto
+const MOTORCYCLE_ARMOR := 0.0
+## Tanque de la moto
+const MOTORCYCLE_FUEL := 55.0
 ## Velocidad de la moto
 const MOTORCYCLE_SPEED := 275.0
 ## Combustible que gasta la moto, comparado con la camioneta
@@ -50,10 +60,14 @@ const MOTORCYCLE_CONSUMPTION := 0.65
 const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
-## Blindaje del blindado
-const ARMORED_HEALTH := 195.0
+## Vida del blindado
+const ARMORED_HEALTH := 145.0
+## Qué parte de cada golpe frena la chapa del blindado (0.3 = 30 %)
+const ARMORED_ARMOR := 0.25
+## Tanque del blindado
+const ARMORED_FUEL := 160.0
 ## Velocidad del blindado
-const ARMORED_SPEED := 172.0
+const ARMORED_SPEED := 162.0
 ## Combustible que gasta el blindado, comparado con la camioneta
 const ARMORED_CONSUMPTION := 1.25
 ## Ancho del blindado en píxeles
@@ -328,7 +342,7 @@ const PROJECTILE_SIZE := 8
 # ---------- ARMAS - AMETRALLADORA LIGERA
 
 ## Daño de la ametralladora por disparo (bajo, pero con mucha cadencia)
-const LMG_DAMAGE := 12.0
+const LMG_DAMAGE := 15.0
 ## Rango de la ametralladora (medio)
 const LMG_RANGE := 240.0
 ## Delay entre disparos (muy bajo - alta cadencia)
@@ -337,7 +351,7 @@ const LMG_FIRE_DELAY := 0.18
 # ---------- ARMAS - LANZAGRANADAS
 
 ## Daño del lanzagranadas (muy alto)
-const GRENADE_DAMAGE := 75.0
+const GRENADE_DAMAGE := 66.0
 ## Rango del lanzagranadas (medio)
 const GRENADE_RANGE := 200.0
 ## Delay entre disparos (alto - baja cadencia)
@@ -350,9 +364,9 @@ const GRENADE_PROJECTILE_SPEED := 250.0
 # ---------- ARMAS - ESCOPETA
 
 ## Daño de la escopeta por proyectil (alto)
-const SHOTGUN_DAMAGE := 22.0
+const SHOTGUN_DAMAGE := 32.0
 ## Rango de la escopeta (corto)
-const SHOTGUN_RANGE := 160.0
+const SHOTGUN_RANGE := 200.0
 ## Delay entre disparos (medio)
 const SHOTGUN_FIRE_DELAY := 0.9
 ## Proyectiles por disparo
@@ -365,7 +379,7 @@ const SHOTGUN_PROJECTILE_SPEED := 350.0
 # ---------- ARMAS - LANZALLAMAS
 
 ## Daño del lanzallamas por tick
-const FLAMETHROWER_DAMAGE := 10.0
+const FLAMETHROWER_DAMAGE := 8.0
 ## Rango del lanzallamas (corto-medio)
 const FLAMETHROWER_RANGE := 130.0
 ## Ángulo del cono del lanzallamas (grados)
@@ -376,11 +390,11 @@ const FLAMETHROWER_TICK_RATE := 0.12
 # ---------- ARMAS - RIFLE DE FRANCOTIRADOR (SNIPER RAILGUN)
 
 ## Daño del rifle de francotirador (muy alto)
-const SNIPER_DAMAGE := 80.0
+const SNIPER_DAMAGE := 135.0
 ## Rango del rifle de francotirador (muy largo)
 const SNIPER_RANGE := 450.0
 ## Delay entre disparos (muy alto - cadencia baja)
-const SNIPER_FIRE_DELAY := 2.8
+const SNIPER_FIRE_DELAY := 2.3
 ## Cantidad de enemigos que atraviesa el proyectil
 const SNIPER_PENETRATION := 3
 ## Velocidad del proyectil del francotirador
@@ -391,7 +405,7 @@ const SNIPER_RAY_WIDTH := 3.0
 # ---------- ARMAS - LANZASIERRAS
 
 ## Daño de cada pasada (pega a la ida y a la vuelta).
-const SAW_DAMAGE := 33.0
+const SAW_DAMAGE := 32.0
 ## Hasta dónde llega antes de volver.
 const SAW_RANGE := 230.0
 ## Segundos entre sierras.
@@ -407,12 +421,12 @@ const SAW_SPECIAL_RETURN_FACTOR := 1.5
 ## Molino de carne: grados entre una sierra y la otra.
 const SAW_EVOLUTION_SPREAD_ANGLE := 28.0
 ## Molino de carne: daño de las sierras de los costados (1 = igual).
-const SAW_EVOLUTION_SIDE_DAMAGE := 0.35
+const SAW_EVOLUTION_SIDE_DAMAGE := 0.6
 
 # ---------- ARMAS - MINAS DE CHATARRA
 
 ## Daño en el centro de la explosión.
-const MINE_DAMAGE := 95.0
+const MINE_DAMAGE := 78.0
 ## A qué distancia tiene que haber un zombi para soltar una.
 const MINE_RANGE := 220.0
 ## Segundos entre minas.
@@ -421,19 +435,25 @@ const MINE_FIRE_DELAY := 1.7
 const MINE_EXPLOSION_RADIUS := 105.0
 ## A qué distancia la hace reventar un zombi.
 const MINE_TRIGGER_RADIUS := 60.0
-## Segundos hasta que se arma.
+## Lo más cerca del centro del vehículo que cae una mina: nunca abajo (píxeles).
+const MINE_THROW_MIN := 85.0
+## Lo más lejos que cae (píxeles).
+const MINE_THROW_MAX := 170.0
+## Segundos que vuela hasta su lugar. En el aire no explota.
+const MINE_THROW_TIME := 0.35
+## Segundos hasta que se arma, desde que cae.
 const MINE_ARM_TIME := 0.5
 ## Segundos que dura en el piso.
 const MINE_LIFETIME := 12.0
 ## Máximo de minas en el piso: al pasarse desaparece la más vieja.
-const MINE_MAX_COUNT := 9
+const MINE_MAX_COUNT := 16
 ## Clavos: segundos que quedan lentos.
 const MINE_CHILL_TIME := 2.0
 ## Campo minado: cuántas suelta por vez.
 const MINE_EVOLUTION_COUNT := 3
 ## Campo minado: daño de cada una (1 = igual).
-const MINE_EVOLUTION_DAMAGE := 0.5
-## Campo minado: a qué distancia de la camioneta cae cada una.
+const MINE_EVOLUTION_DAMAGE := 0.6
+## Campo minado: a qué distancia del medio del grupo cae cada una (píxeles).
 const MINE_EVOLUTION_GAP := 40.0
 ## Campo minado: segundos hasta que explota la vecina.
 const MINE_CHAIN_DELAY := 0.12
@@ -500,7 +520,7 @@ const MAX_WEAPONS := 4
 const OWN_FIRST_LEVEL := 4
 ## Desde qué nivel es seguro que aparece la segunda
 const OWN_SECOND_LEVEL := 9
-## Camioneta, Taller a bordo: blindaje que recupera por segundo
+## Camioneta, Taller a bordo: vida que recupera por segundo
 const TOOLBOX_REPAIR := 0.5
 ## Camioneta, Torreta en la caja: armas de más que entran
 const TURRET_WEAPONS := 1
@@ -513,7 +533,7 @@ const NITRO_TIME := 1.6
 ## Auto, Nitro: cuánto más rápido va
 const NITRO_SPEED := 1.6
 ## Auto, Derrape (sale con él): daño a los que están cerca al doblar (crece con las oleadas)
-const DRIFT_DAMAGE := 35.0
+const DRIFT_DAMAGE := 60.0
 ## Auto, Derrape: hasta dónde llega (píxeles)
 const DRIFT_RADIUS := 110.0
 ## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
@@ -522,12 +542,22 @@ const DRIFT_COOLDOWN := 1.2
 const BURNOUT_DAMAGE := 2.0
 ## Auto, Goma quemada: cuánto más lejos llega el derrape
 const BURNOUT_RADIUS := 1.4
+## Auto, Toma de aire: combustible que devuelve cada zombi que barre el derrape
+const FUEL_DRIFT_AMOUNT := 1.0
+## Auto, Toma de aire: lo más que devuelve un derrape
+const FUEL_DRIFT_MAX := 6.0
 ## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
 const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo
 const STREAK_TIME := 12.0
 ## Moto, Racha: cuánto más rápido dispara al máximo (0.3 = 30 %)
 const STREAK_RATE := 0.3
+## Moto, Cadenas: cada cuánto lastiman (segundos)
+const CHAINS_TICK := 0.35
+## Moto, Cadenas: daño cada vez (crece con las oleadas)
+const CHAINS_DAMAGE := 22.0
+## Moto, Cadenas: hasta dónde llegan (píxeles)
+const CHAINS_RADIUS := 80.0
 ## Blindado, Coraza explosiva: daño del estallido cuando le pegan (crece con las oleadas)
 const BURST_ARMOR_DAMAGE := 80.0
 ## Blindado, Coraza explosiva: radio del estallido (píxeles)
@@ -538,6 +568,8 @@ const BURST_ARMOR_COOLDOWN := 4.0
 const BULLDOZER_DAMAGE := 2.5
 ## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.1 = 10 %)
 const BULLDOZER_PROTECTION := 0.1
+## Blindado, Acero doble: cuánto se suma a la parte de cada golpe que frena la chapa (0.15 = 15 %)
+const PLATING_ARMOR := 0.15
 
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 
@@ -550,9 +582,9 @@ const SPECIAL_WEAPON_LEVEL := 2
 ## Nivel del arma desde el que su mejora especial aparece seguro hasta que se elige
 const SPECIAL_WEAPON_SURE_LEVEL := 5
 ## Paragolpes con púas: daño al atropellar (crece con las oleadas)
-const BUMPER_DAMAGE := 45.0
+const BUMPER_DAMAGE := 32.0
 ## Paragolpes con púas: qué parte del golpe recibe la camioneta (0.5 = la mitad)
-const BUMPER_PROTECTION := 0.5
+const BUMPER_PROTECTION := 0.65
 ## Electroimán: cuánto más lejos atrae la experiencia
 const MAGNET_FACTOR := 3.0
 ## Escape en llamas: daño por segundo del fuego que deja (crece con las oleadas)
@@ -569,7 +601,7 @@ const TESLA_COOLDOWN := 3.0
 const TESLA_JUMPS := 5
 ## Batería de alto voltaje: hasta dónde llega
 const TESLA_RANGE := 260.0
-## Motor al límite: con qué parte del blindaje se activa (0.4 = 40 %)
+## Motor al límite: con qué parte de la vida se activa (0.4 = 40 %)
 const ADRENALINE_HEALTH := 0.4
 ## Motor al límite: cuánto más rápido disparan las armas
 const ADRENALINE_FIRE_RATE := 1.6
@@ -578,11 +610,11 @@ const ADRENALINE_SPEED := 1.2
 ## Motor a gas: qué parte del combustible gasta (0.5 = la mitad)
 const GAS_ENGINE_CONSUMPTION := 0.5
 ## Pistola, balas con rebote: a cuántos zombis más salta cada bala
-const PISTOL_BOUNCES := 2
+const PISTOL_BOUNCES := 1
 ## Ametralladora, balas de nitrógeno: cuánto dura el frío (segundos)
 const LMG_CHILL_TIME := 1.5
 ## Escopeta, postas pesadas: cuántos píxeles empuja cada perdigón
-const SHOTGUN_PUSH := 16.0
+const SHOTGUN_PUSH := 24.0
 ## Lanzagranadas, racimo: granadas chicas que suelta cada explosión
 const GRENADE_CLUSTER_COUNT := 4
 ## Lanzagranadas, racimo: daño y radio de las chicas (0.5 = la mitad)
@@ -599,13 +631,13 @@ const SNIPER_BLAST_RADIUS := 95.0
 ## Nivel en el que un arma evoluciona. Es también el último: después no se puede mejorar más
 const EVOLUTION_WEAPON_LEVEL := 10
 ## Pistola, Mano de Dios: balas de más en cada disparo
-const PISTOL_EVOLUTION_EXTRA_SHOTS := 2
+const PISTOL_EVOLUTION_EXTRA_SHOTS := 1
 ## Pistola, Mano de Dios: daño de las balas de más (0.4 = 40 % de la principal)
 const PISTOL_EVOLUTION_EXTRA_DAMAGE := 0.4
 ## Pistola, Mano de Dios: rebotes de más de la bala principal
 const PISTOL_EVOLUTION_BOUNCES := 1
 ## Ametralladora, Tormenta de hielo: daño de cada una de las dos balas (0.75 = 75 % de la original)
-const LMG_EVOLUTION_DAMAGE := 0.75
+const LMG_EVOLUTION_DAMAGE := 0.72
 ## Ametralladora, Tormenta de hielo: zombis que atraviesa cada bala
 const LMG_EVOLUTION_PIERCE := 1
 ## Ametralladora, Tormenta de hielo: separación entre las dos balas (píxeles)
@@ -1004,10 +1036,14 @@ const EVENT_FIRST_WAIT := 50.0
 const EVENT_WAIT := 40.0
 ## Cuánto dura un evento (segundos)
 const EVENT_TIME := 20.0
-## Furia: cuánto más pegan las armas y también los zombis (1.5 = 50 % más)
+## Furia: cuánto más pegan las armas (1.35 = 35 % más)
+const EVENT_FRENZY_WEAPONS := 1.35
+## Furia: cuánto más pegan los zombis
 const EVENT_FRENZY_DAMAGE := 1.5
-## Todo acelerado: cuánto más rápido van los vehículos, los zombis y las armas
+## Todo acelerado: cuánto más rápido van los zombis
 const EVENT_RUSH_SPEED := 1.3
+## Todo acelerado: cuánto más rápido van los vehículos y disparan las armas
+const EVENT_RUSH_TRUCK := 1.2
 ## Tormenta: cada cuánto cae un rayo (segundos)
 const EVENT_STORM_INTERVAL := 0.7
 ## Tormenta: cuánto avisa el piso antes de cada rayo (segundos)
@@ -1015,17 +1051,32 @@ const EVENT_STORM_WARNING := 1.1
 ## Tormenta: radio de cada rayo (píxeles)
 const EVENT_STORM_RADIUS := 95.0
 ## Tormenta: daño de cada rayo a un vehículo
-const EVENT_STORM_DAMAGE := 14.0
+const EVENT_STORM_DAMAGE := 16.0
 ## Tormenta: daño de cada rayo a los zombis (crece con las oleadas)
-const EVENT_STORM_ZOMBIE_DAMAGE := 150.0
+const EVENT_STORM_ZOMBIE_DAMAGE := 80.0
 ## Estampida: zombis rápidos que llegan juntos por un costado
-const EVENT_STAMPEDE_COUNT := 16
+const EVENT_STAMPEDE_COUNT := 20
 ## Estampida: zombis de más por cada oleada
 const EVENT_STAMPEDE_PER_WAVE := 1.5
 ## Estampida: cuánto se multiplica la experiencia mientras dura
-const EVENT_STAMPEDE_XP := 2.0
+const EVENT_STAMPEDE_XP := 1.6
 ## Suministros: cuánta chatarra cae junta
 const EVENT_SUPPLIES := 3
+## Suministros: zombis que los cuidan
+const EVENT_SUPPLIES_GUARDS := 8
+## Suministros: zombis de más por cada oleada
+const EVENT_SUPPLIES_GUARDS_PER_WAVE := 0.8
+## Suministros: a qué distancia de la chatarra aparecen, como poco y como mucho (píxeles)
+const EVENT_SUPPLIES_GUARDS_NEAR := 150.0
+const EVENT_SUPPLIES_GUARDS_FAR := 300.0
+## Suministros: lo más cerca de un vehículo que puede aparecer uno (píxeles)
+const EVENT_SUPPLIES_GUARDS_GAP := 220.0
+## Cacería: desde qué oleada puede venir
+const EVENT_HUNT_MIN_WAVE := 5
+## Cacería: cuánta chatarra deja el mini jefe si cae a tiempo
+const EVENT_HUNT_SCRAP := 2
+## Cacería: cuánto más rápido va si nadie lo mató a tiempo
+const EVENT_HUNT_ANGER := 1.2
 
 # ---------- MINI JEFES (zombis de los difíciles, más grandes, más fuertes y con más premio)
 

@@ -8,6 +8,8 @@ const MULTIPLIERS: Array[float] = [1.0, 1.5, 3.0]
 const SPRITES: Array[Rect2] = [Atlas.ORB_NORMAL, Atlas.ORB_SPECIAL, Atlas.ORB_UNIQUE]
 const GLOW_COLORS: Array[Color] = [Color(0.588, 0.784, 1.0), Color(1.0, 0.863, 0.588), Color(1.0, 0.588, 1.0)]
 const RADIUS := GameConfig.XP_ORB_SIZE / 2.0
+const SIDE := Vector2(RADIUS, RADIUS) * 2.0
+const HALO := Vector2(RADIUS + 0.7, RADIUS + 0.7) * 2.0 * DrawUtil.DISC_MARGIN
 
 ## Centro del orbe.
 var position: Vector2
@@ -36,7 +38,8 @@ func pull(delta: float, player_position: Vector2, reach: float) -> void:
 ## `clock` son los segundos que lleva la partida: el brillo sube y baja.
 func draw_on(item: CanvasItem, clock: float) -> void:
 	var glow := 0.7 + 0.3 * sin(_glow_phase + clock * 3.0)
+	var color := GLOW_COLORS[rarity]
 	if attracted:
-		DrawUtil.disc(item, position, RADIUS + 4.0, Color(GLOW_COLORS[rarity], 80 / 255.0 * glow))
-	DrawUtil.disc(item, position, RADIUS + 0.7, Color(GLOW_COLORS[rarity], 100 / 255.0 * glow))
-	DrawUtil.sprite(item, SPRITES[rarity], Rect2(position - Vector2(RADIUS, RADIUS), Vector2(RADIUS, RADIUS) * 2.0))
+		DrawUtil.disc(item, position, RADIUS + 4.0, Color(color, 80 / 255.0 * glow))
+	item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(position - HALO / 2.0, HALO), Atlas.DISC, Color(color, 100 / 255.0 * glow))
+	item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(position - SIDE / 2.0, SIDE), SPRITES[rarity])

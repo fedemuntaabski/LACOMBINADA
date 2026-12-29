@@ -32,6 +32,12 @@ func add_byte(value: int) -> void:
 	bytes.append(value)
 
 
+## Lugar para algo que se completa después.
+func add_zeros(count: int) -> void:
+	for i in count:
+		bytes.append(0)
+
+
 func add_short(value: int) -> void:
 	bytes.append(value & 0xff)
 	bytes.append(value >> 8 & 0xff)

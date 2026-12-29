@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	if state != _state:
 		_state = state
 		queue_redraw()
-	_pointer.visible = player != null and player.alive and ((mission != null and mission.has_place()) or (events != null and events.has_supplies()))
+	_pointer.visible = player != null and player.alive and ((mission != null and mission.has_place()) or (events != null and (events.has_supplies() or events.has_prey())))
 	if _pointer.visible:
 		_pointer.queue_redraw()
 
@@ -105,6 +105,8 @@ func _draw_guides() -> void:
 		_draw_guide(mission.place, mission.place_text(), MissionManager.TARGET_COLOR if mission.kind == Mission.Kind.TARGET else GameHUD.AMBER)
 	if events != null and events.has_supplies():
 		_draw_guide(events.place, "SUMINISTROS", SUPPLY_COLOR)
+	elif events != null and events.has_prey():
+		_draw_guide(events.place, "MINI JEFE", GameHUD.RED.lightened(0.25))
 
 
 ## Lleva hasta un lugar del mapa: una flecha que gira alrededor de la camioneta y, si no se ve, otra en el borde con el

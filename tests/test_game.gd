@@ -239,7 +239,7 @@ func test_truck_gear() -> void:
 	game.player.damage(30.0)
 	check_equal(game.player.health, game.player.max_health, "la chapa frena el primer golpe")
 	game.player.damage(30.0)
-	check_equal(game.player.health, game.player.max_health - 30.0, "el segundo entra")
+	check_equal(game.player.health, game.player.max_health - 30.0 * (1.0 - game.player.armor), "el segundo entra")
 	var near := SlowZombie.new(Vector2.ZERO)
 	game.enemies.add_enemy(near)
 	near.position = game.player.position + Vector2(200, 0)

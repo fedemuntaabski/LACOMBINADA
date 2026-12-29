@@ -197,6 +197,12 @@ PROPIAS = (
     ("     VVVV     ", "     VWWV     ", "     VWWV     ", " VVVVVWWVVVVV ", " VWWWWWWWWWWV ", " VWWWWWWWWWWv ", " VVVVVWWVVVVv ", "     VWWv     ", "     VWWv     ", "     vvvv     "),
     # Auto: goma quemada, una rueda que echa fuego
     ("  R      R    ", "  RR  R RR    ", " ROR ROROR R  ", " ROOROYYOORR  ", " RkkkkkkkOOR  ", " kkkggggkkkR  ", " kkgGLLGgkk   ", " kkgLWWLgkk S ", " kkgGLLGgkkS S", " kkkggggkkk S ", "  kkkkkkkk S S", "   kkkkkk     "),
+    # Auto: toma de aire, el aire que entra y sale hecho nafta
+    ("  B   B   B   ", "  B   B   B   ", " BBB BBB BBB  ", "  B   B   B   ", "              ", " LLLLLLLLLLL  ", " LkkkkkkkkkG  ", " LGkGkGkGkGG  ", "  GGGGGGGGg   ", "   GGrrrGg    ", "    gRRRg     ", "    gROYg     ", "     ggg      "),
+    # Moto: cadenas
+    (" LLLL         ", "LG  LG        ", "L    L        ", "LG  LLLLL     ", " LLLLG  LG    ", "    L    L    ", "    LG  LLLLL ", "     LLLLG  LG", "        L    L", "        LG  LG", "         LLLL "),
+    # Blindado: acero doble, dos chapas encimadas
+    ("  LLLLLLLL    ", " LGGGGGGGGg   ", " LGkGGGGkGg   ", " LGGLLLLLLLL  ", " LGLBBBBBBBBg ", " LGLBkBBBBkBg ", " LGLBBWWBBBBg ", " LGLBBWBBBBBg ", " LkLBBBBBBBBg ", " LGLBkBBBBkBg ", "  gLBBBBBBBBg ", "    gggggggg  "),
 )
 # En el orden de Weapon.Type
 ESPECIALES = (

@@ -4,19 +4,24 @@ extends RefCounted
 
 ## Lo que avisa el anfitrión y no se puede perder, en orden.
 enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE, PICKED, RESUME, LEFT, OVER, LEAPT, MISSION_STARTED, MISSION_FINISHED, VOLLEY,
-		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON }
+		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, HUNT_ENDED }
 ## Qué le pasa a cada zombi, en los cuatro bits que sobran del tipo. La vida viaja solo si está lastimado.
 enum Flag { CHILLED = 16, BURNING = 32, DYING = 64, WOUNDED = 128 }
 ## Lo mismo para las camionetas, en los que sobran del lugar. REACTION cambia cada vez que esquiva o le salta la coraza.
-enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32, REACTION = 64 }
+## Con EXTRAS vienen también el combustible y cuánto falta para levantarla.
+enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32, REACTION = 64, EXTRAS = 128 }
 
 ## Hasta cuánto se adivina dónde está algo cuando no llegan noticias, en segundos.
 const MAX_GUESS := 0.45
 ## Los zombis lejanos se reparten en tantos grupos (según el resto de su número) y en cada foto va uno solo.
-const GROUPS := 3
-## Con más zombis que estos en el grupo, sus números viajan como una lista de sí o no: once bytes para todos.
-const MAX_LISTED := 11
-const GROUP_MASK_BYTES := 11
+const GROUPS := 4
+## En lugar del grupo, en las fotos que solo traen camionetas.
+const TRUCKS_ONLY := 7
+## Se suma al grupo en las fotos que traen los números del tablero.
+const WITH_BOARD := 8
+## Con más zombis que estos en el grupo, sus números viajan como una lista de sí o no: ocho bytes para todos.
+const MAX_LISTED := 8
+const GROUP_MASK_BYTES := 8
 
 ## Qué parte de la demora habitual se actualiza con cada mensaje, y cuándo la diferencia es tanta que se empieza de nuevo
 ## (la partida estuvo frenada).

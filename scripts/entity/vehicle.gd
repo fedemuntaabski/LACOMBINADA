@@ -11,23 +11,29 @@ const DRAW_SCALE := GameConfig.PLAYER_SIZE * 4.5 / 256.0
 ## Lo que marca la barra llena al elegir.
 const TOP_HEALTH := 200.0
 const TOP_SPEED := 280.0
-const TOP_RANGE := 100.0
+const TOP_ARMOR := 0.4
+const TOP_TANK := 170.0
 
 static var ALL: Array[Vehicle] = [
-	Vehicle.new(Type.PICKUP, "CAMIONETA", "Dispara más seguido que nadie", GameConfig.PLAYER_MAX_HEALTH, GameConfig.PLAYER_SPEED, 1.0,
+	Vehicle.new(Type.PICKUP, "CAMIONETA", "Dispara más seguido que nadie", GameConfig.PLAYER_MAX_HEALTH,
+			GameConfig.PICKUP_ARMOR, GameConfig.PLAYER_SPEED, GameConfig.PLAYER_MAX_FUEL, 1.0,
 			Vector2(GameConfig.PLAYER_WIDTH, GameConfig.PLAYER_HEIGHT), Weapon.Type.PISTOL, NO_SPECIAL,
 			[UpgradeOption.Type.VEHICLE_TOOLBOX, UpgradeOption.Type.VEHICLE_TURRET, UpgradeOption.Type.VEHICLE_AMMO_BELT], Atlas.PLAYER),
-	Vehicle.new(Type.CAR, "AUTO", "Al doblar barre lo que lo rodea", GameConfig.CAR_HEALTH, GameConfig.CAR_SPEED,
-			GameConfig.CAR_CONSUMPTION, Vector2(GameConfig.CAR_WIDTH, GameConfig.CAR_HEIGHT), Weapon.Type.LIGHT_MACHINE_GUN,
-			UpgradeOption.Type.VEHICLE_DRIFT, [UpgradeOption.Type.VEHICLE_NITRO, UpgradeOption.Type.VEHICLE_BURNOUT], Atlas.CAR),
+	Vehicle.new(Type.CAR, "AUTO", "Al doblar barre lo que lo rodea", GameConfig.CAR_HEALTH,
+			GameConfig.CAR_ARMOR, GameConfig.CAR_SPEED, GameConfig.CAR_FUEL, GameConfig.CAR_CONSUMPTION,
+			Vector2(GameConfig.CAR_WIDTH, GameConfig.CAR_HEIGHT), Weapon.Type.LIGHT_MACHINE_GUN,
+			UpgradeOption.Type.VEHICLE_DRIFT,
+			[UpgradeOption.Type.VEHICLE_NITRO, UpgradeOption.Type.VEHICLE_BURNOUT, UpgradeOption.Type.VEHICLE_FUEL_DRIFT], Atlas.CAR),
 	Vehicle.new(Type.MOTORCYCLE, "MOTO", "Vuela y atrae la experiencia", GameConfig.MOTORCYCLE_HEALTH,
-			GameConfig.MOTORCYCLE_SPEED, GameConfig.MOTORCYCLE_CONSUMPTION,
+			GameConfig.MOTORCYCLE_ARMOR, GameConfig.MOTORCYCLE_SPEED, GameConfig.MOTORCYCLE_FUEL, GameConfig.MOTORCYCLE_CONSUMPTION,
 			Vector2(GameConfig.MOTORCYCLE_WIDTH, GameConfig.MOTORCYCLE_HEIGHT), Weapon.Type.SHOTGUN,
-			UpgradeOption.Type.VEHICLE_MAGNET, [UpgradeOption.Type.VEHICLE_DODGE, UpgradeOption.Type.VEHICLE_STREAK], Atlas.MOTORCYCLE),
+			UpgradeOption.Type.VEHICLE_MAGNET,
+			[UpgradeOption.Type.VEHICLE_DODGE, UpgradeOption.Type.VEHICLE_STREAK, UpgradeOption.Type.VEHICLE_CHAINS], Atlas.MOTORCYCLE),
 	Vehicle.new(Type.ARMORED, "BLINDADO", "Lento, pero aplasta y aguanta", GameConfig.ARMORED_HEALTH,
-			GameConfig.ARMORED_SPEED, GameConfig.ARMORED_CONSUMPTION,
+			GameConfig.ARMORED_ARMOR, GameConfig.ARMORED_SPEED, GameConfig.ARMORED_FUEL, GameConfig.ARMORED_CONSUMPTION,
 			Vector2(GameConfig.ARMORED_WIDTH, GameConfig.ARMORED_HEIGHT), Weapon.Type.GRENADE_LAUNCHER,
-			UpgradeOption.Type.VEHICLE_BUMPER, [UpgradeOption.Type.VEHICLE_BURST_ARMOR, UpgradeOption.Type.VEHICLE_BULLDOZER], Atlas.ARMORED),
+			UpgradeOption.Type.VEHICLE_BUMPER,
+			[UpgradeOption.Type.VEHICLE_BURST_ARMOR, UpgradeOption.Type.VEHICLE_BULLDOZER, UpgradeOption.Type.VEHICLE_PLATING], Atlas.ARMORED),
 ]
 const NO_SPECIAL := -1
 
@@ -36,7 +42,11 @@ var name: String
 ## En una línea, qué tiene de distinto.
 var trait_text: String
 var health: float
+## Qué parte de cada golpe frena la chapa, de 0 a 1.
+var armor: float
 var speed: float
+## Combustible que entra en el tanque: sale lleno.
+var tank: float
 ## Cuánto gasta, comparado con la camioneta.
 var consumption: float
 var half_hitbox: Vector2
@@ -51,13 +61,15 @@ var fire_rate := 1.0
 var region: Rect2
 
 
-func _init(type_: Type, name_: String, trait_: String, health_: float, speed_: float, consumption_: float,
-		hitbox: Vector2, weapon_: Weapon.Type, special_: int, own_: Array[UpgradeOption.Type], region_: Rect2) -> void:
+func _init(type_: Type, name_: String, trait_: String, health_: float, armor_: float, speed_: float, tank_: float,
+		consumption_: float, hitbox: Vector2, weapon_: Weapon.Type, special_: int, own_: Array[UpgradeOption.Type], region_: Rect2) -> void:
 	type = type_
 	name = name_
 	trait_text = trait_
 	health = health_
+	armor = armor_
 	speed = speed_
+	tank = tank_
 	consumption = consumption_
 	half_hitbox = hitbox / 2.0
 	weapon = weapon_
@@ -82,7 +94,7 @@ static func owner_of(type: UpgradeOption.Type) -> Vehicle:
 
 ## Segundos que anda con el tanque lleno.
 func fuel_range() -> float:
-	return GameConfig.PLAYER_MAX_FUEL / maxf(0.01, GameConfig.FUEL_CONSUMPTION_RATE * consumption)
+	return tank / maxf(0.01, GameConfig.FUEL_CONSUMPTION_RATE * consumption)
 
 
 ## `size` es cuántas veces más grande que en la partida.

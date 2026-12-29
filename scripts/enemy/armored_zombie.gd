@@ -89,7 +89,8 @@ func step(delta: float, player_position: Vector2) -> void:
 		super(delta, player_position)
 		return
 	_cool_down(delta)
-	var target := position.angle_to_point(player_position)
+	var here := get_position()
+	var target := here.angle_to_point(player_position)
 	if not _has_faced:
 		_has_faced = true
 		facing = target
@@ -98,7 +99,7 @@ func step(delta: float, player_position: Vector2) -> void:
 	var way := Vector2.from_angle(facing)
 	# Si lo tiene al costado o atrás, primero se da vuelta
 	var advance := speed * delta if absf(angle_difference(facing, target)) < 1.2 else 0.0
-	position = (position + way * advance).clamp(_low_limit, _high_limit)
+	set_position((here + way * advance).clamp(_low_limit, _high_limit))
 	_animate_walk(way, speed * delta)
 	_redraw_if_turned()
 
@@ -214,7 +215,7 @@ func _facing(way: Vector2) -> Vector2:
 
 
 func _redraw_if_turned() -> void:
-	if absf(angle_difference(facing, _drawn_facing)) > REDRAW_TURN and view.has_point(position):
+	if absf(angle_difference(facing, _drawn_facing)) > REDRAW_TURN and view.has_point(get_position()):
 		queue_redraw()
 
 

@@ -33,12 +33,13 @@ static func puddle(item: CanvasItem, center: Vector2, radius: float, age: float,
 
 
 static func disc(item: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
-	oval(item, Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0), color)
+	var half := radius * DISC_MARGIN
+	item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(center.x - half, center.y - half, half * 2.0, half * 2.0), Atlas.DISC, color)
 
 
 static func oval(item: CanvasItem, area: Rect2, color: Color) -> void:
 	var size := area.size * DISC_MARGIN
-	sprite(item, Atlas.DISC, Rect2(area.get_center() - size / 2.0, size), color)
+	item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(area.get_center() - size / 2.0, size), Atlas.DISC, color)
 
 
 ## Texto centrado en `center_x`; `baseline` es la línea sobre la que se apoya.

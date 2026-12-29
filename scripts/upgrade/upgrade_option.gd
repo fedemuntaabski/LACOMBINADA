@@ -12,6 +12,7 @@ enum Type {
 	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
 	VEHICLE_BOTH,
 	VEHICLE_BURNOUT,
+	VEHICLE_FUEL_DRIFT, VEHICLE_CHAINS, VEHICLE_PLATING,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -21,25 +22,28 @@ const VEHICLE_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_FIRE_TRAIL: ["Escape en llamas", "Dejás un rastro de fuego que quema a los que te siguen"],
 	Type.VEHICLE_SHIELD: ["Chapa reactiva", "Frena un golpe entero cada %d segundos" % GameConfig.SHIELD_COOLDOWN],
 	Type.VEHICLE_TESLA: ["Batería de alto voltaje", "Cada %d segundos, un rayo que salta entre %d zombis" % [GameConfig.TESLA_COOLDOWN, GameConfig.TESLA_JUMPS]],
-	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de blindaje disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
+	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de vida disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
 	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "Gastás la mitad de combustible"],
 }
 ## Las que le salen a un solo vehículo (Vehicle.own). El derrape no sale: el auto ya lo trae puesto.
 const OWN_SPECIALS: Dictionary[Type, Array] = {
-	Type.VEHICLE_TOOLBOX: ["Taller a bordo", "El blindaje se va arreglando solo mientras andás"],
-	Type.VEHICLE_TURRET: ["Torreta en la caja", "Podés llevar un arma más que cualquier otro"],
+	Type.VEHICLE_TOOLBOX: ["Taller a bordo", "Recuperás %d de vida cada 10 segundos" % (GameConfig.TOOLBOX_REPAIR * 10.0 + 0.5)],
+	Type.VEHICLE_TURRET: ["Torreta en la caja", "Te entra %d arma más que a cualquier otro" % GameConfig.TURRET_WEAPONS],
 	Type.VEHICLE_AMMO_BELT: ["Cinta de munición", "Todas las armas disparan un %d %% más rápido" % ((GameConfig.AMMO_BELT_RATE - 1.0) * 100.0 + 0.5)],
-	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión en el que nada te lastima" % GameConfig.NITRO_COOLDOWN],
-	Type.VEHICLE_DRIFT: ["Derrape", "Al doblar barrés a los zombis que tenés cerca"],
-	Type.VEHICLE_BURNOUT: ["Goma quemada", "El derrape pega el doble y llega más lejos"],
+	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión %d %% más rápido en el que nada te lastima" % [GameConfig.NITRO_COOLDOWN, (GameConfig.NITRO_SPEED - 1.0) * 100.0 + 0.5]],
+	Type.VEHICLE_DRIFT: ["Derrape", "Al doblar, %d de daño a los zombis que tenés cerca" % GameConfig.DRIFT_DAMAGE],
+	Type.VEHICLE_BURNOUT: ["Goma quemada", "El derrape pega un %d %% más y llega un %d %% más lejos" % [(GameConfig.BURNOUT_DAMAGE - 1.0) * 100.0 + 0.5, (GameConfig.BURNOUT_RADIUS - 1.0) * 100.0 + 0.5]],
+	Type.VEHICLE_FUEL_DRIFT: ["Toma de aire", "Cada zombi que barre el derrape te da %d de combustible, hasta %d por vez" % [GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX]],
 	Type.VEHICLE_DODGE: ["Esquive", "El %d %% de los golpes pasa de largo" % (GameConfig.DODGE_CHANCE * 100.0 + 0.5)],
-	Type.VEHICLE_STREAK: ["Racha", "Mientras no te peguen disparás cada vez más rápido"],
-	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan, el blindaje revienta hacia afuera"],
-	Type.VEHICLE_BULLDOZER: ["Topadora", "Atropellar pega mucho más y casi no te lastima"],
+	Type.VEHICLE_STREAK: ["Racha", "Con %d segundos sin golpes llegás a disparar un %d %% más rápido" % [GameConfig.STREAK_TIME, GameConfig.STREAK_RATE * 100.0 + 0.5]],
+	Type.VEHICLE_CHAINS: ["Cadenas", "Andando, %d de daño por segundo a los zombis que pasás rozando" % (GameConfig.CHAINS_DAMAGE / GameConfig.CHAINS_TICK + 0.5)],
+	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan estalla: %d de daño alrededor, cada %d segundos" % [GameConfig.BURST_ARMOR_DAMAGE, GameConfig.BURST_ARMOR_COOLDOWN]],
+	Type.VEHICLE_BULLDOZER: ["Topadora", "Atropellar pega un %d %% más y recibís solo el %d %% del golpe" % [(GameConfig.BULLDOZER_DAMAGE - 1.0) * 100.0 + 0.5, GameConfig.BULLDOZER_PROTECTION * 100.0 + 0.5]],
+	Type.VEHICLE_PLATING: ["Acero doble", "La chapa frena otro %d %% de cada golpe" % (GameConfig.PLATING_ARMOR * 100.0 + 0.5)],
 }
 ## Lo mismo para cada arma, en el orden de Weapon.Type.
 const WEAPON_SPECIALS: Array[Array] = [
-	["Balas con rebote", "Cada bala salta a otros %d zombis" % GameConfig.PISTOL_BOUNCES],
+	["Balas con rebote", "Cada bala salta de un zombi a otro"],
 	["Balas de nitrógeno", "Los que reciben un tiro quedan congelados y lentos"],
 	["Granadas de racimo", "Cada explosión suelta %d granadas más chicas" % GameConfig.GRENADE_CLUSTER_COUNT],
 	["Napalm", "Los zombis se siguen quemando %d segundos" % GameConfig.NAPALM_DURATION],
@@ -50,14 +54,14 @@ const WEAPON_SPECIALS: Array[Array] = [
 ]
 ## En qué se transforma cada arma, en el orden de Weapon.Type. El nombre es el de Weapon.EVOLVED_NAMES.
 const WEAPON_EVOLUTIONS: Array[Array] = [
-	[Weapon.EVOLVED_NAMES[0], "Dispara %d balas más y la principal rebota más veces" % GameConfig.PISTOL_EVOLUTION_EXTRA_SHOTS],
+	[Weapon.EVOLVED_NAMES[0], "Dispara una bala más y las principales rebotan más veces"],
 	[Weapon.EVOLVED_NAMES[1], "Cada tiro son dos balas que atraviesan a un zombi"],
 	[Weapon.EVOLVED_NAMES[2], "El racimo suelta %d granadas y prende fuego a los que toca" % GameConfig.GRENADE_EVOLUTION_CLUSTER_COUNT],
 	[Weapon.EVOLVED_NAMES[3], "Quema en círculo a tu alrededor y llega más lejos"],
 	[Weapon.EVOLVED_NAMES[4], "También dispara hacia atrás"],
 	[Weapon.EVOLVED_NAMES[5], "Atraviesa a todos y cada impacto revienta"],
 	[Weapon.EVOLVED_NAMES[6], "Tira tres sierras en abanico"],
-	[Weapon.EVOLVED_NAMES[7], "Suelta %d minas juntas y las vecinas explotan en cadena" % GameConfig.MINE_EVOLUTION_COUNT],
+	[Weapon.EVOLVED_NAMES[7], "Tira %d minas juntas y las vecinas explotan en cadena" % GameConfig.MINE_EVOLUTION_COUNT],
 ]
 
 var type: Type

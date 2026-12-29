@@ -172,29 +172,83 @@ func test_special_upgrades_of_each_weapon() -> void:
 	var both_ways := GameConfig.SAW_DAMAGE * (1.0 + GameConfig.SAW_SPECIAL_RETURN_FACTOR)
 	for enemy in sawed:
 		check_near(enemy.max_health - enemy.health, both_ways, 0.1, "la sierra pega a la ida y a la vuelta")
-	var nailed := _fire_special(Weapon.Type.SCRAP_MINES, [Vector2(60, 0)], 0.8)
+	var nailed := _fire_special(Weapon.Type.SCRAP_MINES, [ScrapMines.new()._landing(CENTER, 0.0) - CENTER], 1.0)
 	check(_hurt(nailed[0]) and nailed[0].is_chilled(), "la mina revienta y frena")
 
 
+func test_mines_land_around_and_never_under() -> void:
+	for evolved: bool in [false, true]:
+		for corner: Vector2 in [CENTER, Vector2.ZERO, Arena.size, Vector2(0, Arena.size.y)]:
+			var origin := Player.clamped_to_world(corner)
+			var weapon := ScrapMines.new()
+			var reflection := ScrapMines.new()
+			weapon.evolved = evolved
+			reflection.evolved = evolved
+			for i in 60:
+				var mines := weapon._shoot(origin, [])
+				var mirrored := reflection._shoot(origin, [])
+				check_equal(mines.size(), GameConfig.MINE_EVOLUTION_COUNT if evolved else 1, "cuántas tira")
+				for j in mines.size():
+					var mine: ScrapMine = mines[j]
+					check_equal(mine.position, origin, "sale del vehículo")
+					mine.step(GameConfig.MINE_THROW_TIME)
+					mirrored[j].step(GameConfig.MINE_THROW_TIME)
+					var distance := mine.position.distance_to(origin)
+					check(distance >= GameConfig.MINE_THROW_MIN - 0.01, "nunca debajo: a %.0f" % distance)
+					check(distance <= GameConfig.MINE_THROW_MAX + GameConfig.MINE_EVOLUTION_GAP + 0.01, "ni lejos: a %.0f" % distance)
+					check(Rect2(Vector2.ZERO, Arena.size).has_point(mine.position), "dentro del mapa")
+					check_equal(mirrored[j].position, mine.position, "en el mismo lugar para todos")
+
+
+func test_mine_does_nothing_in_the_air() -> void:
+	var place := CENTER + Vector2(120, 0)
+	var mine := ScrapMine.new(CENTER, place, 50.0, 100.0)
+	var enemy := SlowZombie.new(Vector2.ZERO)
+	add_child(enemy)
+	enemy.position = place
+	var enemies: Array[Enemy] = [enemy]
+	mine.step(GameConfig.MINE_THROW_TIME * 0.9)
+	mine.chain_from(place, 500.0)
+	mine.check_hits(enemies)
+	check(mine.active and mine.is_flying(), "en el aire ni explota ni encadena")
+	mine.step(GameConfig.MINE_THROW_TIME * 0.2)
+	check_equal(mine.position, place, "cayó en su lugar")
+	mine.step(GameConfig.MINE_ARM_TIME * 0.9)
+	mine.check_hits(enemies)
+	check(mine.active, "todavía no está armada")
+	mine.step(GameConfig.MINE_ARM_TIME * 0.2)
+	mine.check_hits(enemies)
+	check(not mine.active, "recién ahí revienta")
+
+
 func test_mines_chain_once_and_have_a_limit() -> void:
+	var weapon := ScrapMines.new()
+	weapon.evolve()
+	var thrown: Array[Projectile] = []
+	for i in 6:
+		thrown.append_array(weapon._shoot(CENTER, []))
+	check_equal(thrown.filter(func(mine: Projectile) -> bool: return mine.active).size(), GameConfig.MINE_MAX_COUNT, "máximo de minas")
 	var manager := WeaponManager.new()
 	add_child(manager)
-	manager.weapons = [Weapon.create(Weapon.Type.SCRAP_MINES)]
-	manager.weapons[0].evolve()
+	manager.weapons.clear()
+	for mine in weapon._shoot(CENTER, []):
+		manager._add_projectile(mine)
+	for i in 60:
+		manager.step(FRAME, CENTER, [])
+	check_equal(manager.projectile_count(), GameConfig.MINE_EVOLUTION_COUNT, "esperan en el piso")
+	# Al lado de la primera, del lado de afuera: las otras dos no lo alcanzan a ver
+	var first: Vector2 = manager._projectiles[0].position
+	var middle := (manager._projectiles[0].position + manager._projectiles[1].position + manager._projectiles[2].position) / 3.0
 	var enemy := SlowZombie.new(Vector2.ZERO)
-	enemy.position = CENTER + Vector2(200, 0)
+	add_child(enemy)
+	enemy.position = first + middle.direction_to(first) * (GameConfig.MINE_TRIGGER_RADIUS + enemy.size / 2.0 - 2.0)
 	enemy.max_health = 1e6
 	enemy.health = 1e6
-	add_child(enemy)
-	var enemies: Array[Enemy] = [enemy]
-	for i in 600:
-		manager.step(FRAME, CENTER, enemies)
-	check_equal(manager.projectile_count(), GameConfig.MINE_MAX_COUNT, "máximo de minas")
-	manager.weapons.clear()
-	enemy.position = CENTER + Vector2(100, 0)
-	for i in 60:
-		manager.step(FRAME, CENTER, enemies)
-	check_equal(manager.projectile_count(), 0, "explotan todas en cadena")
+	manager.step(FRAME, CENTER, [enemy])
+	check_equal(manager.projectile_count(), GameConfig.MINE_EVOLUTION_COUNT - 1, "revienta solo la que tocó")
+	for i in ceili(GameConfig.MINE_CHAIN_DELAY * 60.0) + 1:
+		manager.step(FRAME, CENTER, [enemy])
+	check_equal(manager.projectile_count(), 0, "y las vecinas la siguen")
 
 
 func test_cards_offer_something_unique_once() -> void:
@@ -268,7 +322,7 @@ func test_evolution_needs_level_and_special_and_comes_once() -> void:
 		check(_offered_evolution(player, manager) == null, "no vuelve a aparecer")
 
 
-## Con todo conseguido solo quedan blindaje y velocidad.
+## Con todo conseguido solo quedan vida y velocidad.
 func test_only_stats_when_everything_is_done() -> void:
 	var player := create_player(CENTER)
 	var manager := WeaponManager.new()

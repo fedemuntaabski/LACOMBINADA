@@ -28,6 +28,7 @@ var _tesla_timer := 0.0
 var _struck: Array[Enemy] = []
 var _nitro_timer := 0.0
 var _drift_wait := 0.0
+var _chains_timer := 0.0
 var _last_rotation := 0.0
 ## Las reacciones de la camioneta que ya se mostraron.
 var _reactions := 0
@@ -51,6 +52,8 @@ func step(delta: float) -> void:
 			effects.nitro(player.position + exhaust_point().rotated(player.rotation), Vector2.DOWN.rotated(player.rotation))
 	if player.has_special(UpgradeOption.Type.VEHICLE_DRIFT):
 		_step_drift(delta)
+	if player.has_special(UpgradeOption.Type.VEHICLE_CHAINS):
+		_step_chains(delta)
 	if player.reactions != _reactions:
 		_reactions = player.reactions
 		_react()
@@ -66,9 +69,25 @@ func _step_drift(delta: float) -> void:
 	_drift_wait = GameConfig.DRIFT_COOLDOWN
 	var is_burning := player.has_special(UpgradeOption.Type.VEHICLE_BURNOUT)
 	var radius := GameConfig.DRIFT_RADIUS * (GameConfig.BURNOUT_RADIUS if is_burning else 1.0)
-	_sweep(radius, GameConfig.DRIFT_DAMAGE * (GameConfig.BURNOUT_DAMAGE if is_burning else 1.0))
+	var swept := _sweep(radius, GameConfig.DRIFT_DAMAGE * (GameConfig.BURNOUT_DAMAGE if is_burning else 1.0))
+	if swept > 0 and not mirrored and player.has_special(UpgradeOption.Type.VEHICLE_FUEL_DRIFT):
+		player.add_fuel(minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX))
 	if effects != null:
 		effects.drift(player.position, radius)
+
+
+## Andando, las cadenas lastiman cada tanto a los que pasan rozando. No los empujan.
+func _step_chains(delta: float) -> void:
+	_chains_timer += delta
+	if _chains_timer < GameConfig.CHAINS_TICK or not player.is_moving():
+		return
+	_chains_timer = 0.0
+	var damage := GameConfig.CHAINS_DAMAGE * enemies.health_scale()
+	for enemy in enemies.enemies:
+		if enemy.alive and enemy.position.distance_squared_to(player.position) < (GameConfig.CHAINS_RADIUS + enemy.size / 2.0) ** 2:
+			if effects != null:
+				effects.hit(enemy.position, player.position.angle_to_point(enemy.position), enemy.blood)
+			enemy.take_damage(damage)
 
 
 ## El golpe que esquivó la moto, o el estallido de la coraza del blindado.
@@ -82,13 +101,16 @@ func _react() -> void:
 		effects.dodge(player.position, Vector2.DOWN.rotated(player.rotation))
 
 
-## Lastima y aparta a todos los que estén a esa distancia.
-func _sweep(radius: float, damage: float) -> void:
+## Lastima y aparta a todos los que estén a esa distancia. Devuelve cuántos fueron.
+func _sweep(radius: float, damage: float) -> int:
+	var swept := 0
 	damage *= enemies.health_scale()
 	for enemy in enemies.enemies:
 		if enemy.alive and enemy.position.distance_squared_to(player.position) < (radius + enemy.size / 2.0) ** 2:
 			enemy.push(player.position.direction_to(enemy.position) * SWEEP_PUSH)
 			enemy.take_damage(damage)
+			swept += 1
+	return swept
 
 
 func _step_shield(delta: float) -> void:

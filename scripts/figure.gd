@@ -72,4 +72,4 @@ func draw(item: CanvasItem, direction: int, frame: int, center := Vector2.ZERO, 
 
 
 func draw_shadow(item: CanvasItem, center := Vector2.ZERO, strength := 1.0) -> void:
-	DrawUtil.sprite(item, Atlas.SHADOW, Rect2(_shadow.position + center, _shadow.size), Color(1, 1, 1, strength))
+	item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(_shadow.position + center, _shadow.size), Atlas.SHADOW, Color(1, 1, 1, strength))

@@ -106,7 +106,7 @@ static func closest(enemies: Array[Enemy], point: Vector2, reach: float, exclude
 	var best: Enemy = null
 	var best_distance := reach * reach
 	for enemy in enemies:
-		var distance := point.distance_squared_to(enemy.position)
+		var distance := point.distance_squared_to(enemy.get_position())
 		if distance < best_distance and enemy.alive and enemy not in excluded:
 			best = enemy
 			best_distance = distance
@@ -132,20 +132,23 @@ func _spawn(corner: Vector2, scales: Vector3) -> void:
 func step(delta: float, player_position: Vector2) -> void:
 	if not alive:
 		return
-	# Corre cien veces por cuadro: acá cada llamada a otra función se nota
+	# Corre cien veces por cuadro: acá cada llamada a otra función se nota. Y `position` se busca por su nombre
+	# cada vez: get_position() y set_position() hacen lo mismo en la mitad de tiempo
 	if _damage_cooldown > 0.0:
 		_damage_cooldown -= delta
-	var way := player_position - position
+	var here := get_position()
+	var way := player_position - here
 	var distance := way.length()
 	if distance > 1.0:
+		var advance := speed * delta
 		way += _flank * distance
-		position = (position + way.limit_length(speed * delta)).clamp(_low_limit, _high_limit)
+		set_position((here + way.limit_length(advance)).clamp(_low_limit, _high_limit))
 		# Lo mismo que hace _animate_walk, que solo hace falta cuando cambia el cuadro
-		var progress := _step_progress + speed * delta / figure.stride
+		var progress := _step_progress + advance / figure.stride
 		if int(progress * Figure.FRAMES) == _frame:
 			_step_progress = progress
 		else:
-			_animate_walk(way, speed * delta)
+			_animate_walk(way, advance)
 
 
 func take_damage(amount: float) -> void:
@@ -347,14 +350,15 @@ func _animate_walk(way: Vector2, distance: float) -> void:
 	if frame != _frame or direction != _direction:
 		_frame = frame
 		_direction = direction
-		if view.has_point(position):
+		if view.has_point(get_position()):
 			queue_redraw()
 
 
 ## Hace avanzar el reflejo hacia `target`, donde está según el anfitrión. `blend` es qué parte de lo que falta recorre.
 func follow(_delta: float, target: Vector2, blend: float) -> void:
-	var way := target - position
-	position += way * blend
+	var here := get_position()
+	var way := target - here
+	set_position(here + way * blend)
 	if alive:
 		var advance := way.length() * blend
 		var progress := _step_progress + advance / figure.stride
@@ -379,12 +383,13 @@ func _cool_down(delta: float) -> void:
 
 
 func _move_towards(target: Vector2, delta: float) -> void:
-	if position.distance_to(target) > 1.0:
-		position += position.direction_to(target) * speed * delta
+	var here := get_position()
+	if here.distance_to(target) > 1.0:
+		set_position(here + here.direction_to(target) * speed * delta)
 
 
 func _clamp_to_world() -> void:
-	position = clamped_to_world(position)
+	set_position(get_position().clamp(_low_limit, _high_limit))
 
 
 func _draw() -> void:
@@ -401,7 +406,7 @@ func _draw_figure(color := Color.WHITE) -> void:
 
 ## Como los de DrawUtil, pero teñidos.
 func _rect(area: Rect2, color: Color) -> void:
-	DrawUtil.rect(self, area, color * tint)
+	draw_texture_rect_region(Atlas.TEXTURE, area, Atlas.WHITE, color * tint)
 
 
 func _oval(area: Rect2, color: Color) -> void:

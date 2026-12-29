@@ -14,7 +14,7 @@ const BLEND := 14.0
 const TRUCK_BLEND := 10.0
 ## Cuánto dura el hielo o el fuego de un reflejo si no llegan noticias: más que la vuelta de un grupo entero, para
 ## que no parpadee aunque se pierda una foto.
-const EFFECT_TIME := 0.45
+const EFFECT_TIME := 0.6
 ## Más lejos que esto no se corrige de a poco: salta.
 const JUMP := 260.0
 const MAX_SPEED := 700.0
@@ -22,6 +22,8 @@ const MAX_SPEED := 700.0
 const PUSHED := 1.15
 ## Más lejos que esto a lo ancho o a lo alto, ni el más grande llega a tocar la camioneta.
 const NEAR_ME := 220.0
+## Lo más rápido que la camioneta propia corre a un reflejo que quedó encimado.
+const PUSH_SPEED := 900.0
 
 var _enemies: Array[Enemy] = []
 var _points := PackedVector2Array()
@@ -29,6 +31,8 @@ var _speeds := PackedVector2Array()
 ## La hora de la última foto en la que vino cada número, y los que vinieron en la que se está leyendo.
 var _when := PackedInt32Array()
 var _ids := PackedByteArray()
+## Cuáles de los que se están leyendo traen algo más que el lugar.
+var _full := PackedByteArray()
 var _time := -1
 ## Segundos desde la última foto.
 var _age := 0.0
@@ -98,17 +102,30 @@ func step(delta: float) -> void:
 		var late := (_time - _when[id] & 0xffff) / 1000.0
 		enemy.follow(delta, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
 		if absf(enemy.position.x - me.x) < NEAR_ME and absf(enemy.position.y - me.y) < NEAR_ME:
-			_keep_out(enemy)
+			_keep_out(enemy, delta)
 	game.enemies.step_mirror(delta)
 
 
-## Que ninguno quede encimado con la camioneta propia, que va un poco más adelante que en la del anfitrión.
-func _keep_out(enemy: Enemy) -> void:
+## Que ninguno quede encimado con la camioneta propia, que va un poco más adelante que en la del anfitrión. Sale por el
+## costado que tiene más cerca y de a poco: si cruzara de un lado al otro, temblaría en cada cuadro.
+func _keep_out(enemy: Enemy, delta: float) -> void:
+	var player := game.player
+	if not player.alive or not enemy.alive:
+		return
 	var radius := enemy.size / 2.0
-	var reach := Player.REACH + radius
-	if game.player.alive and enemy.alive and enemy.position.distance_squared_to(game.player.position) < reach * reach \
-			and game.player.collides_with_circle(enemy.position, radius):
-		enemy.position += game.player.push_vector(enemy.position, radius)
+	var half := player.half_hitbox
+	var local := (enemy.position - player.position).rotated(-player.rotation)
+	var away := local - local.clamp(-half, half)
+	if away != Vector2.ZERO:
+		var distance := away.length()
+		if distance >= radius:
+			return
+		away *= radius / distance - 1.0
+	elif half.x - absf(local.x) < half.y - absf(local.y):
+		away.x = (half.x + radius - absf(local.x)) * (1.0 if local.x > 0.0 else -1.0)
+	else:
+		away.y = (half.y + radius - absf(local.y)) * (1.0 if local.y > 0.0 else -1.0)
+	enemy.position += away.rotated(player.rotation).limit_length(PUSH_SPEED * delta)
 
 
 func receive(from: int, type: CoopSession.Message, packet: Packet) -> void:
@@ -206,6 +223,8 @@ func _read_event(packet: Packet) -> void:
 			var delay := packet.read_short() / 1000.0 - session.link.delay(CoopSession.HOST)
 			if not packet.broken:
 				game.events.warn(kind, place, delay)
+		Event.HUNT_ENDED:
+			game.events.mirror_hunt_end(packet.read_byte() == 1)
 		_:
 			packet.broken = true
 
@@ -223,17 +242,21 @@ func _read_snapshot(packet: Packet) -> void:
 	_time = time
 	_age = _lateness(_lags, 0, time, _play_clock)
 	var header := packet.read_byte()
-	var group := header & 3
-	if group == 0:
+	var group := header & 7
+	if header & WITH_BOARD:
 		_read_board(packet)
 	for i in mini(header >> 4, CoopSession.MAX_CREW):
 		_read_truck(packet)
+	if group >= GROUPS:
+		return
 	for i in packet.read_byte():
 		var gone := packet.read_byte()
 		if _enemies[gone] != null:
 			_remove(gone)
+	_ids.clear()
 	for i in packet.read_byte():
-		_read_enemy(packet, packet.read_byte())
+		_ids.append(packet.read_byte())
+	_read_enemies(packet)
 	_read_group(packet, group)
 
 
@@ -274,8 +297,7 @@ func _read_group(packet: Packet, group: int) -> void:
 	else:
 		for i in count:
 			_ids.append(packet.read_byte())
-	for id in _ids:
-		_read_enemy(packet, id)
+	_read_enemies(packet)
 	if packet.broken:
 		return
 	for id in range(group, _enemies.size(), GROUPS):
@@ -283,13 +305,23 @@ func _read_group(packet: Packet, group: int) -> void:
 			_remove(id)
 
 
+## Los de `_ids`, después de un sí o no por cada uno que dice cuáles traen algo más que el lugar.
+func _read_enemies(packet: Packet) -> void:
+	_full.clear()
+	for i in (_ids.size() + 7) / 8:
+		_full.append(packet.read_byte())
+	for i in _ids.size():
+		_read_enemy(packet, _ids[i], _full[i / 8] & 1 << i % 8 != 0)
+
+
 func _read_truck(packet: Packet) -> void:
 	var header := packet.read_byte()
 	var point := packet.read_point()
 	var turn := packet.read_byte()
 	var health := packet.read_short() / 10.0
-	var fuel := packet.read_ratio()
-	var repair := packet.read_ratio()
+	var has_extras := header & TruckFlag.EXTRAS != 0
+	var fuel := packet.read_ratio() if has_extras else 0.0
+	var repair := packet.read_ratio() if has_extras else 0.0
 	var truck := game.truck_at(header & 3)
 	if truck == null or packet.broken:
 		return
@@ -302,7 +334,8 @@ func _read_truck(packet: Packet) -> void:
 	if health < player.health - 0.05:
 		player.unhurt_time = 0.0
 	player.health = health
-	player.fuel = fuel * player.max_fuel
+	if has_extras:
+		player.fuel = fuel * player.max_fuel
 	player.repair = repair
 	if header & TruckFlag.GRACE:
 		player.protect(0.2)
@@ -320,16 +353,19 @@ func _read_truck(packet: Packet) -> void:
 		player.position = point
 
 
-func _read_enemy(packet: Packet, id: int) -> void:
-	var header := packet.read_byte()
+## Si no viene completo, está sano, sin efectos y es del mismo tipo que antes.
+func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
+	var known := _enemies[id]
+	var header := packet.read_byte() if is_full else (known.type_code() if known != null else 0)
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
 	var code := mini(header & 15, Enemy.Type.size() + Enemy.ELITES.size() - 1)
 	var is_elite := code >= Enemy.Type.size()
 	var type := Enemy.ELITES[code - Enemy.Type.size()] if is_elite else code as Enemy.Type
-	if packet.broken or id == 0:
+	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
+	if packet.broken or id == 0 or (known == null and not is_full):
 		return
-	var enemy := _enemies[id]
+	var enemy := known
 	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite):
 		_remove(id)
 		enemy = null

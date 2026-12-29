@@ -1,6 +1,6 @@
 class_name GameHUD
 extends Control
-## El tablero de la camioneta (combustible, blindaje, testigos y hora), la experiencia, la oleada, las armas y los avisos.
+## El tablero de la camioneta (combustible, vida, testigos y hora), la experiencia, la oleada, las armas y los avisos.
 ##
 ## Está partido en capas para redibujar poco: las chapas casi nunca cambian, y las agujas y los números
 ## solo cuando se mueve lo que muestran.
@@ -56,6 +56,7 @@ var events: EventManager:
 		events.started.connect(func(kind: EventManager.Kind, _place: Vector2) -> void:
 			announce(EventManager.NAMES[kind], EventManager.DETAILS[kind]))
 		events.night_changed.connect(_on_night_changed)
+		events.hunt_ended.connect(_on_hunt_ended)
 		var panel := EventPanel.new()
 		panel.events = events
 		add_child(panel)
@@ -188,6 +189,13 @@ func _update_banner(delta: float) -> void:
 		_banner.modulate.a = clampf(minf(_banner_left / 0.7, (_banner_time - _banner_left) / 0.2), 0.0, 1.0)
 
 
+func _on_hunt_ended(caught: bool) -> void:
+	if caught:
+		announce("¡CAYÓ EL MINI JEFE!", "Dejó chatarra para reparar")
+	else:
+		announce("SE ENOJÓ EL MINI JEFE", "Sigue suelto y ahora va %d %% más rápido" % roundi((GameConfig.EVENT_HUNT_ANGER - 1.0) * 100.0))
+
+
 func _on_night_changed(boon: int) -> void:
 	if boon == EventManager.NONE:
 		announce("AMANECE")
@@ -254,7 +262,7 @@ func _draw_dials(layer: Control) -> void:
 	_draw_bar(layer, DASHBOARD, HEALTH_BAR, _lagging_health / player.max_health, BONE)
 	var health := player.health / player.max_health
 	_draw_bar(layer, DASHBOARD, HEALTH_BAR, health, RED if _is_health_low() else AMBER if health < 0.6 else GREEN)
-	# Divisiones cada 25 puntos: al mejorar el blindaje se agregan
+	# Divisiones cada 25 puntos: al mejorar la vida se agregan
 	for i in range(1, ceili(player.max_health / 25.0)):
 		var x := HEALTH_BAR.position.x + roundf(HEALTH_BAR.size.x * i * 25.0 / player.max_health)
 		layer.draw_rect(Rect2(DASHBOARD + Vector2(x, HEALTH_BAR.position.y) * PIXEL, Vector2(PIXEL, HEALTH_BAR.size.y * PIXEL)), Color(0, 0, 0, 0.45))
@@ -296,7 +304,7 @@ func _draw_needle(layer: Control) -> void:
 
 
 func _draw_texts(layer: Control) -> void:
-	_text(layer, DASHBOARD + Vector2(164, 28), "BLINDAJE", 15)
+	_text(layer, DASHBOARD + Vector2(164, 28), "VIDA", 15)
 	_text_right(layer, DASHBOARD + Vector2(324, 28), "%d / %d" % [ceili(player.health), int(player.max_health)], 15)
 	layer.draw_string(Fonts.mono, DASHBOARD + Vector2(271, 111), day.clock_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, AMBER)
 	DrawUtil.text_centered(layer, Fonts.plate, XP.x + 34, XP.y + 23, "NIV %d" % player.level, 17, BONE)

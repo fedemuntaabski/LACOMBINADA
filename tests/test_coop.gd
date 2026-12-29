@@ -120,6 +120,8 @@ func test_everyone_sees_the_same_game() -> void:
 	_pick_everything()
 	_run(1.0)
 	var host := _games[0]
+	if _games[1].enemies.current_wave != host.enemies.current_wave:
+		_run(0.5)  # justo cambiaba la oleada: la noticia está en viaje
 	check(host.enemies.total_kills > 5, "el equipo mata zombis: %d" % host.enemies.total_kills)
 	for guest in _games.slice(1):
 		check_equal(guest.trucks.size(), 4, "camionetas")
@@ -146,7 +148,9 @@ func test_everyone_sees_the_same_game() -> void:
 			check_near(truck.player.position.distance_to(original.player.position), 0.0, 6.0, "lugar de la %s" % Truck.NAMES[truck.slot])
 			check_equal(truck.weapons.weapons.size(), original.weapons.weapons.size(), "armas de la %s" % Truck.NAMES[truck.slot])
 			check_equal(truck.player.specials, original.player.specials, "especiales de la %s" % Truck.NAMES[truck.slot])
-			check_near(truck.player.max_health, original.player.max_health, 0.01, "blindaje de la %s" % Truck.NAMES[truck.slot])
+			check_near(truck.player.max_health, original.player.max_health, 0.01, "vida de la %s" % Truck.NAMES[truck.slot])
+			check_equal([truck.player.max_fuel, truck.player.armor], [original.player.max_fuel, original.player.armor], "tanque y blindaje de la %s" % Truck.NAMES[truck.slot])
+			check_near(truck.player.fuel, original.player.fuel, 1.5, "combustible de la %s" % Truck.NAMES[truck.slot])
 
 
 func _station_places(game: Game) -> Array[Vector2]:
@@ -177,6 +181,10 @@ func test_vehicles_travel() -> void:
 	_run(1.0)
 	for game in _games:
 		check_equal(game.truck_at(1).player.vehicle.type, Vehicle.Type.MOTORCYCLE, "la moto")
+	_games[0].truck_at(1).player.fuel = GameConfig.MOTORCYCLE_FUEL / 2.0
+	_run(0.6)
+	for game in _games:
+		check_near(game.truck_at(1).player.fuel, GameConfig.MOTORCYCLE_FUEL / 2.0, 1.0, "el tanque chico también se ve por la mitad")
 		check_equal(game.truck_at(0).player.max_health, GameConfig.ARMORED_HEALTH, "el blindado")
 		check_equal(game.truck_at(2).weapons.weapons[0].type, Vehicle.of(Vehicle.Type.CAR).weapon, "el arma del auto")
 
@@ -304,6 +312,36 @@ func test_events_and_night_travel() -> void:
 	_games[0].day.moment = 0.2
 	_run(1.0)
 	check_equal(guest.boon, EventManager.NONE, "amanece para todos")
+
+
+func test_hunt_travels() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	_games[0].enemies.spawn_enabled = false
+	_games[0].enemies.clear_all()
+	_games[0].enemies.current_wave = GameConfig.EVENT_HUNT_MIN_WAVE
+	var host := _games[0].events
+	var guest := _games[1].events
+	var endings: Array[bool] = []
+	guest.hunt_ended.connect(func(success: bool) -> void: endings.append(success))
+	for caught: bool in [true, false]:
+		host.start(EventManager.Kind.HUNT)
+		var prey := host._prey
+		prey.max_health = 1e6
+		prey.health = 1e6
+		_run(1.0)
+		check(guest.has_prey(), "el invitado también lo tiene marcado")
+		check_near(guest.place.distance_to(host.place), 0.0, 60.0, "en el mismo lugar")
+		var scrap := _games[1].loot.scrap.size()
+		if caught:
+			prey.take_damage(1e9)
+		else:
+			host.time_left = 0.05
+		_run(0.6)
+		check_equal(guest.current, EventManager.NONE, "termina para los dos")
+		check_equal(_games[1].loot.scrap.size() - scrap, GameConfig.EVENT_HUNT_SCRAP if caught else 0, "la chatarra también se ve")
+	check_equal(endings, [true, false] as Array[bool], "y se entera de cómo terminó")
 
 
 func test_mission_place_and_boosts_travel() -> void:
@@ -491,7 +529,7 @@ func test_mate_lifts_the_fallen() -> void:
 	check(not _games[0].is_lost(), "la partida sigue")
 	_run(GameConfig.COOP_REPAIR_TIME)
 	check(fallen.alive and _games[1].player.alive, "el compañero la levantó")
-	check_near(_games[1].player.health, fallen.health, 0.2, "blindaje con el que vuelve")
+	check_near(_games[1].player.health, fallen.health, 0.2, "vida con la que vuelve")
 
 
 func test_losing_and_rematch() -> void:
@@ -571,6 +609,29 @@ func test_experience_is_shared() -> void:
 		check_equal(game.player.current_xp, 50, "y todos la ven")
 
 
+## De un zombi sano viaja casi solo el lugar: si justo se pierden las fotos que dicen de qué tipo es, tiene que llegar igual.
+func test_type_arrives_after_a_cut() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	for truck in _games[0].trucks:
+		truck.weapons.weapons.clear()
+	_wire.loss = 1.0
+	var zombie := manager.create(Enemy.Type.SLOW, _games[0].player.position + Vector2(700, 0))
+	manager.add_enemy(zombie)
+	_run(0.6)
+	check(_mirror_of(zombie) == null, "con la conexión cortada no se entera")
+	_wire.loss = 0.0
+	_run(1.3)
+	check(_mirror_of(zombie) != null and _mirror_of(zombie).type == Enemy.Type.SLOW, "y al volver lo ve, y del tipo que es")
+	zombie.health *= 0.5
+	_run(0.5)
+	check_near(_mirror_of(zombie).health / _mirror_of(zombie).max_health, 0.5, 0.01, "se ve lastimado")
+
+
 ## Conexión mala: tarda, pierde uno de cada cuatro mensajes y a mitad de camino se corta dos segundos.
 func test_bad_connection_catches_up() -> void:
 	_connect_crew(4, 0.15, 0.25)
@@ -595,6 +656,12 @@ func test_bad_connection_catches_up() -> void:
 	_games[0].events._wait = 100.0
 	_run(1.0)
 	var host := _games[0]
+	# Los que suelta un portador justo antes de comparar todavía están en viaje: se espera a que no cambie la cantidad
+	for i in 10:
+		var count := host.enemies.enemies.size()
+		_run(0.7)
+		if host.enemies.enemies.size() == count:
+			break
 	var alive := {}
 	for enemy in host.enemies.enemies:
 		alive[enemy.net_id] = enemy.type
@@ -646,6 +713,7 @@ func test_bosses_travel() -> void:
 		manager.spawn_enabled = false
 		manager.current_wave = wave
 		manager.boss = Boss.create(wave, _games[0].player.position + Vector2(500, 0), manager.toughness)
+		manager.boss.toughen(50.0, 1.0)  # que las armas no lo enfurezcan antes de tiempo
 		manager.add_enemy(manager.boss)
 		var states := {}
 		var bombs := 0
@@ -671,8 +739,13 @@ func test_bosses_travel() -> void:
 		check_equal(_games[1].enemies.boss.title(), manager.boss.title(), "el mismo nombre")
 		if i % 2 == 1:
 			check(blasts > 0 or manager.boss is ScrapperBoss, "y lo que marca en el piso: oleada %d" % wave)
+			_run(0.3)
+			_pick_everything()  # con alguien eligiendo una mejora no viaja nada
 			manager.boss.take_damage(1e9)
-			_run(0.4)
+			for step in 8:
+				if not _games[1].enemies.boss.is_guarded():
+					_run(0.15)
+					_pick_everything()
 			check(manager.boss.is_guarded() and _games[1].enemies.boss.is_guarded(), "recién enfurecido, los dos ven que no recibe daño")
 			manager.boss._guard = 0.0
 			if manager.boss is ScrapperBoss:

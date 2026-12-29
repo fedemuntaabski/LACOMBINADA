@@ -16,7 +16,7 @@ const DESCRIPTIONS: Array[String] = [
 	"Alto daño, rango corto, %d proyectiles" % GameConfig.SHOTGUN_PROJECTILE_COUNT,
 	"Daño extremo, atraviesa %d enemigos" % GameConfig.SNIPER_PENETRATION,
 	"Una sierra que atraviesa todo y vuelve",
-	"Deja minas que revientan al acercarse un zombi",
+	"Tira minas alrededor, que revientan al acercarse un zombi",
 ]
 ## Cómo se llaman después de evolucionar.
 const EVOLVED_NAMES: Array[String] = [
@@ -162,11 +162,12 @@ func _create_shot(origin: Vector2, target: Vector2) -> Projectile:
 func _find_targets(origin: Vector2, enemies: Array[Enemy]) -> Array[Enemy]:
 	var targets: Array[Enemy] = []
 	var distances: Array[float] = []
+	var reach := attack_range * attack_range
+	# El más lejano de los elegidos, cuando ya no queda lugar: casi todos se descartan acá, sin buscarles un puesto
+	var farthest := INF
 	for enemy in enemies:
-		if not enemy.alive:
-			continue
-		var distance := origin.distance_squared_to(enemy.position)
-		if distance > attack_range * attack_range:
+		var distance := origin.distance_squared_to(enemy.get_position())
+		if distance > reach or distance >= farthest or not enemy.alive:
 			continue
 		var place := distances.bsearch(distance, false)
 		if place < target_count:
@@ -175,4 +176,6 @@ func _find_targets(origin: Vector2, enemies: Array[Enemy]) -> Array[Enemy]:
 			if targets.size() > target_count:
 				distances.pop_back()
 				targets.pop_back()
+			if targets.size() == target_count:
+				farthest = distances[-1]
 	return targets

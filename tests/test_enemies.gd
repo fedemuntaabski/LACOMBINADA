@@ -210,7 +210,7 @@ func test_stalker_leap_can_be_dodged() -> void:
 				player.position.x += player.speed * FRAME
 			boss.step(FRAME, player.position)
 		check_equal(boss.state, StalkerBoss.State.TIRED, "queda agotado")
-		check_near(player.max_health - player.health, 0.0 if dodges else GameConfig.STALKER_LEAP_DAMAGE, 0.01, "daño, esquiva: %s" % dodges)
+		check_near(player.max_health - player.health, 0.0 if dodges else GameConfig.STALKER_LEAP_DAMAGE * (1.0 - player.armor), 0.01, "daño, esquiva: %s" % dodges)
 
 
 func test_stalker_howl_calls_leapers() -> void:
@@ -238,7 +238,7 @@ func test_scrapper_throws_and_loses_its_plates() -> void:
 	check_equal(boss.shots.size(), GameConfig.SCRAPPER_FAN_SHOTS, "pedazos")
 	for i in 150:
 		boss._update_shots(FRAME)
-	check_near(player.max_health - player.health, GameConfig.SCRAPPER_SHOT_DAMAGE, 0.01, "le pega solo el del medio")
+	check_near(player.max_health - player.health, GameConfig.SCRAPPER_SHOT_DAMAGE * (1.0 - player.armor), 0.01, "le pega solo el del medio")
 
 
 func test_bosses_come_back_stronger() -> void:

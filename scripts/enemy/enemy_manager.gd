@@ -95,15 +95,16 @@ func step(delta: float, player_position: Vector2) -> void:
 		for player in players:
 			if player.alive:
 				_prey.append(player.position)
+	var is_shared := not _prey.is_empty()
 	for enemy in enemies:
 		if enemy.timers_running:
 			enemy.update_buff(delta)
 		var target := player_position
 		if enemy.errand != Vector2.INF:
 			target = enemy.errand
-		elif not _prey.is_empty():
+		elif is_shared:
 			# La camioneta en pie más cercana, sin llamar a Player.closest cientos de veces por cuadro
-			var place := enemy.position
+			var place := enemy.get_position()
 			var best := INF
 			for prey in _prey:
 				var gap := place.distance_squared_to(prey)
@@ -334,6 +335,43 @@ func send_stampede(count: int) -> void:
 		_pending.append(create(Enemy.Type.FAST, from + Vector2(_random.randf_range(-190, 190), _random.randf_range(-190, 190))))
 
 
+## Los que cuidan los suministros: aparecen alrededor, nunca encima de una camioneta.
+func send_guards(center: Vector2, count: int) -> void:
+	for i in mini(roundi(count * crowd), max_enemies - enemies.size() - _pending.size()):
+		_pending.append(create(random_type(current_wave), _guard_place(center)))
+
+
+func _guard_place(center: Vector2) -> Vector2:
+	for i in 12:
+		var reach := _random.randf_range(GameConfig.EVENT_SUPPLIES_GUARDS_NEAR, GameConfig.EVENT_SUPPLIES_GUARDS_FAR)
+		var place := (center + Vector2.from_angle(_random.randf() * TAU) * reach).clamp(Vector2.ZERO, Arena.size)
+		var is_free := place.distance_to(center) >= GameConfig.EVENT_SUPPLIES_GUARDS_NEAR
+		for player in players:
+			is_free = is_free and place.distance_to(player.position) >= GameConfig.EVENT_SUPPLIES_GUARDS_GAP
+		if is_free:
+			return place
+	return _random_edge_point()
+
+
+## El mini jefe de la cacería: entra ya, por un borde que no se vea.
+func send_hunted() -> Enemy:
+	# Antes de la primera oleada con mini jefes posibles no hay ninguno para sortear
+	var type := _random_elite() if current_wave >= GameConfig.EVENT_HUNT_MIN_WAVE else Enemy.Type.LEAPER
+	var enemy := create_elite(type, _random_edge_point())
+	add_enemy(enemy)
+	return enemy
+
+
+## Se enojó el mini jefe de la cacería: va más rápido. Endurecerlo también lo cura, así que se le deja lo que tenía.
+func anger(enemy: Enemy) -> void:
+	var health := enemy.health
+	var shield: float = enemy.shield if enemy is ArmoredZombie else 0.0
+	enemy.toughen(1.0, GameConfig.EVENT_HUNT_ANGER)
+	enemy.health = health
+	if enemy is ArmoredZombie:
+		enemy.shield = shield
+
+
 ## Cuánto más aguantan los zombis de esta oleada que los de la primera.
 func health_scale() -> float:
 	return pow(GameConfig.WAVE_HEALTH_SCALING * wave_toughness, maxi(0, current_wave - 1))
@@ -421,11 +459,12 @@ func _check_contact(player: Player) -> void:
 		var radius := enemy.size / 2.0
 		# La mayoría está lejos: esta cuenta rápida evita la completa
 		var reach := Player.REACH + radius
-		if center.distance_squared_to(enemy.position) > reach * reach:
+		var place := enemy.get_position()
+		if center.distance_squared_to(place) > reach * reach:
 			continue
 		if not enemy.alive or enemy.airborne:
 			continue
-		var local := straighten * (enemy.position - center)
+		var local := straighten * (place - center)
 		if local.distance_squared_to(local.clamp(-half, half)) > radius * radius:
 			continue
 		if enemy.can_damage():

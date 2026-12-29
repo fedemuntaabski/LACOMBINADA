@@ -91,18 +91,37 @@ func test_vehicles_are_different_and_fit() -> void:
 	var weapons := {}
 	for vehicle in Vehicle.ALL:
 		check(vehicle.half_hitbox.length() <= Player.REACH, "%s: la cuenta rápida de los choques lo cubre entero" % vehicle.name)
-		check(vehicle.health <= Vehicle.TOP_HEALTH and vehicle.speed <= Vehicle.TOP_SPEED and vehicle.fuel_range() <= Vehicle.TOP_RANGE,
+		check(vehicle.health <= Vehicle.TOP_HEALTH and vehicle.speed <= Vehicle.TOP_SPEED and vehicle.armor <= Vehicle.TOP_ARMOR and vehicle.tank <= Vehicle.TOP_TANK,
 				"%s: las barras no se pasan" % vehicle.name)
+		check(vehicle.fuel_range() >= 40.0, "%s: no hay que parar a cargar a cada rato" % vehicle.name)
 		weapons[vehicle.weapon] = true
 		var player := create_player(CENTER)
 		player.vehicle = vehicle
-		check_equal(player.health, vehicle.health, "%s: sale con el blindaje entero" % vehicle.name)
+		check_equal(player.health, vehicle.health, "%s: sale con la vida entera" % vehicle.name)
+		check_equal([player.fuel, player.max_fuel], [vehicle.tank, vehicle.tank], "%s: y con su tanque lleno" % vehicle.name)
+		player.specials.clear()
+		player.damage(20.0)
+		check_near(vehicle.health - player.health, 20.0 * (1.0 - vehicle.armor), 0.01, "%s: la chapa frena su parte" % vehicle.name)
+		player.vehicle = vehicle
 		check_equal(player.specials.size(), int(vehicle.special != Vehicle.NO_SPECIAL), "%s: su especial" % vehicle.name)
-		check(not vehicle.own.is_empty(), "%s: tiene alguna mejora propia" % vehicle.name)
+		check_equal(vehicle.own.size(), 3, "%s: tiene tres mejoras propias" % vehicle.name)
 		for type in vehicle.own:
 			check(type in UpgradeOption.OWN_SPECIALS, "%s: con su tarjeta" % vehicle.name)
 			check_equal(Vehicle.owner_of(type), vehicle, "%s: y de nadie más" % vehicle.name)
 	check_equal(weapons.size(), Vehicle.ALL.size(), "cada uno sale con otra arma")
+
+
+func test_double_plating_stops_more() -> void:
+	var player := create_player(CENTER)
+	player.vehicle = Vehicle.of(Vehicle.Type.ARMORED)
+	player.add_special(UpgradeOption.Type.VEHICLE_PLATING)
+	player.damage(20.0)
+	check_near(player.max_health - player.health, 20.0 * (1.0 - GameConfig.ARMORED_ARMOR - GameConfig.PLATING_ARMOR), 0.01, "el acero doble")
+	# Un golpe de 6 llega como 3,3: igual es un golpe y la chapa reactiva lo frena
+	var before := player.health
+	player.add_special(UpgradeOption.Type.VEHICLE_SHIELD)
+	player.damage(6.0)
+	check_equal(player.health, before, "la chapa reactiva mira el golpe antes del blindaje")
 
 
 func test_station_is_built_then_breaks_when_empty() -> void:

@@ -5,7 +5,6 @@ afuera con pocas partidas y los mejores juegan más. De los que quedan salen los
 """
 import json
 import random
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cuentas
@@ -48,7 +47,7 @@ def _cercano(centro, limites, azar, amplitud):
     return nuevo
 
 
-def buscar(limites, metas, rondas=6, cantidad=16, avisar=print):
+def buscar(limites, metas, rondas=6, cantidad=16, avisar=print, equipo=1, vehiculo="camioneta"):
     """Devuelve (cambios, resultados, distancia) del mejor. No guarda nada."""
     guardados = valores.leer()
     limpiar = lambda c: valores.comprobar(guardados, {n: round(v) if guardados[n].entero else float(f"{v:.3g}") for n, v in c.items()})
@@ -59,8 +58,7 @@ def buscar(limites, metas, rondas=6, cantidad=16, avisar=print):
         candidatos = [c for c in candidatos if not any(g == "error" for g, _ in cuentas.avisos(valores.numeros(guardados) | c))]
         jugadas = cantidad
         while len(candidatos) > 1:
-            with ThreadPoolExecutor(3) as grupo:
-                puestos = list(grupo.map(lambda c: partidas.simular(jugadas, c, conductores=tuple(metas), con_tiro=False), candidatos))
+            puestos = partidas.simular_varios([(c, None) for c in candidatos], jugadas, conductores=tuple(metas), equipo=equipo, vehiculo=vehiculo)
             orden = sorted(zip(candidatos, puestos), key=lambda x: distancia(x[1], metas))
             candidatos = [c for c, _ in orden[:max(1, len(orden) // 3)]]
             jugadas *= 2

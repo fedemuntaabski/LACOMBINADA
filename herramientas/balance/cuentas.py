@@ -71,7 +71,7 @@ def dano_por_segundo(v, arma, cantidad):
         total = sum(dano * (1 - d / radio * 0.5) for d in lejos if d <= radio)
     elif prefijo == "SAW":  # una vez a la ida y otra a la vuelta
         total = dano * 2 * len(_en_linea(blancos, angulo, v["SAW_SIZE"], alcance))
-    elif prefijo == "MINE":  # revienta cuando el primero llega a la distancia que la activa
+    elif prefijo == "MINE":  # cae alrededor y alguno de la horda la pisa: revienta cuando el primero llega a la distancia que la activa
         radio, cerca = max(1, v["MINE_EXPLOSION_RADIUS"]), v["MINE_TRIGGER_RADIUS"] + TAMANO_BLANCO / 2
         falta = max(0, 1 - cerca / max(1, math.hypot(*apunta)))
         lejos = [math.dist((apunta[0] * falta, apunta[1] * falta), p) for p in blancos]
@@ -182,7 +182,7 @@ def avisos(v):
             lista.append(("aviso", re.sub(r"(\d)\.(\d)", r"\1,\2", texto)))
 
     for nombre, numero in v.items():
-        puede_ser_cero = nombre.endswith(("_CHANCE", "_BONUS", "_PENALTY", "_INITIAL_SPAWN", "_DAMAGE", "_AMOUNT", "_INCREMENT", "_ANGLE")) \
+        puede_ser_cero = nombre.endswith(("_CHANCE", "_BONUS", "_PENALTY", "_INITIAL_SPAWN", "_DAMAGE", "_AMOUNT", "_INCREMENT", "_ANGLE", "_ARMOR")) \
             or nombre in ("DAY_START", "FUEL_CONSUMPTION_RATE", "SCRAP_MAX_ON_MAP", "MAX_MULTI_TARGET_UPGRADES")
         error(numero < 0, f"{nombre} no puede ser negativo")
         error(numero == 0 and not puede_ser_cero, f"{nombre} no puede ser cero")
@@ -190,6 +190,9 @@ def avisos(v):
     error(v["SCRAP_INITIAL_SPAWN"] > v["SCRAP_MAX_ON_MAP"], "Chatarra: arranca más en el mapa de la que se permite")
     error(v["PLAYER_INITIAL_HEALTH"] > v["PLAYER_MAX_HEALTH"], "La vida inicial es mayor que la máxima")
     error(v["PLAYER_INITIAL_FUEL"] > v["PLAYER_MAX_FUEL"], "El combustible inicial es mayor que el máximo")
+    error(v["MINE_THROW_MIN"] > v["MINE_THROW_MAX"], "Minas: la distancia mínima del tiro es mayor que la máxima")
+    error(max(v["PICKUP_ARMOR"], v["CAR_ARMOR"], v["MOTORCYCLE_ARMOR"], v["ARMORED_ARMOR"] + v["PLATING_ARMOR"]) >= 1,
+          "Hay un vehículo al que ningún golpe lastima: su blindaje tiene que ser menor que 1")
     error(v["NO_FUEL_SPEED_PENALTY"] >= 1, "Sin combustible la camioneta queda clavada: NO_FUEL_SPEED_PENALTY tiene que ser menor que 1")
     error(v["SHOTGUN_PROJECTILE_COUNT"] < 2, "La escopeta necesita al menos 2 proyectiles")
     error(v["XP_LEVEL_SCALING"] < 1, "Cada nivel pediría menos experiencia que el anterior: XP_LEVEL_SCALING tiene que ser 1 o más")
@@ -218,8 +221,10 @@ def avisos(v):
     viaje = v["STATION_MIN_DISTANCE"] / v["PLAYER_SPEED"]
     llega = v["STATION_FUEL"] / (v["STATION_RESPAWN_TIME"] + viaje + v["STATION_BUILD_TIME"] + v["STATION_FUEL"] / v["STATION_FLOW"])
     aviso(llega * v["STATION_COUNT"] < v["FUEL_CONSUMPTION_RATE"], f"Entre todos los surtidores dan menos combustible ({llega * v['STATION_COUNT']:.1f} por segundo) del que se gasta ({v['FUEL_CONSUMPTION_RATE']:.1f})")
-    dura = v["PLAYER_MAX_FUEL"] / max(v["FUEL_CONSUMPTION_RATE"], 0.01)
-    aviso(dura < 45, f"El tanque lleno dura {dura:.0f} segundos: hay que parar a cargar muy seguido")
+    for vehiculo, tanque, gasto in (("la camioneta", "PLAYER_MAX_FUEL", 1), ("el auto", "CAR_FUEL", v["CAR_CONSUMPTION"]),
+                                    ("la moto", "MOTORCYCLE_FUEL", v["MOTORCYCLE_CONSUMPTION"]), ("el blindado", "ARMORED_FUEL", v["ARMORED_CONSUMPTION"])):
+        dura = v[tanque] / max(v["FUEL_CONSUMPTION_RATE"] * gasto, 0.01)
+        aviso(dura < 45, f"Con {vehiculo} el tanque lleno dura {dura:.0f} segundos: hay que parar a cargar muy seguido")
     lleno = next((n for n in range(1, 101) if v["WAVE_BASE_ENEMIES"] + (n - 1) * v["WAVE_ENEMY_INCREMENT"] > v["MAX_ENEMIES_ON_MAP"]), None)
     aviso(lleno and lleno <= 10, f"Desde la oleada {lleno} no entran todos los zombis juntos en el mapa ({v['MAX_ENEMIES_ON_MAP']})")
     aviso(v["MAX_ENEMIES_ON_MAP"] > 150, "Con más de 150 zombis a la vez puede andar lento en el navegador: medirlo con tests/rendimiento.tscn")

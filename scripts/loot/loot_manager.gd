@@ -59,11 +59,19 @@ func step(delta: float) -> void:
 		_step_stations(delta)
 	_glow_clock += delta
 	var is_pulling := false
+	var player := players[0] if players.size() == 1 else null
+	var is_shared := players.size() > 1
+	var place := player.position if player != null else Vector2.INF
+	var reach := player.magnet_reach if player != null else 0.0
 	for orb in orbs:
-		var player := players[0] if players.size() == 1 else Player.closest(players, orb.position)
+		if is_shared:
+			player = Player.closest(players, orb.position)
+			if player != null:
+				place = player.position
+				reach = player.magnet_reach
 		# Casi todos están lejos y quietos
-		if player != null and orb.position.distance_squared_to(player.position) <= player.magnet_reach * player.magnet_reach:
-			orb.pull(delta, player.position, player.magnet_reach)
+		if player != null and orb.position.distance_squared_to(place) <= reach * reach:
+			orb.pull(delta, place, reach)
 			is_pulling = true
 		else:
 			orb.attracted = false

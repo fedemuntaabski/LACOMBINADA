@@ -11,6 +11,9 @@ signal seen
 const GROUP_CHECK_TIME := 0.12
 const AURA_COLOR := Color(0.78, 0.5, 1.0)
 const THREAD_COLOR := Color(0.86, 0.5, 1.0)
+## La chispa que recorre cada hilo.
+const SPARK_COLOR := Color(1.0, 0.86, 1.0, 0.95)
+const SPARK_SIZE := 11.0 * DrawUtil.DISC_MARGIN
 const MOTE_TIME := 0.16
 ## Uno de cada tantos pulsos larga una onda por el piso.
 const PULSES_PER_WAVE := 2
@@ -64,7 +67,7 @@ func step(delta: float, player_position: Vector2) -> void:
 	var target := _group_center * 0.3 + player_position * 0.7 if _has_group else player_position
 	_move_towards(target, delta)
 	_clamp_to_world()
-	_animate_walk(target - position, speed * delta)
+	_animate_walk(target - get_position(), speed * delta)
 
 
 ## En un invitado el hechizo solo se ve: quiénes están adentro se sabe por dónde están.
@@ -95,10 +98,12 @@ func _cast(delta: float) -> void:
 func _find_group() -> void:
 	var sum := Vector2.ZERO
 	var count := 0
+	var here := get_position()
+	var reach := (radius * 2.0) ** 2
 	for enemy in allies:
-		if enemy.type != Type.BUFFER and enemy.alive \
-				and position.distance_squared_to(enemy.position) < (radius * 2.0) ** 2:
-			sum += enemy.position
+		var place := enemy.get_position()
+		if here.distance_squared_to(place) < reach and enemy.type != Type.BUFFER and enemy.alive:
+			sum += place
 			count += 1
 	_has_group = count > 0
 	if _has_group:
@@ -107,10 +112,10 @@ func _find_group() -> void:
 
 func _buff_allies() -> void:
 	var reach := radius * radius
-	var center := position
+	var center := get_position()
 	var id := get_instance_id()
 	for enemy in allies:
-		if center.distance_squared_to(enemy.position) <= reach and enemy.alive and enemy != self:
+		if center.distance_squared_to(enemy.get_position()) <= reach and enemy.alive and enemy != self:
 			enemy.apply_buff(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_DAMAGE_BONUS,
 					GameConfig.BUFFER_BUFF_DURATION)
 			enemy.buff_source = id
@@ -150,16 +155,21 @@ func _draw_threads(item: CanvasItem) -> void:
 	var count := 0
 	# Con varias brujas esto recorre a todos los zombis varias veces por cuadro: va sin llamar a otras funciones
 	var reach := radius * radius
+	var here := get_position()
+	var halo := Color(AURA_COLOR, 0.14 + 0.16 * fade)
+	var thread := Color(THREAD_COLOR, 0.55 + 0.45 * fade)
 	for enemy in allies:
-		var gap := enemy.position - position
+		var gap := enemy.get_position() - here
 		var length := gap.length_squared()
 		if length > reach or not enemy.alive or enemy == self:
 			continue
 		length = sqrt(length)
-		item.draw_set_transform(position, gap.angle())
-		DrawUtil.rect(item, Rect2(0, -4.5, length, 9.0), Color(AURA_COLOR, 0.14 + 0.16 * fade))
-		DrawUtil.rect(item, Rect2(0, -1.5, length, 3.0), Color(THREAD_COLOR, 0.55 + 0.45 * fade))
-		DrawUtil.disc(item, Vector2(length * fposmod(_time * 1.5 + count * 0.37, 1.0), 0), 5.5, Color(1.0, 0.86, 1.0, 0.95))
+		var way := gap / length if length > 0.0 else Vector2.RIGHT
+		item.draw_set_transform_matrix(Transform2D(way, Vector2(-way.y, way.x), here))
+		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(0, -4.5, length, 9.0), Atlas.WHITE, halo)
+		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(0, -1.5, length, 3.0), Atlas.WHITE, thread)
+		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(length * fposmod(_time * 1.5 + count * 0.37, 1.0) - SPARK_SIZE / 2.0, -SPARK_SIZE / 2.0,
+				SPARK_SIZE, SPARK_SIZE), Atlas.DISC, SPARK_COLOR)
 		count += 1
 		if count == MAX_THREADS:
 			break
