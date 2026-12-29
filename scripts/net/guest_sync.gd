@@ -182,8 +182,7 @@ func _read_event(packet: Packet) -> void:
 			game.events.begin(kind, packet.read_point())
 		Event.NIGHT:
 			var boon := packet.read_byte()
-			var bane := packet.read_byte()
-			game.events.set_night(boon if boon < EventManager.Boon.size() else EventManager.NONE, bane if bane < EventManager.Bane.size() else EventManager.NONE)
+			game.events.set_night(boon if boon < EventManager.Boon.size() else EventManager.NONE)
 		Event.STRIKE:
 			var kind := mini(packet.read_byte(), EventManager.Strike.size() - 1) as EventManager.Strike
 			var place := packet.read_point()

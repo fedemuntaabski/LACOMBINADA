@@ -188,11 +188,11 @@ func _update_banner(delta: float) -> void:
 		_banner.modulate.a = clampf(minf(_banner_left / 0.7, (_banner_time - _banner_left) / 0.2), 0.0, 1.0)
 
 
-func _on_night_changed(boon: int, bane: int) -> void:
-	if boon == EventManager.NONE or bane == EventManager.NONE:
+func _on_night_changed(boon: int) -> void:
+	if boon == EventManager.NONE:
 		announce("AMANECE")
 	else:
-		announce("CAE LA NOCHE", "A favor: %s     En contra: %s" % [EventManager.BOON_NAMES[boon].to_lower(), EventManager.BANE_NAMES[bane].to_lower()])
+		announce("CAE LA NOCHE", "A favor: %s     En contra: %s" % [EventManager.BOON_NAMES[boon].to_lower(), EventManager.NIGHT_DRAWBACK.to_lower()])
 
 
 ## Con una explicación debajo queda más tiempo, para que se llegue a leer.

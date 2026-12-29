@@ -148,7 +148,7 @@ func test_every_reward_does_something() -> void:
 			Mission.Reward.XP: player.current_xp > 0, Mission.Reward.REPAIR: player.health == 20.0 + GameConfig.MISSION_REPAIR,
 			Mission.Reward.FUEL: player.fuel == 20.0 + GameConfig.MISSION_FUEL, Mission.Reward.DAMAGE: game.events.weapon_damage() == GameConfig.MISSION_DAMAGE,
 			Mission.Reward.RATE: game.events.weapon_rate() == GameConfig.MISSION_RATE, Mission.Reward.SHIELD: player.grace > 1.0,
-			Mission.Reward.FREEZE: zombie.is_chilled(), Mission.Reward.BOMBS: game.events._strikes.size() == GameConfig.MISSION_BOMBS,
+			Mission.Reward.SLOW: zombie.is_chilled(), Mission.Reward.BOMBS: game.events._strikes.size() == GameConfig.MISSION_BOMBS,
 		}
 		check_equal(did.values().count(true), 1, "un solo premio: %d" % reward)
 		check(did[reward], "el premio %d llega" % reward)

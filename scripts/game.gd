@@ -196,9 +196,9 @@ func _on_mission_finished(mission: Mission, success: bool) -> void:
 	match mission.reward:
 		Mission.Reward.BOMBS:
 			events.bombard()
-		Mission.Reward.FREEZE:
+		Mission.Reward.SLOW:
 			for enemy in enemies.enemies:
-				enemy.chill(GameConfig.MISSION_FREEZE_TIME)
+				enemy.chill(GameConfig.MISSION_SLOW_TIME)
 	for truck_player in _players:
 		match mission.reward:
 			Mission.Reward.REPAIR:
@@ -305,7 +305,6 @@ func step(delta: float, direction: Vector2) -> void:
 func _apply_conditions() -> void:
 	Enemy.weakness = events.weapon_damage()
 	enemies.pace = events.zombie_pace()
-	enemies.horde = events.horde()
 	enemies.bounty = events.experience()
 	for truck_player in _players:
 		truck_player.fragility = events.zombie_damage()

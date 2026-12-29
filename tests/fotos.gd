@@ -202,7 +202,7 @@ func _event(kind: EventManager.Kind) -> Game:
 
 func _night_deal() -> Game:
 	var game := _battle(NIGHT)
-	game.events.set_night(EventManager.Boon.DAMAGE, EventManager.Bane.HORDE)
+	game.events.set_night(EventManager.Boon.XP)
 	game.events.damage_time = 12.0
 	_run(game, 30)
 	return game

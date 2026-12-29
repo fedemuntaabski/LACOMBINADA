@@ -19,7 +19,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var state := hash(Vector4i(events.current * 100 + ceili(events.time_left), events.boon * 10 + events.bane,
+	var state := hash(Vector4i(events.current * 100 + ceili(events.time_left), events.boon,
 			ceili(events.damage_time), ceili(events.rate_time)))
 	if state != _state:
 		_state = state
@@ -32,10 +32,9 @@ func _draw() -> void:
 		_row(EventManager.NAMES[events.current], GameHUD.AMBER, events.time_left)
 	if events.boon != EventManager.NONE:
 		_row(EventManager.BOON_NAMES[events.boon], GameHUD.GREEN.lightened(0.25))
-	if events.bane != EventManager.NONE:
-		_row(EventManager.BANE_NAMES[events.bane], GameHUD.RED.lightened(0.25))
+		_row(EventManager.NIGHT_DRAWBACK, GameHUD.RED.lightened(0.25))
 	if events.damage_time > 0.0:
-		_row("Daño x%d" % roundi(GameConfig.MISSION_DAMAGE), BOOST_COLOR, events.damage_time)
+		_row("Daño +%d %%" % roundi((GameConfig.MISSION_DAMAGE - 1.0) * 100.0), BOOST_COLOR, events.damage_time)
 	if events.rate_time > 0.0:
 		_row("+%d %% de cadencia" % roundi((GameConfig.MISSION_RATE - 1.0) * 100.0), BOOST_COLOR, events.rate_time)
 

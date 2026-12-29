@@ -3,7 +3,7 @@ extends RefCounted
 ## Un encargo corto durante la partida: qué hay que hacer, cuánto falta y qué se gana.
 
 enum Kind { KILLS, HUNT, SURVIVE, ZONE, COLLECT, ROUTE, TARGET }
-enum Reward { XP, REPAIR, FUEL, DAMAGE, RATE, SHIELD, FREEZE, BOMBS }
+enum Reward { XP, REPAIR, FUEL, DAMAGE, RATE, SHIELD, SLOW, BOMBS }
 
 var kind := Kind.KILLS
 var reward := Reward.XP
@@ -69,13 +69,13 @@ func reward_text() -> String:
 		Reward.FUEL:
 			return "+%d de combustible" % int(GameConfig.MISSION_FUEL)
 		Reward.DAMAGE:
-			return "Daño x%d por %d s" % [roundi(GameConfig.MISSION_DAMAGE), int(GameConfig.MISSION_BOOST_TIME)]
+			return "+%d %% de daño, %d s" % [roundi((GameConfig.MISSION_DAMAGE - 1.0) * 100.0), int(GameConfig.MISSION_BOOST_TIME)]
 		Reward.RATE:
 			return "+%d %% de cadencia, %d s" % [roundi((GameConfig.MISSION_RATE - 1.0) * 100.0), int(GameConfig.MISSION_BOOST_TIME)]
 		Reward.SHIELD:
 			return "Escudo total por %d s" % int(GameConfig.MISSION_SHIELD_TIME)
-		Reward.FREEZE:
-			return "Congela a toda la horda"
+		Reward.SLOW:
+			return "Zombis lentos por %d s" % int(GameConfig.MISSION_SLOW_TIME)
 		Reward.BOMBS:
 			return "Bombardeo a los zombis"
 	return "+%d %% de un nivel" % roundi(GameConfig.MISSION_XP_SHARE * 100.0)

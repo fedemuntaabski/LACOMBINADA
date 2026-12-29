@@ -299,10 +299,11 @@ func test_events_and_night_travel() -> void:
 	_games[0].day.moment = 0.7
 	_run(1.0)
 	check(host.boon != EventManager.NONE, "cayó la noche")
-	check_equal([guest.boon, guest.bane], [host.boon, host.bane], "la misma ventaja y la misma desventaja")
+	check_equal(guest.boon, host.boon, "la misma ventaja")
+	check_equal(guest.zombie_damage(), host.zombie_damage(), "y la misma desventaja")
 	_games[0].day.moment = 0.2
 	_run(1.0)
-	check_equal([guest.boon, guest.bane], [EventManager.NONE, EventManager.NONE], "amanece para todos")
+	check_equal(guest.boon, EventManager.NONE, "amanece para todos")
 
 
 func test_mission_place_and_boosts_travel() -> void:

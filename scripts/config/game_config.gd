@@ -6,9 +6,9 @@ class_name GameConfig
 # ---------- JUGADOR
 
 ## Salud máxima del jugador
-const PLAYER_MAX_HEALTH := 100.0
+const PLAYER_MAX_HEALTH := 120.0
 ## Salud inicial del jugador
-const PLAYER_INITIAL_HEALTH := 100.0
+const PLAYER_INITIAL_HEALTH := 120.0
 ## Combustible máximo del jugador
 const PLAYER_MAX_FUEL := 100.0
 ## Combustible inicial del jugador
@@ -18,7 +18,7 @@ const FUEL_CONSUMPTION_RATE := 1.6
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
-const PLAYER_SPEED := 200.0
+const PLAYER_SPEED := 208.0
 ## Tamaño del jugador en píxeles (el dibujo mide 4,5 veces esto)
 const PLAYER_SIZE := 32
 ## Ancho del jugador en píxeles (camioneta)
@@ -31,7 +31,7 @@ const PLAYER_HEIGHT := 145
 ## Blindaje del auto
 const CAR_HEALTH := 85.0
 ## Velocidad del auto
-const CAR_SPEED := 230.0
+const CAR_SPEED := 214.0
 ## Combustible que gasta el auto, comparado con la camioneta
 const CAR_CONSUMPTION := 1.1
 ## Ancho del auto en píxeles
@@ -39,9 +39,9 @@ const CAR_WIDTH := 52
 ## Largo del auto en píxeles
 const CAR_HEIGHT := 114
 ## Blindaje de la moto
-const MOTORCYCLE_HEALTH := 82.0
+const MOTORCYCLE_HEALTH := 96.0
 ## Velocidad de la moto
-const MOTORCYCLE_SPEED := 260.0
+const MOTORCYCLE_SPEED := 232.0
 ## Combustible que gasta la moto, comparado con la camioneta
 const MOTORCYCLE_CONSUMPTION := 0.7
 ## Ancho de la moto en píxeles
@@ -51,9 +51,9 @@ const MOTORCYCLE_HEIGHT := 92
 ## Blindaje del blindado
 const ARMORED_HEALTH := 150.0
 ## Velocidad del blindado
-const ARMORED_SPEED := 168.0
+const ARMORED_SPEED := 196.0
 ## Combustible que gasta el blindado, comparado con la camioneta
-const ARMORED_CONSUMPTION := 1.35
+const ARMORED_CONSUMPTION := 1.15
 ## Ancho del blindado en píxeles
 const ARMORED_WIDTH := 74
 ## Largo del blindado en píxeles
@@ -499,13 +499,13 @@ const OWN_FIRST_LEVEL := 4
 ## Desde qué nivel es seguro que aparece la segunda
 const OWN_SECOND_LEVEL := 9
 ## Camioneta, Taller a bordo: blindaje que recupera por segundo
-const TOOLBOX_REPAIR := 0.35
+const TOOLBOX_REPAIR := 0.5
 ## Camioneta, Torreta en la caja: armas de más que entran
 const TURRET_WEAPONS := 1
 ## Camioneta, Cinta de munición: cuánto más rápido disparan todas las armas
 const AMMO_BELT_RATE := 1.2
 ## Auto, Nitro: cada cuánto se dispara (segundos)
-const NITRO_COOLDOWN := 7.0
+const NITRO_COOLDOWN := 9.0
 ## Auto, Nitro: cuánto dura (segundos)
 const NITRO_TIME := 1.6
 ## Auto, Nitro: cuánto más rápido va
@@ -516,12 +516,12 @@ const DRIFT_DAMAGE := 50.0
 const DRIFT_RADIUS := 125.0
 ## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
 const DRIFT_COOLDOWN := 1.2
-## Moto, Esquive: parte de los golpes que pasan de largo (0.3 = 30 %)
-const DODGE_CHANCE := 0.3
+## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
+const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo
 const STREAK_TIME := 12.0
-## Moto, Racha: cuánto más rápido dispara al máximo (0.5 = 50 %)
-const STREAK_RATE := 0.5
+## Moto, Racha: cuánto más rápido dispara al máximo (0.3 = 30 %)
+const STREAK_RATE := 0.3
 ## Blindado, Coraza explosiva: daño del estallido cuando le pegan (crece con las oleadas)
 const BURST_ARMOR_DAMAGE := 80.0
 ## Blindado, Coraza explosiva: radio del estallido (píxeles)
@@ -963,16 +963,16 @@ const MISSION_XP_SHARE := 0.35
 const MISSION_REPAIR := 30.0
 ## Premio de combustible
 const MISSION_FUEL := 15.0
-## Premio de daño: cuánto más pegan las armas (2 = el doble)
-const MISSION_DAMAGE := 2.0
+## Premio de daño: cuánto más pegan las armas (1.5 = 50 % más)
+const MISSION_DAMAGE := 1.5
 ## Premio de cadencia: cuánto más rápido disparan (1.5 = 50 % más)
 const MISSION_RATE := 1.5
 ## Cuánto duran los premios de daño y de cadencia (segundos)
 const MISSION_BOOST_TIME := 20.0
 ## Premio de escudo: cuánto tiempo no se recibe daño (segundos)
-const MISSION_SHIELD_TIME := 8.0
-## Premio de helada: cuánto tiempo va lenta toda la horda (segundos)
-const MISSION_FREEZE_TIME := 9.0
+const MISSION_SHIELD_TIME := 6.0
+## Premio de ralentización: cuánto tiempo va lenta toda la horda (segundos)
+const MISSION_SLOW_TIME := 9.0
 ## Premio de bombardeo: cuántas bombas caen
 const MISSION_BOMBS := 10
 ## Premio de bombardeo: daño de cada bomba (crece con las oleadas)
@@ -998,8 +998,8 @@ const EVENT_FIRST_WAIT := 50.0
 const EVENT_WAIT := 40.0
 ## Cuánto dura un evento (segundos)
 const EVENT_TIME := 20.0
-## Furia: cuánto más pegan las armas y también los zombis
-const EVENT_FRENZY_DAMAGE := 1.6
+## Furia: cuánto más pegan las armas y también los zombis (1.5 = 50 % más)
+const EVENT_FRENZY_DAMAGE := 1.5
 ## Todo acelerado: cuánto más rápido van los vehículos, los zombis y las armas
 const EVENT_RUSH_SPEED := 1.3
 ## Tormenta: cada cuánto cae un rayo (segundos)
@@ -1061,18 +1061,10 @@ const FINAL_REPAIR := 0.5
 
 ## Ventaja de experiencia: cuánto se multiplica
 const NIGHT_XP := 1.5
-## Ventaja de daño: cuánto más pegan las armas
-const NIGHT_DAMAGE := 1.3
-## Ventaja de cadencia: cuánto más rápido disparan las armas
-const NIGHT_RATE := 1.25
 ## Ventaja de tanque: qué parte del combustible se gasta (0.4 = 40 %)
 const NIGHT_FUEL := 0.4
-## Desventaja: cuánto más rápido caminan los zombis
-const NIGHT_ZOMBIE_SPEED := 1.18
-## Desventaja: cuánto más pegan los zombis
-const NIGHT_ZOMBIE_DAMAGE := 1.3
-## Desventaja: cuántos más zombis trae cada oleada que empieza de noche
-const NIGHT_HORDE := 1.35
+## La desventaja, todas las noches la misma: cuánto más pegan los zombis (1.1 = 10 % más)
+const NIGHT_ZOMBIE_DAMAGE := 1.1
 
 # ---------- EFECTOS VISUALES (VFX)
 

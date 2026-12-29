@@ -245,11 +245,10 @@ func _on_event_started(kind: EventManager.Kind, place: Vector2) -> void:
 	_events.add_point(place)
 
 
-## Sin ventaja ni desventaja viaja como 255: amaneció.
-func _on_night_changed(boon: int, bane: int) -> void:
+## Sin ventaja viaja como 255: amaneció.
+func _on_night_changed(boon: int) -> void:
 	_events.add_byte(Event.NIGHT)
 	_events.add_byte(boon & 0xff)
-	_events.add_byte(bane & 0xff)
 
 
 func _on_strike_warned(kind: EventManager.Strike, place: Vector2, delay: float) -> void:

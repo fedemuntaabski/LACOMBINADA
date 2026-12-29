@@ -44,11 +44,9 @@ var toughness := 1.0
 ## Cuánto más se endurecen los zombis en cada oleada, y cuántos entran a la vez.
 var wave_toughness := 1.0
 var max_enemies := GameConfig.MAX_ENEMIES_ON_MAP
-## Lo que cambian la noche y los eventos: qué tan rápido se mueve y ataca la horda, cuánta experiencia deja y cuántos
-## más trae cada oleada.
+## Lo que cambian la noche y los eventos: qué tan rápido se mueve y ataca la horda, y cuánta experiencia deja.
 var pace := 1.0
 var bounty := 1.0
-var horde := 1.0
 ## El jefe vivo de esta oleada, o null.
 var boss: Boss
 
@@ -263,7 +261,7 @@ func _start_next_wave() -> void:
 	_wave_in_progress = true
 	_boss_spawned = false
 	boss = null
-	_remaining_in_wave = roundi((GameConfig.WAVE_BASE_ENEMIES + (current_wave - 1) * GameConfig.WAVE_ENEMY_INCREMENT) * crowd * horde)
+	_remaining_in_wave = roundi((GameConfig.WAVE_BASE_ENEMIES + (current_wave - 1) * GameConfig.WAVE_ENEMY_INCREMENT) * crowd)
 	if current_wave == GameConfig.FINAL_WAVE:
 		_remaining_in_wave = roundi(GameConfig.FINAL_ENEMIES * crowd)
 		_boss_spawned = true

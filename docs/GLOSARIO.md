@@ -92,7 +92,7 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los ataques de los jefes |
 | **Elite** / **mini-boss** | Un enemigo común en versión más grande y fuerte, con más premio y sin barra de jefe | El blindado, la bruja, el portador y el saltador (`ELITE_...`) |
 | **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
-| **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: una ventaja y una desventaja |
+| **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: los zombis pegan un poco más, y a cambio hay una ventaja al azar |
 | **Signature upgrade** | Una mejora que solo tiene un personaje | Las propias de cada vehículo (`OWN_SPECIALS`) |
 | **Pity timer** | Asegurar algo raro después de un tiempo sin que salga | Las dos mejoras propias del vehículo y la especial de cada arma |
 | **Waypoint** / **objective marker** | La marca que dice adónde ir | La flecha de las misiones, `scripts/ui/mission_panel.gd` |

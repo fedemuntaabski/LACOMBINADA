@@ -104,15 +104,41 @@ func test_night_gives_and_takes() -> void:
 	var seen := {}
 	for i in 60:
 		events.step(FRAME, true)
-		check(events.boon != EventManager.NONE and events.bane != EventManager.NONE, "de noche hay una de cada una")
-		var better := [events.weapon_damage(), events.weapon_rate(), events.experience(), 1.0 / events.fuel_use()].filter(func(value: float) -> bool: return value > 1.0)
-		var worse := [events.zombie_damage(), events.zombie_pace(), events.horde()].filter(func(value: float) -> bool: return value > 1.0)
-		check_equal([better.size(), worse.size()], [1, 1], "una ventaja y una desventaja")
-		seen[Vector2i(events.boon, events.bane)] = true
+		check(events.boon != EventManager.NONE, "de noche hay una ventaja")
+		check((events.experience() > 1.0) != (events.fuel_use() < 1.0), "una sola")
+		check_equal([events.weapon_damage(), events.weapon_rate()], [1.0, 1.0], "que nunca es pegar ni disparar más")
+		check_near(events.zombie_damage(), GameConfig.NIGHT_ZOMBIE_DAMAGE, 0.001, "los zombis pegan más")
+		check_equal(events.zombie_pace(), 1.0, "pero no van más rápido")
+		seen[events.boon] = true
 		events.step(FRAME, false)
-		check(events.boon == EventManager.NONE and events.bane == EventManager.NONE, "de día no hay nada")
+		check_equal(events.boon, EventManager.NONE, "de día no hay nada")
+		check_equal(events.zombie_damage(), 1.0, "y los zombis pegan lo de siempre")
 		events.current = EventManager.NONE
-	check(seen.size() > 6, "van cambiando: %d" % seen.size())
+	check_equal(seen.size(), EventManager.Boon.size(), "salen todas las ventajas")
+
+
+func test_night_and_frenzy_add_up() -> void:
+	var game := _quiet_game()
+	game.day.moment = 0.7
+	game.events.start(EventManager.Kind.FRENZY)
+	# Uno para que oscurezca, otro para que los eventos se enteren y otro para que se note
+	for i in 3:
+		game.step(FRAME, Vector2.ZERO)
+	check(game.events.boon != EventManager.NONE, "es de noche")
+	game.player.damage(10.0)
+	var expected := 10.0 * (GameConfig.EVENT_FRENZY_DAMAGE + GameConfig.NIGHT_ZOMBIE_DAMAGE - 1.0)
+	check_near(game.player.max_health - game.player.health, expected, 0.01, "la furia y la noche se suman")
+
+
+func test_lightning_ignores_the_night() -> void:
+	var game := _quiet_game()
+	game.day.moment = 0.7
+	game.step(FRAME, Vector2.ZERO)
+	game.events.warn(EventManager.Strike.LIGHTNING, game.player.position, 0.01)
+	game.step(FRAME, Vector2.ZERO)
+	game.step(FRAME, Vector2.ZERO)
+	check(game.player.fragility > 1.0, "es de noche")
+	check_near(game.player.max_health - game.player.health, GameConfig.EVENT_STORM_DAMAGE, 0.01, "el rayo pega lo mismo que de día")
 
 
 func test_own_gear_of_each_vehicle() -> void:

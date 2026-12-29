@@ -4,6 +4,39 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Vehículos más parejos, y eventos y noches más suaves (28 de diciembre de 2026)
+
+Fede encontró los cuatro vehículos poco balanceados, y los eventos y la noche demasiado bruscos.
+
+### Eventos, noche y premios
+
+- **Furia:** todos pegan 50 % más, antes 60 %.
+- **Noche:** en contra, solo que los zombis pegan 10 % más; antes era una de tres desventajas, de hasta 30 o 35 %. A favor, más experiencia o menos gasto de nafta: ya no hay noches con más daño ni más cadencia. De noche y con Furia los zombis suman 60 %; antes se multiplicaba y era más del doble.
+- **Premio de daño:** 50 % más, antes el doble.
+- **Premio de escudo:** 6 segundos, antes 8.
+- **Premio de ralentizar:** es el que decía "congela". Los zombis van a la mitad de velocidad 9 segundos, igual que antes; cambió el nombre.
+- Los rayos de la tormenta pegan siempre lo mismo. Antes de noche pegaban más, por error.
+
+### Vehículos
+
+| | Blindaje | Velocidad | Gasto | Sus mejoras |
+|---|---|---|---|---|
+| Camioneta | 100 → 120 | 200 → 208 | 1 | Taller: repara 0,35 → 0,5 por segundo |
+| Auto | 85 | 230 → 214 | 1,1 | Nitro: cada 7 → 9 segundos |
+| Moto | 82 → 96 | 260 → 232 | 0,7 | Esquive: 30 → 25 %. Racha: 50 → 30 % |
+| Blindado | 150 | 168 → 196 | 1,35 → 1,15 | Igual |
+
+Oleada promedio, con 45 partidas por casillero antes y 36 después. El margen de cada una es de más o menos una oleada en el conductor normal y media en el novato. El "después" incluye también los cambios de eventos, noche y premios.
+
+| | Novato | Normal | Novatos que pierden antes del primer jefe |
+|---|---|---|---|
+| Camioneta | 5,9 → 5,8 | 13,3 → 15,5 | 24 → 31 % |
+| Auto | 6,6 → 5,7 | 16,8 → 14,8 | 7 → 17 % |
+| Moto | 5,1 → 5,7 | 15,6 → 16,6 | 56 → 28 % |
+| Blindado | 7,1 → 6,9 | 11,2 → 12,6 | 7 → 6 % |
+
+Entre el mejor y el peor, el conductor normal pasó de 5,6 oleadas de diferencia a 4, y el novato de 2 a 1,2. Todavía queda la moto algo arriba y el blindado algo abajo con el conductor normal; con el novato es al revés. Con el experto no se midió después del cambio.
+
 ## Jefes que cambian, mini jefes, eventos y un solo surtidor (28 de diciembre de 2026)
 
 Fede encontró demasiados surtidores, premios repetidos, jefes fáciles en las rondas altas, un blindado que solo era una esponja y una bruja que no se entendía. Pidió eventos, noches con ventaja y desventaja, mejoras propias de cada vehículo y más experiencia cada cinco rondas.

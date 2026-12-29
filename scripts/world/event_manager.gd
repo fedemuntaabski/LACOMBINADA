@@ -6,27 +6,27 @@ extends Node2D
 ## nadie más necesita saber qué está pasando. También dibuja en el piso dónde van a caer los rayos y las bombas.
 
 signal started(kind: Kind, place: Vector2)
-## Cayó la noche con su ventaja y su desventaja, o amaneció y las dos son NONE.
-signal night_changed(boon: int, bane: int)
+## Cayó la noche con su ventaja, o amaneció y es NONE.
+signal night_changed(boon: int)
 ## Va a caer algo ahí dentro de `delay` segundos.
 signal strike_warned(kind: Strike, place: Vector2, delay: float)
 
 enum Kind { FRENZY, RUSH, STORM, STAMPEDE, SUPPLIES }
-enum Boon { XP, DAMAGE, RATE, FUEL }
-enum Bane { SPEED, DAMAGE, HORDE }
+enum Boon { XP, FUEL }
 enum Strike { LIGHTNING, BOMB }
 const NONE := -1
 
 const NAMES: Array[String] = ["FURIA", "TODO ACELERADO", "TORMENTA ELÉCTRICA", "ESTAMPIDA", "CAEN SUMINISTROS"]
 const DETAILS: Array[String] = [
-	"Tus armas pegan más fuerte, y los zombis también",
+	"Todos pegan %d %% más: tus armas y también los zombis" % roundi((GameConfig.EVENT_FRENZY_DAMAGE - 1.0) * 100.0),
 	"Vos, tus armas y los zombis van más rápido",
 	"Los rayos lastiman a todos: salí de los círculos",
 	"Vienen todos juntos, pero dejan el doble de experiencia",
 	"Hay chatarra para reparar: seguí la flecha",
 ]
-const BOON_NAMES: Array[String] = ["Más experiencia", "Pegás más fuerte", "Disparás más rápido", "Gastás menos nafta"]
-const BANE_NAMES: Array[String] = ["Zombis más rápidos", "Zombis más fuertes", "Oleadas más grandes"]
+const BOON_NAMES: Array[String] = ["Más experiencia", "Gastás menos nafta"]
+## Lo que tiene en contra cualquier noche.
+const NIGHT_DRAWBACK := "Los zombis pegan %d %% más" % roundi((GameConfig.NIGHT_ZOMBIE_DAMAGE - 1.0) * 100.0)
 const WARNING_COLORS: Array[Color] = [Color(0.5, 0.8, 1.0), Color(1.0, 0.62, 0.25)]
 const BOMB_FIRST_WAIT := 0.5
 const BOMB_GAP := 0.16
@@ -48,8 +48,8 @@ var current := NONE
 var time_left := 0.0
 ## Dónde cayeron los suministros.
 var place := Vector2.ZERO
+## La ventaja de esta noche, o NONE de día.
 var boon := NONE
-var bane := NONE
 ## Segundos que quedan de los premios de las misiones.
 var damage_time := 0.0
 var rate_time := 0.0
@@ -80,7 +80,7 @@ func step(delta: float, is_night: bool) -> void:
 		return
 	if is_night != _is_night:
 		_is_night = is_night
-		set_night(_random.randi_range(0, Boon.size() - 1) if is_night else NONE, _random.randi_range(0, Bane.size() - 1) if is_night else NONE)
+		set_night(_random.randi_range(0, Boon.size() - 1) if is_night else NONE)
 	if current == Kind.STORM:
 		_storm_timer -= delta
 		if _storm_timer <= 0.0:
@@ -114,10 +114,9 @@ func begin(kind: Kind, where: Vector2) -> void:
 	started.emit(kind, place)
 
 
-func set_night(new_boon: int, new_bane: int) -> void:
+func set_night(new_boon: int) -> void:
 	boon = new_boon
-	bane = new_bane
-	night_changed.emit(boon, bane)
+	night_changed.emit(boon)
 
 
 func warn(kind: Strike, where: Vector2, delay: float) -> void:
@@ -135,13 +134,11 @@ func bombard() -> void:
 
 
 func weapon_damage() -> float:
-	return (GameConfig.EVENT_FRENZY_DAMAGE if current == Kind.FRENZY else 1.0) * (GameConfig.NIGHT_DAMAGE if boon == Boon.DAMAGE else 1.0) \
-			* (GameConfig.MISSION_DAMAGE if damage_time > 0.0 else 1.0)
+	return (GameConfig.EVENT_FRENZY_DAMAGE if current == Kind.FRENZY else 1.0) * (GameConfig.MISSION_DAMAGE if damage_time > 0.0 else 1.0)
 
 
 func weapon_rate() -> float:
-	return (GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0) * (GameConfig.NIGHT_RATE if boon == Boon.RATE else 1.0) \
-			* (GameConfig.MISSION_RATE if rate_time > 0.0 else 1.0)
+	return (GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0) * (GameConfig.MISSION_RATE if rate_time > 0.0 else 1.0)
 
 
 func truck_speed() -> float:
@@ -152,16 +149,13 @@ func fuel_use() -> float:
 	return GameConfig.NIGHT_FUEL if boon == Boon.FUEL else 1.0
 
 
+## La Furia y la noche se suman, no se multiplican: juntas dan 60 % más.
 func zombie_damage() -> float:
-	return (GameConfig.EVENT_FRENZY_DAMAGE if current == Kind.FRENZY else 1.0) * (GameConfig.NIGHT_ZOMBIE_DAMAGE if bane == Bane.DAMAGE else 1.0)
+	return 1.0 + (GameConfig.EVENT_FRENZY_DAMAGE - 1.0 if current == Kind.FRENZY else 0.0) + (GameConfig.NIGHT_ZOMBIE_DAMAGE - 1.0 if boon != NONE else 0.0)
 
 
 func zombie_pace() -> float:
-	return (GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0) * (GameConfig.NIGHT_ZOMBIE_SPEED if bane == Bane.SPEED else 1.0)
-
-
-func horde() -> float:
-	return GameConfig.NIGHT_HORDE if bane == Bane.HORDE else 1.0
+	return GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0
 
 
 func experience() -> float:
@@ -229,7 +223,8 @@ func _land(center: Vector2, kind: Strike) -> void:
 	if not is_bomb and not mirrored:
 		for player in players:
 			if player.alive and player.collides_with_circle(center, radius):
-				player.damage(GameConfig.EVENT_STORM_DAMAGE, &"Rayo")
+				# De noche pegan más los zombis, no los rayos
+				player.damage(GameConfig.EVENT_STORM_DAMAGE / player.fragility, &"Rayo")
 	if enemies == null:
 		return
 	var damage := (GameConfig.MISSION_BOMB_DAMAGE if is_bomb else GameConfig.EVENT_STORM_ZOMBIE_DAMAGE) * enemies.health_scale()
