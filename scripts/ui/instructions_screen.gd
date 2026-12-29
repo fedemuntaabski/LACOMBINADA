@@ -11,7 +11,7 @@ const GOALS: Array[String] = [
 	"Eliminá zombis para ganar experiencia y subir de nivel",
 	"El blindaje frena parte de cada golpe: con 25 %, uno de 20 te saca 15",
 	"Un arma con su mejora especial evoluciona en el nivel %d, y ahí termina" % GameConfig.EVOLUTION_WEAPON_LEVEL,
-	"Quedate al lado del surtidor para armarlo: carga una vez, se rompe y aparece otro lejos",
+	"Quedate al lado del surtidor para armarlo: llena el tanque, se rompe y aparece otro lejos",
 	"Seguí la flecha para cumplir las misiones, y juntá chatarra para reparar",
 ]
 const TEAM: Array[String] = [

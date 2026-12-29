@@ -89,10 +89,8 @@ const STATION_TRUCKS_PER_EXTRA := 2
 const STATION_REACH := 135.0
 ## Segundos que hay que quedarse cerca para ponerlo en marcha
 const STATION_BUILD_TIME := 2.5
-## Combustible que entrega antes de romperse
-const STATION_FUEL := 60.0
-## Combustible que carga por segundo
-const STATION_FLOW := 60.0
+## Segundos que tarda en llenar un tanque vacío. Cada surtidor da un tanque entero, sea del vehículo que sea, y se rompe
+const STATION_FILL_TIME := 1.5
 ## Segundos que aguanta sin que nadie cargue, una vez usado, antes de romperse
 const STATION_LEFT_TIME := 1.5
 ## Segundos que tarda en aparecer otro en otro lugar
@@ -641,7 +639,7 @@ const AIR_INTAKE_FUEL := 1.0
 ## Auto, Toma de aire: lo más que devuelve un estampido
 const AIR_INTAKE_MAX := 8.0
 ## Auto, Toma de aire: vida que devuelve cada punto de combustible que junta
-const AIR_INTAKE_REPAIR := 0.6
+const AIR_INTAKE_REPAIR := 2.0
 ## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
 const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo
@@ -770,6 +768,10 @@ const WAVE_XP_SCALING := 1.06
 const XP_STEP_WAVES := 5
 ## Cuánta más dan en cada salto (0.25 = 25 % más desde la oleada 5, 50 % desde la 10...)
 const XP_STEP_BONUS := 0.25
+## Desde qué oleada, además, la experiencia crece en cada una: ahí los niveles ya piden mucho y subir se hacía lento
+const XP_LATE_WAVE := 10
+## Cuánto se multiplica en cada oleada desde ahí (1.12 = 12 % más que en la anterior)
+const XP_LATE_GROWTH := 1.12
 
 # ---------- BONIFICACIONES DE NIVEL
 
@@ -798,6 +800,8 @@ const BOSS_RANK_HEALTH := 1.15
 const BOSS_LEVEL_BASE := 12.0
 ## Niveles de más que se esperan por cada oleada
 const BOSS_LEVEL_PER_WAVE := 1.0
+## Los que se suman por oleada desde XP_LATE_WAVE: la experiencia de más es ventaja del jugador, no del jefe
+const BOSS_LEVEL_LATE := 0.7
 ## Vida que suma un jefe por cada nivel del personaje por encima del esperado (0.04 = 4 %)
 const BOSS_LEVEL_HEALTH := 0.04
 ## Lo máximo que se multiplica la vida de un jefe por el nivel del personaje

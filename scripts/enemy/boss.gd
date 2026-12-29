@@ -132,7 +132,8 @@ static func create(wave: int, corner: Vector2, toughness := 1.0, level := 1) -> 
 
 ## Cuánto más aguanta por el nivel del personaje, comparado con el que se espera en esa oleada.
 static func level_factor(wave: int, level: int) -> float:
-	var extra := level - GameConfig.BOSS_LEVEL_BASE - GameConfig.BOSS_LEVEL_PER_WAVE * wave
+	var extra := level - GameConfig.BOSS_LEVEL_BASE - GameConfig.BOSS_LEVEL_PER_WAVE * wave \
+			- GameConfig.BOSS_LEVEL_LATE * maxi(0, wave - GameConfig.XP_LATE_WAVE + 1)
 	return clampf(1.0 + extra * GameConfig.BOSS_LEVEL_HEALTH, 1.0, GameConfig.BOSS_LEVEL_HEALTH_MAX)
 
 

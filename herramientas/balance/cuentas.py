@@ -219,7 +219,7 @@ def avisos(v):
         aviso(v[golpe] >= v["PLAYER_MAX_HEALTH"] * 0.5, f"Un solo golpe de {nombre} saca {v[golpe] / v['PLAYER_MAX_HEALTH']:.0%} de la vida")
     # Vaciando cada surtidor apenas aparece, tendría que alcanzar. Se cuenta también el viaje hasta el próximo
     viaje = v["STATION_MIN_DISTANCE"] / v["PLAYER_SPEED"]
-    llega = v["STATION_FUEL"] / (v["STATION_RESPAWN_TIME"] + viaje + v["STATION_BUILD_TIME"] + v["STATION_FUEL"] / v["STATION_FLOW"])
+    llega = v["PLAYER_MAX_FUEL"] / (v["STATION_RESPAWN_TIME"] + viaje + v["STATION_BUILD_TIME"] + v["STATION_FILL_TIME"])
     aviso(llega * v["STATION_COUNT"] < v["FUEL_CONSUMPTION_RATE"], f"Entre todos los surtidores dan menos combustible ({llega * v['STATION_COUNT']:.1f} por segundo) del que se gasta ({v['FUEL_CONSUMPTION_RATE']:.1f})")
     for vehiculo, tanque, gasto in (("la camioneta", "PLAYER_MAX_FUEL", 1), ("el auto", "CAR_FUEL", v["CAR_CONSUMPTION"]),
                                     ("la moto", "MOTORCYCLE_FUEL", v["MOTORCYCLE_CONSUMPTION"]), ("el blindado", "ARMORED_FUEL", v["ARMORED_CONSUMPTION"])):

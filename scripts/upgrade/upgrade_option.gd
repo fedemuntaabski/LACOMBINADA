@@ -33,7 +33,7 @@ const OWN_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión %d %% más rápido en el que nada te lastima" % [GameConfig.NITRO_COOLDOWN, (GameConfig.NITRO_SPEED - 1.0) * 100.0 + 0.5]],
 	Type.VEHICLE_BOOM: ["Estampido", "Cada %d segundos, una onda hacia adelante: %d de daño y abre camino" % [GameConfig.BOOM_WAIT, GameConfig.BOOM_DAMAGE]],
 	Type.VEHICLE_TWIN_BOOM: ["Doble escape", "El estampido también sale para atrás y pega un %d %% más" % ((GameConfig.TWIN_BOOM_DAMAGE - 1.0) * 100.0 + 0.5)],
-	Type.VEHICLE_AIR_INTAKE: ["Toma de aire", "El estampido te da combustible y algo de vida por cada zombi que agarra"],
+	Type.VEHICLE_AIR_INTAKE: ["Toma de aire", "El estampido te da combustible y %d de vida por zombi que agarra" % (GameConfig.AIR_INTAKE_FUEL * GameConfig.AIR_INTAKE_REPAIR)],
 	Type.VEHICLE_DODGE: ["Esquive", "El %d %% de los golpes pasa de largo" % (GameConfig.DODGE_CHANCE * 100.0 + 0.5)],
 	Type.VEHICLE_STREAK: ["Racha", "Con %d segundos sin golpes llegás a disparar un %d %% más rápido" % [GameConfig.STREAK_TIME, GameConfig.STREAK_RATE * 100.0 + 0.5]],
 	Type.VEHICLE_CHAINS: ["Cadenas", "Andando, %d de daño por segundo a los zombis que pasás rozando" % (GameConfig.CHAINS_DAMAGE / GameConfig.CHAINS_TICK + 0.5)],

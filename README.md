@@ -20,7 +20,7 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Entran tres en cada vehículo, así que hay que elegir: la que dejás pasar puede ser una de las que son solo suyas. En cada nivel hay siempre una tarjeta del vehículo. Cuando ya conseguiste todo, quedan las de vida y velocidad.
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. De noche los zombis pegan un 10 % más, pero a cambio ganás más experiencia o gastás menos nafta.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
-- **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te carga medio tanque y se rompe. Al rato aparece otro, lejos.
+- **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te llena el tanque y se rompe. Al rato aparece otro, lejos.
 - **Liviano.** Son 7,3 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |

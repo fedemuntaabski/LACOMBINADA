@@ -45,9 +45,9 @@ func step(delta: float, players: Array[Player]) -> void:
 			# Entre varios se arma más rápido
 			built = minf(1.0, built + delta / GameConfig.STATION_BUILD_TIME)
 		elif player.fuel < player.max_fuel:
-			var poured := minf(minf(GameConfig.STATION_FLOW * delta, charge * GameConfig.STATION_FUEL), player.max_fuel - player.fuel)
+			var poured := minf(minf(delta / GameConfig.STATION_FILL_TIME, charge) * player.max_fuel, player.max_fuel - player.fuel)
 			player.add_fuel(poured)
-			charge -= poured / GameConfig.STATION_FUEL
+			charge -= poured / player.max_fuel
 			_idle_time = 0.0
 			if charge <= 0.001:
 				charge = 0.0

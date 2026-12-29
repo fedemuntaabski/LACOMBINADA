@@ -790,9 +790,10 @@ func _drop_xp(enemy: Enemy) -> void:
 	loot.spawn_xp_orb(enemy.position, roundi(amount), enemy.xp_rarity)
 
 
-## El salto que pega la experiencia cada tantas oleadas.
+## El salto que pega la experiencia cada tantas oleadas, y lo que crece en cada una desde la 10.
 static func xp_step(wave: int) -> float:
-	return 1.0 + wave / GameConfig.XP_STEP_WAVES * GameConfig.XP_STEP_BONUS
+	var late := pow(GameConfig.XP_LATE_GROWTH, maxi(0, wave - GameConfig.XP_LATE_WAVE + 1))
+	return (1.0 + wave / GameConfig.XP_STEP_WAVES * GameConfig.XP_STEP_BONUS) * late
 
 
 func _draw() -> void:

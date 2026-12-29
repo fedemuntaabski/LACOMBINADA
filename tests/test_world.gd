@@ -137,9 +137,9 @@ func test_station_is_built_then_breaks_when_empty() -> void:
 	for i in ceili(GameConfig.STATION_BUILD_TIME * 60.0) + 1:
 		station.step(FRAME, [player])
 	check(station.is_built() and not station.is_spent(), "se armó")
-	for i in ceili(GameConfig.STATION_FUEL / GameConfig.STATION_FLOW * 60.0) + 2:
+	for i in ceili(GameConfig.STATION_FILL_TIME * 60.0) + 2:
 		station.step(FRAME, [player])
-	check_near(player.fuel, minf(GameConfig.STATION_FUEL, player.max_fuel), 0.5, "lo que cargó")
+	check_near(player.fuel, player.max_fuel, 0.5, "llena el tanque")
 	check(station.is_spent(), "queda vacío")
 
 
@@ -170,7 +170,7 @@ func test_used_station_moves_somewhere_else() -> void:
 	var old := loot.stations[0].position
 	player.position = old
 	player.fuel = 0.0
-	for i in ceili((GameConfig.STATION_BUILD_TIME + GameConfig.STATION_FUEL / GameConfig.STATION_FLOW + 1.0) * 60.0):
+	for i in ceili((GameConfig.STATION_BUILD_TIME + GameConfig.STATION_FILL_TIME + 1.0) * 60.0):
 		loot.step(FRAME)
 	check_equal(broken[0], 1, "se rompió")
 	check(loot.stations.is_empty() and loot.best_station(old) == null, "no queda ninguno")

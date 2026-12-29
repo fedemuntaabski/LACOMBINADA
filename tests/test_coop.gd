@@ -933,6 +933,9 @@ func test_bosses_travel() -> void:
 		_connect_crew(2, 0.06, 0.05 if i % 2 == 0 else 0.25)
 		_run(1.5)
 		_immortal()
+		for game in _games:
+			for truck in game.trucks:
+				truck.player.xp_to_next_level = 1 << 40  # acá se mira al jefe: que elegir mejoras no frene la partida
 		var manager := _games[0].enemies
 		manager.spawn_enabled = false
 		manager.current_wave = wave

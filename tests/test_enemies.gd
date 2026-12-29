@@ -1377,4 +1377,4 @@ func test_night_guard_fence_closes() -> void:
 func test_experience_jumps_every_few_waves() -> void:
 	check_equal(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES - 1), 1.0, "antes no")
 	check_near(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES), 1.0 + GameConfig.XP_STEP_BONUS, 0.001, "el primer salto")
-	check_near(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES * 2 + 1), 1.0 + GameConfig.XP_STEP_BONUS * 2.0, 0.001, "el segundo")
+	check_near(EnemyManager.xp_step(GameConfig.XP_LATE_WAVE + 1), (1.0 + (GameConfig.XP_LATE_WAVE + 1) / GameConfig.XP_STEP_WAVES * GameConfig.XP_STEP_BONUS) * GameConfig.XP_LATE_GROWTH ** 2, 0.001, "desde la 10 crece en cada una")
