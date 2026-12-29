@@ -6,9 +6,9 @@ class_name GameConfig
 # ---------- JUGADOR
 
 ## Salud máxima del jugador
-const PLAYER_MAX_HEALTH := 120.0
+const PLAYER_MAX_HEALTH := 115.0
 ## Salud inicial del jugador
-const PLAYER_INITIAL_HEALTH := 120.0
+const PLAYER_INITIAL_HEALTH := 115.0
 ## Combustible máximo del jugador
 const PLAYER_MAX_FUEL := 100.0
 ## Combustible inicial del jugador
@@ -18,7 +18,7 @@ const FUEL_CONSUMPTION_RATE := 1.6
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
-const PLAYER_SPEED := 208.0
+const PLAYER_SPEED := 205.0
 ## Tamaño del jugador en píxeles (el dibujo mide 4,5 veces esto)
 const PLAYER_SIZE := 32
 ## Ancho del jugador en píxeles (camioneta)
@@ -28,10 +28,12 @@ const PLAYER_HEIGHT := 145
 
 # ---------- VEHÍCULOS
 
+## Cuánto más seguido disparan todas las armas de la camioneta (1.15 = 15 % más)
+const PICKUP_FIRE_RATE := 1.15
 ## Blindaje del auto
 const CAR_HEALTH := 85.0
 ## Velocidad del auto
-const CAR_SPEED := 214.0
+const CAR_SPEED := 240.0
 ## Combustible que gasta el auto, comparado con la camioneta
 const CAR_CONSUMPTION := 1.1
 ## Ancho del auto en píxeles
@@ -39,21 +41,21 @@ const CAR_WIDTH := 52
 ## Largo del auto en píxeles
 const CAR_HEIGHT := 114
 ## Blindaje de la moto
-const MOTORCYCLE_HEALTH := 96.0
+const MOTORCYCLE_HEALTH := 72.0
 ## Velocidad de la moto
-const MOTORCYCLE_SPEED := 232.0
+const MOTORCYCLE_SPEED := 275.0
 ## Combustible que gasta la moto, comparado con la camioneta
-const MOTORCYCLE_CONSUMPTION := 0.7
+const MOTORCYCLE_CONSUMPTION := 0.65
 ## Ancho de la moto en píxeles
 const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
 ## Blindaje del blindado
-const ARMORED_HEALTH := 150.0
+const ARMORED_HEALTH := 195.0
 ## Velocidad del blindado
-const ARMORED_SPEED := 196.0
+const ARMORED_SPEED := 172.0
 ## Combustible que gasta el blindado, comparado con la camioneta
-const ARMORED_CONSUMPTION := 1.15
+const ARMORED_CONSUMPTION := 1.25
 ## Ancho del blindado en píxeles
 const ARMORED_WIDTH := 74
 ## Largo del blindado en píxeles
@@ -510,12 +512,16 @@ const NITRO_COOLDOWN := 9.0
 const NITRO_TIME := 1.6
 ## Auto, Nitro: cuánto más rápido va
 const NITRO_SPEED := 1.6
-## Auto, Derrape: daño a los que están cerca al doblar (crece con las oleadas)
-const DRIFT_DAMAGE := 50.0
+## Auto, Derrape (sale con él): daño a los que están cerca al doblar (crece con las oleadas)
+const DRIFT_DAMAGE := 35.0
 ## Auto, Derrape: hasta dónde llega (píxeles)
-const DRIFT_RADIUS := 125.0
+const DRIFT_RADIUS := 110.0
 ## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
 const DRIFT_COOLDOWN := 1.2
+## Auto, Goma quemada: cuánto más pega el derrape
+const BURNOUT_DAMAGE := 2.0
+## Auto, Goma quemada: cuánto más lejos llega el derrape
+const BURNOUT_RADIUS := 1.4
 ## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
 const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo

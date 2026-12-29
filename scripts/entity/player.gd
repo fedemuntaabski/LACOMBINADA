@@ -128,15 +128,19 @@ func step(delta: float) -> void:
 	position = clamped_to_world(position + _velocity * delta)
 
 
-## La maneja otra computadora: va hacia donde esa dice que está. Nunca más rápido de lo que puede andar, por si miente.
-func follow(delta: float, target: Vector2, direction: Vector2) -> void:
+## La maneja otra computadora: va hacia donde esa dice que está. Nunca más rápido de lo que puede andar, por si miente,
+## salvo que lo diga el anfitrión: ahí `blend` es qué parte de lo que falta recorre, y dobla sin quedarse atrás.
+func follow(delta: float, target: Vector2, direction: Vector2, blend := 0.0) -> void:
 	_step_timers(delta)
 	set_movement(direction)
 	if not alive:
 		return
 	if _velocity != Vector2.ZERO:
 		_drive(delta)
-	position = clamped_to_world(position.move_toward(target, current_speed() * CATCH_UP * delta))
+	if blend > 0.0:
+		position = clamped_to_world(position.lerp(clamped_to_world(target), blend))
+	else:
+		position = clamped_to_world(position.move_toward(target, current_speed() * CATCH_UP * delta))
 
 
 func _step_timers(delta: float) -> void:
@@ -258,9 +262,11 @@ func add_special(type: UpgradeOption.Type) -> void:
 		magnet_reach = GameConfig.XP_ORB_MAGNET_DISTANCE * GameConfig.MAGNET_FACTOR
 
 
-## Cuánto más rápido disparan sus armas por el equipo que lleva.
+## Cuánto más rápido disparan sus armas por el vehículo y el equipo que lleva.
 func fire_rate() -> float:
-	var rate := GameConfig.ADRENALINE_FIRE_RATE if has_adrenaline() else 1.0
+	var rate := vehicle.fire_rate
+	if has_adrenaline():
+		rate *= GameConfig.ADRENALINE_FIRE_RATE
 	if has_special(UpgradeOption.Type.VEHICLE_AMMO_BELT):
 		rate *= GameConfig.AMMO_BELT_RATE
 	if has_special(UpgradeOption.Type.VEHICLE_STREAK):

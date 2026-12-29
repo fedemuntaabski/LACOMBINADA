@@ -64,9 +64,11 @@ func _step_drift(delta: float) -> void:
 	if not turned or _drift_wait > 0.0 or not player.is_moving():
 		return
 	_drift_wait = GameConfig.DRIFT_COOLDOWN
-	_sweep(GameConfig.DRIFT_RADIUS, GameConfig.DRIFT_DAMAGE)
+	var is_burning := player.has_special(UpgradeOption.Type.VEHICLE_BURNOUT)
+	var radius := GameConfig.DRIFT_RADIUS * (GameConfig.BURNOUT_RADIUS if is_burning else 1.0)
+	_sweep(radius, GameConfig.DRIFT_DAMAGE * (GameConfig.BURNOUT_DAMAGE if is_burning else 1.0))
 	if effects != null:
-		effects.drift(player.position, GameConfig.DRIFT_RADIUS)
+		effects.drift(player.position, radius)
 
 
 ## El golpe que esquivó la moto, o el estallido de la coraza del blindado.

@@ -16,6 +16,8 @@ const STATION_MARGIN := 170.0
 ## Cuántos lugares prueba antes de conformarse con el más lejano.
 const STATION_TRIES := 12
 const SCRAP_DRAW_SIZE := Vector2(50, 50)
+## Cada cuánto se redibuja lo que está quieto.
+const REST_REDRAW_TIME := 1.0 / 12.0
 
 ## Los surtidores no se mueven: al gastarse desaparecen y sale otro en otro lado. Los demás se juntan.
 var stations: Array[FuelStation] = []
@@ -28,6 +30,10 @@ var players: Array[Player] = []
 ## En la computadora de un invitado no aparece nada solo: avisa el anfitrión.
 var mirrored := false
 
+## El reloj con el que respiran los orbes, y lo que falta para volver a dibujarlos si ninguno se mueve.
+var _glow_clock := 0.0
+var _redraw_timer := 0.0
+var _was_pulling := false
 var _scrap_timer := 0.0
 var _next_scrap := 0.0
 ## Segundos que faltan para que salga cada surtidor que se rompió.
@@ -51,18 +57,24 @@ func step(delta: float) -> void:
 	if not mirrored:
 		_spawn_items(delta * maxi(1, players.size()))
 		_step_stations(delta)
-	if players.size() == 1:
-		var player := players[0]
-		for orb in orbs:
-			orb.step(delta, player.position, player.magnet_reach)
-	else:
-		for orb in orbs:
-			var player := Player.closest(players, orb.position)
-			if player != null:
-				orb.step(delta, player.position, player.magnet_reach)
+	_glow_clock += delta
+	var is_pulling := false
+	for orb in orbs:
+		var player := players[0] if players.size() == 1 else Player.closest(players, orb.position)
+		# Casi todos están lejos y quietos
+		if player != null and orb.position.distance_squared_to(player.position) <= player.magnet_reach * player.magnet_reach:
+			orb.pull(delta, player.position, player.magnet_reach)
+			is_pulling = true
+		else:
+			orb.attracted = false
 	for station in stations:
 		station.refresh()
-	queue_redraw()
+	# Quietos, alcanza con dibujarlos cada tanto para que respiren
+	_redraw_timer += delta
+	if is_pulling or _was_pulling or _redraw_timer >= REST_REDRAW_TIME:
+		_redraw_timer = 0.0
+		queue_redraw()
+	_was_pulling = is_pulling
 
 
 func _step_stations(delta: float) -> void:
@@ -92,6 +104,7 @@ func add_item(kind: Kind, center: Vector2) -> void:
 		_add_station(center)
 	else:
 		scrap.append(center)
+	queue_redraw()
 	item_added.emit(kind, center)
 
 
@@ -121,6 +134,7 @@ func collect(player: Player) -> int:
 	for i in range(scrap.size() - 1, -1, -1):
 		if player.contains_point(scrap[i]):
 			scrap.remove_at(i)
+			queue_redraw()
 			taken.emit(Kind.SCRAP, i)
 			player.heal(GameConfig.SCRAP_HEAL_AMOUNT)
 	var center := player.position
@@ -195,4 +209,4 @@ func _draw() -> void:
 		DrawUtil.sprite(self, Atlas.SCRAP, Rect2(center - SCRAP_DRAW_SIZE / 2.0, SCRAP_DRAW_SIZE))
 	for orb in orbs:
 		if Enemy.view.has_point(orb.position):
-			orb.draw_on(self)
+			orb.draw_on(self, _glow_clock)

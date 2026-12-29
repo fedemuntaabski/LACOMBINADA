@@ -151,7 +151,8 @@ func test_own_gear_of_each_vehicle() -> void:
 		game._gear.step(FRAME)
 	check_near(player.health, 50.0 + GameConfig.TOOLBOX_REPAIR, 0.01, "el taller repara")
 	player.add_special(UpgradeOption.Type.VEHICLE_AMMO_BELT)
-	check_near(player.fire_rate(), GameConfig.AMMO_BELT_RATE, 0.001, "la cinta acelera las armas")
+	check_near(player.fire_rate(), GameConfig.PICKUP_FIRE_RATE * GameConfig.AMMO_BELT_RATE, 0.001, "la cinta acelera las armas, además de lo que ya acelera la camioneta")
+	player.vehicle = Vehicle.of(Vehicle.Type.MOTORCYCLE)
 	player.specials.clear()
 	player.add_special(UpgradeOption.Type.VEHICLE_STREAK)
 	player.unhurt_time = GameConfig.STREAK_TIME
@@ -174,7 +175,15 @@ func test_own_gear_of_each_vehicle() -> void:
 		player.set_movement(way)
 		player.step(FRAME)
 		game._gear.step(FRAME)
-	check(near.health < 1e6, "el derrape barre")
+	check_near(near.health, 1e6 - GameConfig.DRIFT_DAMAGE, 0.1, "el derrape barre")
+	player.add_special(UpgradeOption.Type.VEHICLE_BURNOUT)
+	near.position = player.position + Vector2(0, 110)
+	for i in 80:
+		game._gear.step(FRAME)
+	player.set_movement(Vector2.UP)
+	player.step(FRAME)
+	game._gear.step(FRAME)
+	check_near(near.health, 1e6 - GameConfig.DRIFT_DAMAGE * (1.0 + GameConfig.BURNOUT_DAMAGE), 0.1, "y con la goma quemada pega más")
 	player.specials.clear()
 	var before := near.health
 	near.position = player.position + Vector2(110, 0)

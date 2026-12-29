@@ -106,15 +106,14 @@ func _find_group() -> void:
 
 
 func _buff_allies() -> void:
+	var reach := radius * radius
+	var center := position
+	var id := get_instance_id()
 	for enemy in allies:
-		if _reaches(enemy):
+		if center.distance_squared_to(enemy.position) <= reach and enemy.alive and enemy != self:
 			enemy.apply_buff(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_DAMAGE_BONUS,
 					GameConfig.BUFFER_BUFF_DURATION)
-			enemy.buff_source = get_instance_id()
-
-
-func _reaches(enemy: Enemy) -> bool:
-	return position.distance_squared_to(enemy.position) <= radius * radius and enemy.alive and enemy != self
+			enemy.buff_source = id
 
 
 func _die() -> void:

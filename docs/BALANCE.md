@@ -4,6 +4,33 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Vehículos bien distintos (28 de diciembre de 2026)
+
+Con los números más parejos los cuatro se sentían iguales. Fede pidió que se note más la diferencia, sin perder el equilibrio.
+
+| | Blindaje | Velocidad | Gasto | Lo suyo desde el arranque |
+|---|---|---|---|---|
+| Camioneta | 120 → 115 | 208 → 205 | 1 | Nuevo: todas sus armas disparan 15 % más seguido |
+| Auto | 85 | 214 → 240 | 1,1 | Sale con el Derrape, en lugar de Motor al límite |
+| Moto | 96 → 72 | 232 → 275 | 0,7 → 0,65 | Imán, igual que antes |
+| Blindado | 150 → 195 | 196 → 172 | 1,15 → 1,25 | Aplasta, igual que antes |
+
+- **Derrape:** como ahora viene puesto, pega 35 en vez de 50 y llega a 110 en vez de 125.
+- **Goma quemada:** mejora nueva, solo del auto. El derrape pega el doble y llega 40 % más lejos.
+
+Oleada promedio del conductor normal, con 30 partidas por vehículo después del cambio. El margen es de más o menos 1,2 oleadas.
+
+| | Antes | Ahora | Pasan la oleada 10 | Ganan |
+|---|---|---|---|---|
+| Camioneta | 15,5 | 16,9 | 80 % | 13 % |
+| Auto | 14,8 | 14,8 | 63 % | 7 % |
+| Moto | 16,6 | 13,3 | 53 % | 3 % |
+| Blindado | 12,6 | 14,5 | 63 % | 7 % |
+
+Entre el mejor y el peor hay 3,6 oleadas; antes, 4. La camioneta quedó algo arriba y la moto algo abajo. **Falta medir al novato y al experto con estos números:** la simulación se cortó antes. Con los números anteriores el experto llegaba a 12 con la camioneta, 13,2 con el auto, 15,4 con la moto y 10,8 con el blindado (24 partidas cada uno).
+
+En la misma tanda se aceleraron los orbes, la bruja y los choques. Ocho partidas con las mismas semillas, antes y después de eso, salieron idénticas.
+
 ## Vehículos más parejos, y eventos y noches más suaves (28 de diciembre de 2026)
 
 Fede encontró los cuatro vehículos poco balanceados, y los eventos y la noche demasiado bruscos.

@@ -10,12 +10,18 @@ const DRIVE_TIME := 1.0 / 10.0
 const STILL_TIME := 1.0 / 4.0
 ## Qué tan rápido se corrige un reflejo (partes por segundo).
 const BLEND := 14.0
+## Lo mismo para las camionetas de los demás: más suave, porque se las mira de cerca.
+const TRUCK_BLEND := 10.0
 ## Cuánto dura el hielo o el fuego de un reflejo si no llegan noticias: más que la vuelta de un grupo entero, para
 ## que no parpadee aunque se pierda una foto.
 const EFFECT_TIME := 0.45
 ## Más lejos que esto no se corrige de a poco: salta.
 const JUMP := 260.0
 const MAX_SPEED := 700.0
+## Un zombi común no camina más rápido que esto respecto de lo suyo: lo que pase de ahí fue un empujón, y no sigue.
+const PUSHED := 1.15
+## Más lejos que esto a lo ancho o a lo alto, ni el más grande llega a tocar la camioneta.
+const NEAR_ME := 220.0
 
 var _enemies: Array[Enemy] = []
 var _points := PackedVector2Array()
@@ -27,6 +33,9 @@ var _time := -1
 ## Segundos desde la última foto.
 var _age := 0.0
 var _truck_points := PackedVector2Array()
+## El reloj de lo que se ve: frena con la partida, como el del anfitrión. Y cuánto se atrasan sus fotos.
+var _play_clock := 0.0
+var _lags := PackedFloat32Array([-1.0])
 var _drive_timer := 0.0
 var _clock := 0.0
 var _last_direction := Vector2.ZERO
@@ -70,19 +79,26 @@ func process(delta: float) -> void:
 ## Mueve los reflejos un cuadro.
 func step(delta: float) -> void:
 	_age += delta
-	# Se muestra dónde están ahora, no dónde estaban cuando salió la foto; y la corrección suave atrasa un poco más
-	var guess := minf(_age + session.link.delay(CoopSession.HOST), MAX_GUESS) + 1.0 / BLEND
+	_play_clock += delta
+	# Se muestra dónde están ahora, no dónde estaban cuando salió la foto
+	var late_by := clampf(_age + session.link.delay(CoopSession.HOST), 0.0, MAX_GUESS)
+	# La corrección suave atrasa un poco más
+	var guess := late_by + 1.0 / BLEND
+	var truck_guess := late_by + 1.0 / TRUCK_BLEND
+	var truck_blend := 1.0 - exp(-TRUCK_BLEND * delta)
 	var blend := 1.0 - exp(-BLEND * delta)
 	for truck in game.trucks:
 		if truck.player != game.player:
 			var speed := truck.player.current_speed()
-			truck.player.follow(delta, _truck_points[truck.slot] + truck.direction * speed * guess, truck.direction)
+			truck.player.follow(delta, _truck_points[truck.slot] + truck.direction * speed * truck_guess, truck.direction, truck_blend)
+	var me := game.player.position
 	for enemy in game.enemies.enemies:
 		var id := enemy.net_id
 		# Los que no vinieron en la última foto llevan más tiempo caminando
 		var late := (_time - _when[id] & 0xffff) / 1000.0
 		enemy.follow(delta, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
-		_keep_out(enemy)
+		if absf(enemy.position.x - me.x) < NEAR_ME and absf(enemy.position.y - me.y) < NEAR_ME:
+			_keep_out(enemy)
 	game.enemies.step_mirror(delta)
 
 
@@ -205,7 +221,7 @@ func _read_snapshot(packet: Packet) -> void:
 	if _time >= 0 and not Packet.is_newer(time, _time):
 		return
 	_time = time
-	_age = 0.0
+	_age = _lateness(_lags, 0, time, _play_clock)
 	var header := packet.read_byte()
 	var group := header & 3
 	if group == 0:
@@ -321,7 +337,8 @@ func _read_enemy(packet: Packet, id: int) -> void:
 		enemy = _create(id, type, is_elite, point)
 	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
 	if elapsed > 0.0 and elapsed < 1.0:
-		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(MAX_SPEED)
+		var top := MAX_SPEED if enemy.is_boss or enemy.airborne else enemy.speed * game.enemies.pace * PUSHED
+		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(top)
 	_points[id] = point
 	_when[id] = _time
 	if enemy.position.distance_to(point) > JUMP:

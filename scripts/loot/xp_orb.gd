@@ -14,7 +14,9 @@ var position: Vector2
 var value: int
 var rarity: Rarity
 
-var _attracted := false
+## Va hacia una camioneta.
+var attracted := false
+
 var _glow_phase := randf() * TAU
 
 
@@ -24,19 +26,17 @@ func _init(center: Vector2, base_value: int, orb_rarity: Rarity) -> void:
 	value = roundi(base_value * MULTIPLIERS[rarity])
 
 
-func step(delta: float, player_position: Vector2, reach: float) -> void:
-	_glow_phase += delta * 3.0
-	var distance := position.distance_squared_to(player_position)
-	_attracted = distance <= reach * reach
-	if _attracted:
-		distance = sqrt(distance)
-		var pull := 1.0 + (1.0 - distance / reach) * 2.0
-		position += position.direction_to(player_position) * GameConfig.XP_ORB_MAGNET_SPEED * pull * delta
+## Se acerca a la camioneta, que está a menos de `reach`: más rápido cuanto más cerca.
+func pull(delta: float, player_position: Vector2, reach: float) -> void:
+	attracted = true
+	var strength := 1.0 + (1.0 - sqrt(position.distance_squared_to(player_position)) / reach) * 2.0
+	position += position.direction_to(player_position) * GameConfig.XP_ORB_MAGNET_SPEED * strength * delta
 
 
-func draw_on(item: CanvasItem) -> void:
-	var glow := 0.7 + 0.3 * sin(_glow_phase)
-	if _attracted:
+## `clock` son los segundos que lleva la partida: el brillo sube y baja.
+func draw_on(item: CanvasItem, clock: float) -> void:
+	var glow := 0.7 + 0.3 * sin(_glow_phase + clock * 3.0)
+	if attracted:
 		DrawUtil.disc(item, position, RADIUS + 4.0, Color(GLOW_COLORS[rarity], 80 / 255.0 * glow))
 	DrawUtil.disc(item, position, RADIUS + 0.7, Color(GLOW_COLORS[rarity], 100 / 255.0 * glow))
 	DrawUtil.sprite(item, SPRITES[rarity], Rect2(position - Vector2(RADIUS, RADIUS), Vector2(RADIUS, RADIUS) * 2.0))

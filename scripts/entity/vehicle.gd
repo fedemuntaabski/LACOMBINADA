@@ -9,22 +9,22 @@ const REACH := 81.0
 ## Las imágenes están casi al doble de lo que se ve.
 const DRAW_SCALE := GameConfig.PLAYER_SIZE * 4.5 / 256.0
 ## Lo que marca la barra llena al elegir.
-const TOP_HEALTH := 160.0
-const TOP_SPEED := 270.0
-const TOP_RANGE := 90.0
+const TOP_HEALTH := 200.0
+const TOP_SPEED := 280.0
+const TOP_RANGE := 100.0
 
 static var ALL: Array[Vehicle] = [
-	Vehicle.new(Type.PICKUP, "CAMIONETA", "Pareja en todo", GameConfig.PLAYER_MAX_HEALTH, GameConfig.PLAYER_SPEED, 1.0,
+	Vehicle.new(Type.PICKUP, "CAMIONETA", "Dispara más seguido que nadie", GameConfig.PLAYER_MAX_HEALTH, GameConfig.PLAYER_SPEED, 1.0,
 			Vector2(GameConfig.PLAYER_WIDTH, GameConfig.PLAYER_HEIGHT), Weapon.Type.PISTOL, NO_SPECIAL,
 			[UpgradeOption.Type.VEHICLE_TOOLBOX, UpgradeOption.Type.VEHICLE_TURRET, UpgradeOption.Type.VEHICLE_AMMO_BELT], Atlas.PLAYER),
-	Vehicle.new(Type.CAR, "AUTO", "Si está por romperse, acelera", GameConfig.CAR_HEALTH, GameConfig.CAR_SPEED,
+	Vehicle.new(Type.CAR, "AUTO", "Al doblar barre lo que lo rodea", GameConfig.CAR_HEALTH, GameConfig.CAR_SPEED,
 			GameConfig.CAR_CONSUMPTION, Vector2(GameConfig.CAR_WIDTH, GameConfig.CAR_HEIGHT), Weapon.Type.LIGHT_MACHINE_GUN,
-			UpgradeOption.Type.VEHICLE_ADRENALINE, [UpgradeOption.Type.VEHICLE_NITRO, UpgradeOption.Type.VEHICLE_DRIFT], Atlas.CAR),
-	Vehicle.new(Type.MOTORCYCLE, "MOTO", "Atrae la experiencia. Difícil", GameConfig.MOTORCYCLE_HEALTH,
+			UpgradeOption.Type.VEHICLE_DRIFT, [UpgradeOption.Type.VEHICLE_NITRO, UpgradeOption.Type.VEHICLE_BURNOUT], Atlas.CAR),
+	Vehicle.new(Type.MOTORCYCLE, "MOTO", "Vuela y atrae la experiencia", GameConfig.MOTORCYCLE_HEALTH,
 			GameConfig.MOTORCYCLE_SPEED, GameConfig.MOTORCYCLE_CONSUMPTION,
 			Vector2(GameConfig.MOTORCYCLE_WIDTH, GameConfig.MOTORCYCLE_HEIGHT), Weapon.Type.SHOTGUN,
 			UpgradeOption.Type.VEHICLE_MAGNET, [UpgradeOption.Type.VEHICLE_DODGE, UpgradeOption.Type.VEHICLE_STREAK], Atlas.MOTORCYCLE),
-	Vehicle.new(Type.ARMORED, "BLINDADO", "Aplasta lo que lleva adelante", GameConfig.ARMORED_HEALTH,
+	Vehicle.new(Type.ARMORED, "BLINDADO", "Lento, pero aplasta y aguanta", GameConfig.ARMORED_HEALTH,
 			GameConfig.ARMORED_SPEED, GameConfig.ARMORED_CONSUMPTION,
 			Vector2(GameConfig.ARMORED_WIDTH, GameConfig.ARMORED_HEIGHT), Weapon.Type.GRENADE_LAUNCHER,
 			UpgradeOption.Type.VEHICLE_BUMPER, [UpgradeOption.Type.VEHICLE_BURST_ARMOR, UpgradeOption.Type.VEHICLE_BULLDOZER], Atlas.ARMORED),
@@ -45,6 +45,8 @@ var weapon: Weapon.Type
 var special: int
 ## Las mejoras que solo le salen a él.
 var own: Array[UpgradeOption.Type]
+## Cuánto más seguido disparan sus armas que las de los demás.
+var fire_rate := 1.0
 ## Su dibujo en el atlas.
 var region: Rect2
 
@@ -62,6 +64,8 @@ func _init(type_: Type, name_: String, trait_: String, health_: float, speed_: f
 	special = special_
 	own = own_
 	region = region_
+	if type == Type.PICKUP:
+		fire_rate = GameConfig.PICKUP_FIRE_RATE
 
 
 static func of(which: int) -> Vehicle:

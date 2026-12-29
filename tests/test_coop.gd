@@ -438,6 +438,14 @@ func _add_errors(errors: Array[float]) -> void:
 			errors.append(zombie.position.distance_to(originals[zombie.net_id]))
 
 
+## Lo mismo para las camionetas de los compañeros, contra dónde están en la computadora de quien las maneja.
+func _add_mate_errors(errors: Array[float]) -> void:
+	for guest in _games.slice(1):
+		for truck in guest.trucks:
+			if truck.slot != guest.my_slot:
+				errors.append(truck.player.position.distance_to(_games[truck.slot].player.position))
+
+
 ## Como queda un lugar del mapa después de viajar.
 func _rounded(points: Array[Vector2]) -> Array[Vector2]:
 	var result: Array[Vector2] = []
@@ -719,6 +727,7 @@ func test_network_is_light() -> void:
 	_wire.guest_sent = 0
 	var most := 0
 	var errors: Array[float] = []
+	var mate_errors: Array[float] = []
 	_run(5.0, _circles)
 	most = _games[1].enemies.enemies.size()
 	var per_guest := _wire.sent / 3.0 / 5.0
@@ -729,7 +738,11 @@ func test_network_is_light() -> void:
 	_run(5.0, func(slot: int, time: float) -> Vector2:
 		if slot == 0 and roundi(time / FRAME) % 15 == 0:
 			_add_errors(errors)
+			_add_mate_errors(mate_errors)
 		return _circles(slot, time))
 	errors.sort()
-	print("    reflejos: la mitad a menos de %.1f px, el 95 %% a menos de %.1f px" % [errors[errors.size() / 2], errors[errors.size() * 95 / 100]])
+	mate_errors.sort()
+	print("    reflejos: la mitad a menos de %.1f px, el 95 %% a menos de %.1f px; los compañeros, la mitad a menos de %.1f px" % [
+			errors[errors.size() / 2], errors[errors.size() * 95 / 100], mate_errors[mate_errors.size() / 2]])
 	check(errors[errors.size() * 95 / 100] < 30.0, "los invitados ven a los zombis donde están")
+	check(mate_errors[mate_errors.size() / 2] < 12.0, "y a los compañeros también: %.1f px" % mate_errors[mate_errors.size() / 2])

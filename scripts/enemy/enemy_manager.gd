@@ -68,6 +68,8 @@ var _acid_puddles: Array[AcidPuddle] = []
 var _had_ground := false
 var _met_witch := false
 var _target := Vector2.ZERO
+## Dónde están las camionetas en pie, cuando juegan varias.
+var _prey := PackedVector2Array()
 
 
 func _init() -> void:
@@ -87,13 +89,28 @@ func step(delta: float, player_position: Vector2) -> void:
 	_update_wave(delta)
 	_show_embers(delta)
 	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty()
+	var steps := delta * pace
+	_prey.clear()
+	if players.size() > 1:
+		for player in players:
+			if player.alive:
+				_prey.append(player.position)
 	for enemy in enemies:
 		if enemy.timers_running:
 			enemy.update_buff(delta)
+		var target := player_position
 		if enemy.errand != Vector2.INF:
-			enemy.step(delta * pace, enemy.errand)
-		else:
-			enemy.step(delta * pace, player_position if players.size() < 2 else _target_for(enemy))
+			target = enemy.errand
+		elif not _prey.is_empty():
+			# La camioneta en pie más cercana, sin llamar a Player.closest cientos de veces por cuadro
+			var place := enemy.position
+			var best := INF
+			for prey in _prey:
+				var gap := place.distance_squared_to(prey)
+				if gap < best:
+					best = gap
+					target = prey
+		enemy.step(steps, target)
 		has_ground = has_ground or enemy.marks_ground
 	for enemy in _pending:
 		add_enemy(enemy)
@@ -365,11 +382,6 @@ func _gap(point: Vector2) -> float:
 	return point.distance_squared_to(player.position if player != null else _target)
 
 
-func _target_for(enemy: Enemy) -> Vector2:
-	var player := Player.closest(players, enemy.position)
-	return player.position if player != null else _target
-
-
 func create(type: Enemy.Type, corner: Vector2) -> Enemy:
 	var scales := Vector3(pow(GameConfig.WAVE_HEALTH_SCALING * wave_toughness, current_wave - 1),
 			pow(GameConfig.WAVE_SPEED_SCALING, current_wave - 1),
@@ -401,6 +413,9 @@ func _check_player_contact() -> void:
 
 func _check_contact(player: Player) -> void:
 	var center := player.position
+	var half := player.half_hitbox
+	# Para mirar a cada zombi como si la camioneta estuviera derecha: girar punto por punto cuesta mucho más
+	var straighten := Transform2D(-player.rotation, Vector2.ZERO)
 	var has_bumper := player.is_moving() and player.has_special(UpgradeOption.Type.VEHICLE_BUMPER)
 	for enemy in enemies:
 		var radius := enemy.size / 2.0
@@ -408,7 +423,10 @@ func _check_contact(player: Player) -> void:
 		var reach := Player.REACH + radius
 		if center.distance_squared_to(enemy.position) > reach * reach:
 			continue
-		if not enemy.alive or enemy.airborne or not player.collides_with_circle(enemy.position, radius):
+		if not enemy.alive or enemy.airborne:
+			continue
+		var local := straighten * (enemy.position - center)
+		if local.distance_squared_to(local.clamp(-half, half)) > radius * radius:
 			continue
 		if enemy.can_damage():
 			var hit := enemy.contact_damage()

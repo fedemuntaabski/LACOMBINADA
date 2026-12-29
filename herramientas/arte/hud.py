@@ -195,6 +195,8 @@ PROPIAS = (
     ("LL            ", "LG      YYY   ", "LG     YBBY   ", "LG     YBBYYY ", "LGgggggYYYYYYO", "LG   YYYYYYYYO", "LGgggYYYYYYYYO", "LG    kkkkkk  ", "LG   kGkGkGkk ", "LL    kkkkkk  "),
     # Puesta a punto
     ("     VVVV     ", "     VWWV     ", "     VWWV     ", " VVVVVWWVVVVV ", " VWWWWWWWWWWV ", " VWWWWWWWWWWv ", " VVVVVWWVVVVv ", "     VWWv     ", "     VWWv     ", "     vvvv     "),
+    # Auto: goma quemada, una rueda que echa fuego
+    ("  R      R    ", "  RR  R RR    ", " ROR ROROR R  ", " ROOROYYOORR  ", " RkkkkkkkOOR  ", " kkkggggkkkR  ", " kkgGLLGgkk   ", " kkgLWWLgkk S ", " kkgGLLGgkkS S", " kkkggggkkk S ", "  kkkkkkkk S S", "   kkkkkk     "),
 )
 # En el orden de Weapon.Type
 ESPECIALES = (

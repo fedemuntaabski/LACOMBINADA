@@ -140,7 +140,12 @@ func step(delta: float, player_position: Vector2) -> void:
 	if distance > 1.0:
 		way += _flank * distance
 		position = (position + way.limit_length(speed * delta)).clamp(_low_limit, _high_limit)
-		_animate_walk(way, speed * delta)
+		# Lo mismo que hace _animate_walk, que solo hace falta cuando cambia el cuadro
+		var progress := _step_progress + speed * delta / figure.stride
+		if int(progress * Figure.FRAMES) == _frame:
+			_step_progress = progress
+		else:
+			_animate_walk(way, speed * delta)
 
 
 func take_damage(amount: float) -> void:
@@ -191,6 +196,10 @@ func hit_from(amount: float, _way: Vector2, _pierces := false) -> bool:
 
 
 func apply_buff(speed_bonus: float, damage_bonus: float, duration: float) -> void:
+	# La bruja lo renueva varias veces por segundo: si ya lo tenía, solo dura más
+	if _buff_timer > 0.0 and _speed_boost == 1.0 + speed_bonus and _damage_boost == 1.0 + damage_bonus:
+		_buff_timer = duration
+		return
 	_speed_boost = 1.0 + speed_bonus
 	_refresh_speed()
 	_damage_boost = 1.0 + damage_bonus
@@ -347,7 +356,12 @@ func follow(_delta: float, target: Vector2, blend: float) -> void:
 	var way := target - position
 	position += way * blend
 	if alive:
-		_animate_walk(_facing(way), way.length() * blend)
+		var advance := way.length() * blend
+		var progress := _step_progress + advance / figure.stride
+		if int(progress * Figure.FRAMES) == _frame:
+			_step_progress = progress
+		else:
+			_animate_walk(_facing(way), advance)
 
 
 ## Hacia dónde mira un reflejo que se mueve hacia `way`.

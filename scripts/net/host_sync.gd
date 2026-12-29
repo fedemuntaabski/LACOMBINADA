@@ -7,6 +7,8 @@ extends GameSync
 ## una sola vez (un orbe, una mejora) va por el canal que no pierde nada.
 
 const SNAPSHOT_TIME := 1.0 / 15.0
+## Si alguna camioneta dobla, la foto sale antes: es lo que más se nota. Nunca más seguido que esto.
+const TURN_TIME := 1.0 / 30.0
 ## Más cerca que esto de una camioneta, a lo ancho y a lo alto, un zombi viaja en todas las fotos.
 const NEAR := 280.0
 ## En cuántas fotos seguidas se avisa que un zombi murió, por si alguna se pierde.
@@ -41,10 +43,16 @@ var _missing: Array[int] = []
 var _wait := 0.0
 var _choice_time := 0.0
 var _is_over := false
+## Alguna camioneta cambió de dirección desde la última foto, y hacia dónde iba cada una.
+var _has_turned := false
+var _directions := PackedVector2Array()
 ## De cada invitado, por lugar: dónde dijo que estaba, hace cuánto, y la hora de su mensaje (-1: ninguno).
 var _points := PackedVector2Array()
 var _ages := PackedFloat32Array()
 var _times := PackedInt32Array()
+## Cuánto se atrasan los avisos de cada uno, y el reloj para medirlo: corre siempre, como el de los invitados.
+var _lags := PackedFloat32Array()
+var _real_clock := 0.0
 
 
 func _init(game_: Game, session_: CoopSession) -> void:
@@ -52,9 +60,12 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_by_id.resize(MAX_ID + 1)
 	_gone.resize(MAX_ID + 1)
 	_points.resize(CoopSession.MAX_CREW)
+	_directions.resize(CoopSession.MAX_CREW)
 	_ages.resize(CoopSession.MAX_CREW)
 	_times.resize(CoopSession.MAX_CREW)
 	_times.fill(-1)
+	_lags.resize(CoopSession.MAX_CREW)
+	_lags.fill(-1.0)
 	_missing.assign(session.crew.filter(func(who: int) -> bool: return who != CoopSession.HOST))
 	for truck in game.trucks:
 		_points[truck.slot] = truck.player.position
@@ -81,6 +92,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 
 
 func process(delta: float) -> void:
+	_real_clock += delta
 	if game.waiting:
 		_wait += delta
 		if _missing.is_empty() or _wait > READY_WAIT:
@@ -107,7 +119,7 @@ func drive(delta: float) -> void:
 		_ages[truck.slot] += delta
 		if _ages[truck.slot] > SILENCE:
 			truck.direction = Vector2.ZERO
-		var guess := minf(_ages[truck.slot] + session.link.delay(truck.slot), MAX_GUESS)
+		var guess := clampf(_ages[truck.slot] + session.link.delay(truck.slot), 0.0, MAX_GUESS)
 		truck.player.follow(delta, _points[truck.slot] + truck.direction.normalized() * truck.player.current_speed() * guess, truck.direction)
 
 
@@ -115,8 +127,14 @@ func drive(delta: float) -> void:
 func after_step(delta: float) -> void:
 	_clock += delta
 	_snapshot_timer += delta
-	if _snapshot_timer >= SNAPSHOT_TIME:
-		_snapshot_timer = fmod(_snapshot_timer, SNAPSHOT_TIME)
+	for truck in game.trucks:
+		var direction := game.player_direction if truck.slot == CoopSession.HOST else truck.direction
+		if direction != _directions[truck.slot]:
+			_directions[truck.slot] = direction
+			_has_turned = true
+	if _snapshot_timer >= SNAPSHOT_TIME or _has_turned and _snapshot_timer >= TURN_TIME:
+		_snapshot_timer = 0.0 if _has_turned else fmod(_snapshot_timer, SNAPSHOT_TIME)
+		_has_turned = false
 		_send_snapshot()
 
 
@@ -139,7 +157,7 @@ func receive(from: int, type: CoopSession.Message, packet: Packet) -> void:
 				return
 			_times[from] = time
 			_points[from] = Player.clamped_to_world(point)
-			_ages[from] = 0.0
+			_ages[from] = _lateness(_lags, from, time, _real_clock)
 			truck.direction = direction
 
 

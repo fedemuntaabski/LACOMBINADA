@@ -11,6 +11,7 @@ enum Type {
 	VEHICLE_TOOLBOX, VEHICLE_TURRET, VEHICLE_AMMO_BELT, VEHICLE_NITRO, VEHICLE_DRIFT, VEHICLE_DODGE, VEHICLE_STREAK,
 	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
 	VEHICLE_BOTH,
+	VEHICLE_BURNOUT,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -23,13 +24,14 @@ const VEHICLE_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de blindaje disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
 	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "Gastás la mitad de combustible"],
 }
-## Las que le salen a un solo vehículo (Vehicle.own).
+## Las que le salen a un solo vehículo (Vehicle.own). El derrape no sale: el auto ya lo trae puesto.
 const OWN_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_TOOLBOX: ["Taller a bordo", "El blindaje se va arreglando solo mientras andás"],
 	Type.VEHICLE_TURRET: ["Torreta en la caja", "Podés llevar un arma más que cualquier otro"],
 	Type.VEHICLE_AMMO_BELT: ["Cinta de munición", "Todas las armas disparan un %d %% más rápido" % ((GameConfig.AMMO_BELT_RATE - 1.0) * 100.0 + 0.5)],
 	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión en el que nada te lastima" % GameConfig.NITRO_COOLDOWN],
 	Type.VEHICLE_DRIFT: ["Derrape", "Al doblar barrés a los zombis que tenés cerca"],
+	Type.VEHICLE_BURNOUT: ["Goma quemada", "El derrape pega el doble y llega más lejos"],
 	Type.VEHICLE_DODGE: ["Esquive", "El %d %% de los golpes pasa de largo" % (GameConfig.DODGE_CHANCE * 100.0 + 0.5)],
 	Type.VEHICLE_STREAK: ["Racha", "Mientras no te peguen disparás cada vez más rápido"],
 	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan, el blindaje revienta hacia afuera"],

@@ -194,6 +194,7 @@ Fuentes: [Using MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/perform
 | **Snapshot** / **tick rate** | Una foto de dónde está todo / cuántas se mandan por segundo | 15 por segundo, de 5 o 6 bytes por zombi |
 | **Client-side prediction** | Mover lo propio en el acto, sin esperar la respuesta | La camioneta de cada uno. El anfitrión controla que no vaya más rápido de lo posible |
 | **Dead reckoning** / **interpolation** | Suponer que lo demás sigue como venía / corregirlo de a poco | Los zombis de los invitados, `scripts/net/guest_sync.gd` |
+| **Jitter** | Los mensajes no tardan todos lo mismo en llegar | `GameSync._lateness`: compara la hora de salida con la de llegada, y el que se demoró no hace saltar nada |
 | **Difficulty scaling** | Que la dificultad suba con la cantidad de jugadores | Los valores `COOP_...`, y la arena, que crece (`scripts/world/arena.gd`) |
 | **Revive** | Levantar a un compañero caído | Quedándose cerca cuatro segundos |
 

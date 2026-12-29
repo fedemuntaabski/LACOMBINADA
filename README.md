@@ -8,7 +8,7 @@ Juego de supervivencia para el navegador. Manejás una camioneta, un auto, una m
 
 Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.com/fedemuntaabski/ATROPELLALO), la versión original en Java.
 
-- **Cuatro vehículos** para elegir: cambian el blindaje, la velocidad, lo que gastan y el arma con la que salen.
+- **Cuatro vehículos** para elegir, con números y arma distintos, y algo propio desde el arranque: la camioneta dispara más seguido, el auto barre lo que lo rodea al doblar, la moto vuela y atrae la experiencia, y el blindado es lento, pero aplasta y aguanta.
 - **Ocho armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas, francotirador, lanzasierras y minas de chatarra.
 - **Evoluciones.** Cada arma tiene una mejora especial, que aparece seguro. Con ella, al llegar al nivel 10 se convierte en otra cosa y ya no sube más.
 - **Ocho tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes. El blindado avanza detrás de un escudo: hay que rodearlo o romperlo. La bruja hace más rápidos y fuertes a los que están en su círculo, y un hilo de luz muestra a cuáles.
@@ -132,7 +132,7 @@ Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
 
 Con los eventos, los mini jefes y los jefes nuevos, que son posteriores a esa tabla, jugando sigue en 0,7 ms. Con 100 zombis y 4 armas sube a 3,3 ms, y el 99 % de los cuadros tarda menos de 5,8 ms.
 
-En equipo, a cada invitado le llegan entre 1 y 2 KB por segundo al empezar, y 6 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado. Los zombis cercanos se actualizan quince veces por segundo y los lejanos, cinco.
+En equipo, a cada invitado le llegan entre 1 y 2 KB por segundo al empezar, y 6 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado. Los zombis cercanos se actualizan quince veces por segundo y los lejanos, cinco; si una camioneta dobla, el aviso sale antes. Un compañero se ve a unos 5 píxeles de donde está de verdad.
 
 `web/motor.zip` es Godot compilado solo con lo que usa el juego. Si hace falta una clase que no trae, `exportar.py` avisa cuál es. Lleva además unos cambios propios, que están en `web/motor.patch`. Cómo recompilarlo está explicado en `web/motor.py`.
 

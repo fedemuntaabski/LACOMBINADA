@@ -18,6 +18,13 @@ const GROUPS := 3
 const MAX_LISTED := 11
 const GROUP_MASK_BYTES := 11
 
+## Qué parte de la demora habitual se actualiza con cada mensaje, y cuándo la diferencia es tanta que se empieza de nuevo
+## (la partida estuvo frenada).
+const LAG_BLEND := 0.08
+const LAG_JUMP := 250.0
+## Lo que falta del reloj de 16 bits hasta dar la vuelta.
+const CLOCK_TURN := 65536.0
+
 var game: Game
 var session: CoopSession
 
@@ -53,6 +60,19 @@ func on_picked(_slot: int, _option: UpgradeOption) -> void:
 ## Ya eligieron todos.
 func on_resumed() -> void:
 	pass
+
+
+## Los mensajes no tardan todos lo mismo. Compara la hora en que salió uno con la hora en que llegó y devuelve
+## cuántos segundos más viejo que lo habitual es: sin esto, el que se demora hace saltar lo que muestra.
+## `usual` es la diferencia habitual entre los dos relojes, y queda en `lags[slot]`.
+func _lateness(lags: PackedFloat32Array, slot: int, sent: int, now: float) -> float:
+	var gap := fposmod(now * 1000.0 - sent, CLOCK_TURN)
+	var off := wrapf(gap - lags[slot], -CLOCK_TURN / 2.0, CLOCK_TURN / 2.0)
+	if lags[slot] < 0.0 or absf(off) > LAG_JUMP:
+		lags[slot] = gap
+		return 0.0
+	lags[slot] = fposmod(lags[slot] + off * LAG_BLEND, CLOCK_TURN)
+	return off / 1000.0
 
 
 func _message(type: CoopSession.Message) -> Packet:
