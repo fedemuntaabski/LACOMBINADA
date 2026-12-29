@@ -486,6 +486,80 @@ func test_summoner_travels() -> void:
 	check_equal(_games[1].enemies.enemies.size(), 2 + GameConfig.SUMMONER_MAX_BROOD, "se ven las crías")
 
 
+## La mayor viaja como la bruja mini jefe con otra marca: no se tienen que confundir, ni perder lo que trae.
+func test_great_summoner_travels() -> void:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	for game in _games:
+		for truck in game.trucks:
+			truck.weapons.weapons.clear()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	manager.current_wave = 14
+	var place := _games[0].player.position
+	var great: SummonerZombie = manager.create(Enemy.Type.SUMMONER, place + Vector2(400, 0))
+	great.mutate()
+	var elite := manager.create_elite(Enemy.Type.BUFFER, place + Vector2(-400, 0))
+	var common := manager.create(Enemy.Type.BUFFER, place + Vector2(0, 300))
+	for enemy: Enemy in [great, elite, common]:
+		manager.add_enemy(enemy)
+	var full := 0
+	var empty := 0
+	for i in 100:
+		_run(0.1)
+		if i == 30:
+			for enemy: Enemy in [great, elite, common]:
+				enemy.health *= 0.5
+		var mirror := _mirror_of(great)
+		check(mirror == null or (mirror is SummonerZombie and mirror.is_variant and not mirror.is_elite), "es la mayor")
+		if mirror is SummonerZombie:
+			full += int(mirror._charge > GameConfig.GREAT_SUMMONER_TIME * 0.9)
+			empty += int(mirror._charge < GameConfig.GREAT_SUMMONER_TIME * 0.2 and i > 10)
+	_wire.loss = 0.0
+	_run(1.0)
+	var mirror := _mirror_of(great)
+	check(mirror != null and mirror.size == great.size and mirror.skin == great.skin and mirror.brood == great.brood, "llega, y se ve igual")
+	check_near(mirror.health / mirror.max_health, great.health / great.max_health, 0.02, "con su vida")
+	check(_mirror_of(elite) is BufferZombie and _mirror_of(elite).is_elite, "la bruja mini jefe sigue siendo ella")
+	check(_mirror_of(common) is BufferZombie and not _mirror_of(common).is_elite, "y la común también")
+	check(full > 0 and empty > 0, "el círculo se carga y vuelve a empezar con cada tanda")
+	check_equal(_games[1].enemies.enemies.size(), 3 + GameConfig.GREAT_SUMMONER_MAX_BROOD, "se ven los que trajo")
+	for enemy in manager.enemies:
+		var twin := _mirror_of(enemy)
+		check(twin != null and twin.type == enemy.type, "%s: del mismo tipo" % Enemy.NAMES[enemy.type])
+		if enemy is ArmoredZombie and twin is ArmoredZombie:
+			check_equal(twin.shield_level, enemy.shield_level, "con el mismo escudo")
+	great.take_damage(1e9)
+	_run(1.0)
+	check_equal(_games[1].enemies._count_alive(Enemy.Type.SUMMONER), 0, "al morir se va")
+
+
+## La muralla y los escupidores de la estampida, con mensajes perdidos.
+func test_swarms_travel() -> void:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	for game in _games:
+		for truck in game.trucks:
+			truck.weapons.weapons.clear()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	for kind: EventManager.Kind in [EventManager.Kind.SHIELDS, EventManager.Kind.STAMPEDE]:
+		manager.clear_all()
+		manager.current_wave = 12
+		_run(1.0)
+		_games[0].events.start(kind)
+		_run(1.0)
+		check_equal(_games[1].events.current, kind, "el invitado ve cuál es")
+		_run(GameConfig.EVENT_SHIELDS_GAP * GameConfig.EVENT_SHIELDS_GROUPS)
+		var type := Enemy.Type.ARMORED if kind == EventManager.Kind.SHIELDS else Enemy.Type.SPITTER
+		check(manager._count_alive(type) > 0, "llegaron")
+		check(absi(_games[1].enemies._count_alive(type) - manager._count_alive(type)) <= 1, "%s: %d y %d" % [Enemy.NAMES[type],
+				_games[1].enemies._count_alive(type), manager._count_alive(type)])
+
+
 func test_leaps_travel() -> void:
 	_connect_crew(2)
 	_run(1.5)

@@ -86,7 +86,7 @@ def _por_vehiculo(partidas):
         for n, l in sorted(juntos.items(), key=lambda x: VEHICULOS.index(x[0]))}
 
 
-EVENTOS = ("Furia", "Acelerado", "Tormenta", "Estampida", "Suministros", "Cacería")
+EVENTOS = ("Furia", "Acelerado", "Tormenta", "Estampida", "Suministros", "Cacería", "Muralla")
 
 
 def _por_evento(partidas):

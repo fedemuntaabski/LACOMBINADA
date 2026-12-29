@@ -16,10 +16,10 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "muralla": _shields, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
-		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
+		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "invocadora_mayor": _great_summoner, "brujas": _coven, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
 		"minijefe_corre": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 74), "minijefe_escupe": _elite_strikes.bind(Enemy.Type.BROOD_CARRIER, Vector2(340, -90), 54),
 		"minijefe_maldice": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 50), "minijefe_revienta": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 73),
 		"minijefe_salta": _elite_strikes.bind(Enemy.Type.LEAPER, Vector2(170, 60), 95), "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
@@ -201,6 +201,20 @@ func _stampede() -> Game:
 	for i in 21:
 		game.player.health = game.player.max_health
 		_run(game, 20, Vector2.LEFT.rotated(i * 0.5))
+	return game
+
+
+## Con las dos primeras filas ya adentro.
+func _shields() -> Game:
+	var game := _game(NOON, 12)
+	game.weapons.weapons.clear()
+	for i in 10:
+		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW][i % 2], CENTER + Vector2.from_angle(i * 2.4) * (240.0 + i * 20.0), 900.0)
+	game.events.start(EventManager.Kind.SHIELDS)
+	_run(game, 480)
+	game.hud._announced_wave = 12
+	game.hud.announce(EventManager.NAMES[EventManager.Kind.SHIELDS], EventManager.DETAILS[EventManager.Kind.SHIELDS])
+	game.hud._banner_left = 3.0
 	return game
 
 
@@ -418,6 +432,36 @@ func _summoner() -> Game:
 	game.hud._announced_wave = 8
 	game.hud.announce("¡UNA INVOCADORA!", "Llama crías sin parar y se esconde atrás de la horda: buscala y matala")
 	game.hud._banner_left = 3.0
+	return game
+
+
+## La mayor por traer otra tanda, con los de las anteriores, y una común para comparar.
+func _great_summoner() -> Game:
+	var game := _game(NOON, 14)
+	game.weapons.weapons.clear()
+	var great := game.enemies.create(Enemy.Type.SUMMONER, CENTER)
+	great.mutate()
+	great.position = CENTER + Vector2(330, -40)
+	game.enemies.add_enemy(great)
+	_add(game, Enemy.Type.SUMMONER, CENTER + Vector2(-400, -60))
+	_run(game, 700)
+	game.hud._announced_wave = 14
+	game.hud.announce("¡UNA INVOCADORA MAYOR!", "Llama zombis con escudo y de los que escupen: buscala y matala")
+	game.hud._banner_left = 3.0
+	return game
+
+
+## Cuatro brujas que nacieron juntas, cada una ya por su lado, con la horda alrededor.
+func _coven() -> Game:
+	var game := _game(NOON, 12)
+	game.weapons.weapons.clear()
+	for i in 4:
+		_add(game, Enemy.Type.BUFFER, CENTER + Vector2(420 + i * 12, i * 12))
+	for i in 30:
+		var zombie := _add(game, [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.SPITTER][i % 3], CENTER + Vector2.from_angle(i * 2.4) * (150.0 + i * 7.0))
+		zombie.errand = zombie.position
+	_run(game, 720)
+	game.hud._announced_wave = 12
 	return game
 
 

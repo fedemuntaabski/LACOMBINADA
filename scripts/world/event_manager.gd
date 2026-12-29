@@ -13,12 +13,12 @@ signal strike_warned(kind: Strike, place: Vector2, delay: float)
 ## Terminó la cacería: cayó el mini jefe (`caught`) o se enojó.
 signal hunt_ended(caught: bool)
 
-enum Kind { FRENZY, RUSH, STORM, STAMPEDE, SUPPLIES, HUNT }
+enum Kind { FRENZY, RUSH, STORM, STAMPEDE, SUPPLIES, HUNT, SHIELDS }
 enum Boon { XP, FUEL }
 enum Strike { LIGHTNING, BOMB }
 const NONE := -1
 
-const NAMES: Array[String] = ["FURIA", "TODO ACELERADO", "TORMENTA ELÉCTRICA", "ESTAMPIDA", "CAEN SUMINISTROS", "CACERÍA"]
+const NAMES: Array[String] = ["FURIA", "TODO ACELERADO", "TORMENTA ELÉCTRICA", "ESTAMPIDA", "CAEN SUMINISTROS", "CACERÍA", "MURALLA"]
 const DETAILS: Array[String] = [
 	"Tus armas pegan %d %% más, y los zombis %d %% más" % [roundi((GameConfig.EVENT_FRENZY_WEAPONS - 1.0) * 100.0), roundi((GameConfig.EVENT_FRENZY_DAMAGE - 1.0) * 100.0)],
 	"Vos y tus armas van %d %% más rápido, y los zombis %d %%" % [roundi((GameConfig.EVENT_RUSH_TRUCK - 1.0) * 100.0), roundi((GameConfig.EVENT_RUSH_SPEED - 1.0) * 100.0)],
@@ -26,7 +26,10 @@ const DETAILS: Array[String] = [
 	"Un enjambre por todos lados: dejan %d %% más de experiencia" % roundi((GameConfig.EVENT_STAMPEDE_XP - 1.0) * 100.0),
 	"Hay chatarra para reparar, pero la cuidan: seguí la flecha",
 	"Un mini jefe te busca: si cae a tiempo deja chatarra, si no se enoja",
+	"Vienen en fila y con escudo: rodealos y pegales de atrás",
 ]
+## Desde qué oleada puede venir cada uno.
+const MIN_WAVES: Array[int] = [0, 0, 0, 0, 0, GameConfig.EVENT_HUNT_MIN_WAVE, GameConfig.EVENT_SHIELDS_MIN_WAVE]
 const BOON_NAMES: Array[String] = ["Más experiencia", "Gastás menos nafta"]
 ## Lo que tiene en contra cualquier noche.
 const NIGHT_DRAWBACK := "Los zombis pegan %d %% más" % roundi((GameConfig.NIGHT_ZOMBIE_DAMAGE - 1.0) * 100.0)
@@ -64,7 +67,7 @@ var _wait := GameConfig.EVENT_FIRST_WAIT
 var _last := NONE
 var _is_night := false
 var _storm_timer := 0.0
-## Las tandas de la estampida que faltan llegar, y cuánto falta para la próxima.
+## Las tandas de la estampida o la muralla que faltan llegar, y cuánto falta para la próxima.
 var _groups_left := 0
 var _group_timer := 0.0
 ## Lo que está por caer: lugar (x, y), segundos que faltan (z) y qué es (w).
@@ -99,8 +102,8 @@ func step(delta: float, is_night: bool) -> void:
 		if _storm_timer <= 0.0:
 			_storm_timer = GameConfig.EVENT_STORM_INTERVAL
 			_warn_lightning()
-	elif current == Kind.STAMPEDE:
-		_step_stampede(delta)
+	elif current == Kind.STAMPEDE or current == Kind.SHIELDS:
+		_step_swarm(delta)
 	elif current == NONE:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -114,10 +117,10 @@ func start(kind: Kind) -> void:
 	begin(kind, _pick_place() if kind == Kind.SUPPLIES else where)
 	_prey = prey
 	_has_prey = prey != null
-	if kind == Kind.STAMPEDE:
-		_groups_left = GameConfig.EVENT_STAMPEDE_GROUPS
+	if kind == Kind.STAMPEDE or kind == Kind.SHIELDS:
+		_groups_left = GameConfig.EVENT_STAMPEDE_GROUPS if kind == Kind.STAMPEDE else GameConfig.EVENT_SHIELDS_GROUPS
 		_group_timer = 0.0
-		_step_stampede(0.0)
+		_step_swarm(0.0)
 	elif kind == Kind.SUPPLIES and loot != null:
 		for i in GameConfig.EVENT_SUPPLIES:
 			loot.add_item(LootManager.Kind.SCRAP, place + Vector2.from_angle(i * TAU / GameConfig.EVENT_SUPPLIES) * SUPPLY_GAP)
@@ -209,13 +212,20 @@ func has_prey() -> bool:
 	return current == Kind.HUNT and _has_prey
 
 
-func _step_stampede(delta: float) -> void:
+func _step_swarm(delta: float) -> void:
 	_group_timer -= delta
 	if _groups_left == 0 or _group_timer > 0.0 or enemies == null:
 		return
+	var waves := maxi(0, enemies.current_wave - 1)
+	if current == Kind.STAMPEDE:
+		_group_timer = GameConfig.EVENT_STAMPEDE_GAP
+		enemies.send_stampede(int(GameConfig.EVENT_STAMPEDE_COUNT + GameConfig.EVENT_STAMPEDE_PER_WAVE * waves))
+	elif enemies.send_shields(int(GameConfig.EVENT_SHIELDS_COUNT + GameConfig.EVENT_SHIELDS_PER_WAVE * waves)):
+		_group_timer = GameConfig.EVENT_SHIELDS_GAP
+	else:
+		# Con el mapa lleno, la tanda espera a que haya lugar
+		return
 	_groups_left -= 1
-	_group_timer = GameConfig.EVENT_STAMPEDE_GAP
-	enemies.send_stampede(int(GameConfig.EVENT_STAMPEDE_COUNT + GameConfig.EVENT_STAMPEDE_PER_WAVE * maxi(0, enemies.current_wave - 1)))
 
 
 func _step_hunt() -> void:
@@ -257,12 +267,20 @@ func _follow_prey() -> void:
 
 
 func _pick() -> Kind:
-	# La cacería es la última: antes de su oleada queda afuera del sorteo
-	var count: int = Kind.size() if enemies != null and enemies.current_wave >= GameConfig.EVENT_HUNT_MIN_WAVE else Kind.HUNT
-	var kind := _random.randi_range(0, count - 1)
-	if kind == _last:
-		kind = (kind + 1) % count
-	return kind as Kind
+	var count := 0
+	for kind in Kind.size():
+		count += int(_can_come(kind))
+	var left := _random.randi_range(1, count)
+	for kind in Kind.size():
+		left -= int(_can_come(kind))
+		if left == 0:
+			return kind as Kind
+	return Kind.FRENZY
+
+
+## Si entra en el sorteo: que le toque por la oleada y no sea el que acaba de pasar.
+func _can_come(kind: int) -> bool:
+	return kind != _last and MIN_WAVES[kind] <= (enemies.current_wave if enemies != null else 0)
 
 
 func _pick_place() -> Vector2:
