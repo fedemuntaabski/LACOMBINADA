@@ -100,7 +100,7 @@ Entre el mejor y el peor, el conductor normal pasó de 5,6 oleadas de diferencia
 - **Bruja:** a los heridos de su círculo les cura 2 % de la vida máxima por segundo (`BUFFER_HEAL`). Ni a ella misma ni a los jefes.
 - **Mini jefes:** 4,8 veces la vida (antes 4) y 18 % más veloces (antes 15 %). Se les ve siempre la barra y tienen un aro en el piso. El blindado golpea alrededor al rompérsele el escudo (la mitad de su golpe), la bruja cura el doble, y el portador al morir y el saltador al caer dejan un charco de ácido.
 - **Variantes:** el 15 % de los rápidos, lentos y explosivos sale distinto (`VARIANT_CHANCE`) y deja 30 % más de experiencia. Rabioso, desde la oleada 4: 15 % más veloz y con el 60 % de la vida; más veloz alcanzaría a las camionetas sin mejoras mucho antes de la 20. Tóxico, desde la 6: deja un charco al explotar. Coloso, desde la 7: 1,8 veces la vida y 35 % más grande.
-- **Falta medir** cuánto cambia todo esto la oleada promedio.
+- **Resultado:** con 40 partidas del conductor normal, mezclando vehículos, la oleada promedio cambió -0,1 (entre -1,4 y +1,1): no se nota la diferencia. Falta medirlo con el novato, el experto y en equipo.
 
 ## Jefes que cambian, mini jefes, eventos y un solo surtidor (28 de diciembre de 2026)
 
