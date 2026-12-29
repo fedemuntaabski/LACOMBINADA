@@ -83,8 +83,8 @@ const ARMORED_HEIGHT := 142
 
 ## Cuántos surtidores hay a la vez jugando solo
 const STATION_COUNT := 1
-## Cada cuántas camionetas se suma otro surtidor (2 = de a dos y de a tres hay uno más, y de a cuatro dos más)
-const STATION_TRUCKS_PER_EXTRA := 2
+## Cuántos hay jugando en equipo, sean dos, tres o cuatro
+const COOP_STATION_COUNT := 3
 ## A qué distancia se lo arma y carga (píxeles)
 const STATION_REACH := 135.0
 ## Segundos que hay que quedarse cerca para ponerlo en marcha
@@ -1166,7 +1166,7 @@ const MISSION_ZONE_MARGIN := 230.0
 const MISSION_ZONE_NEAR := 350.0
 ## Lo más lejos de la camioneta que aparece la zona en píxeles
 const MISSION_ZONE_FAR := 900.0
-## Cuánto más se pide por cada compañero (0.6 = 60 % más)
+## Cuánto más se pide por cada compañero en las misiones de matar y de juntar (0.6 = 60 % más). Las de tiempo no cambian
 const MISSION_CREW_GROWTH := 0.6
 ## Premio de experiencia, como parte de un nivel entero (0.35 = 35 %)
 const MISSION_XP_SHARE := 0.35

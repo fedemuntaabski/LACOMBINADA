@@ -50,7 +50,7 @@ func _init() -> void:
 
 ## Cuántos surtidores hay a la vez, según cuántos juegan.
 static func station_count() -> int:
-	return GameConfig.STATION_COUNT + Arena.crew / GameConfig.STATION_TRUCKS_PER_EXTRA
+	return GameConfig.COOP_STATION_COUNT if Arena.crew > 1 else GameConfig.STATION_COUNT
 
 
 func step(delta: float) -> void:

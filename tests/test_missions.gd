@@ -37,6 +37,19 @@ func test_never_repeats_kind() -> void:
 	check_equal(_results.size(), 60, "misiones terminadas")
 
 
+## En equipo se pide matar y juntar más, pero nunca quedarse más tiempo.
+func test_crew_only_raises_counts() -> void:
+	var manager := _create()
+	var alone: Array[float] = []
+	for kind: Mission.Kind in Mission.Kind.values():
+		alone.append(manager._goal_for(kind))
+	for x: float in [500.0, 700.0]:
+		manager.players.append(create_player(Vector2(x, 500)))
+	for kind: Mission.Kind in Mission.Kind.values():
+		var counts := kind in [Mission.Kind.KILLS, Mission.Kind.HUNT, Mission.Kind.COLLECT]
+		check(manager._goal_for(kind) > alone[kind] if counts else manager._goal_for(kind) == alone[kind], "la misión %d de a dos" % kind)
+
+
 func test_heavies_wait_for_their_wave() -> void:
 	var manager := _create()
 	for i in 60:
