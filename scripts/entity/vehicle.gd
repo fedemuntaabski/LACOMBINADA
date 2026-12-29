@@ -29,7 +29,7 @@ static var ALL: Array[Vehicle] = [
 			Vector2(GameConfig.MOTORCYCLE_WIDTH, GameConfig.MOTORCYCLE_HEIGHT), Weapon.Type.SHOTGUN,
 			UpgradeOption.Type.VEHICLE_MAGNET,
 			[UpgradeOption.Type.VEHICLE_DODGE, UpgradeOption.Type.VEHICLE_STREAK, UpgradeOption.Type.VEHICLE_CHAINS], Atlas.MOTORCYCLE),
-	Vehicle.new(Type.ARMORED, "BLINDADO", "Aguanta de todo, pero va y tira lento", GameConfig.ARMORED_HEALTH,
+	Vehicle.new(Type.ARMORED, "BLINDADO", "Aguanta de todo, pero va lento", GameConfig.ARMORED_HEALTH,
 			GameConfig.ARMORED_ARMOR, GameConfig.ARMORED_SPEED, GameConfig.ARMORED_FUEL, GameConfig.ARMORED_CONSUMPTION,
 			Vector2(GameConfig.ARMORED_WIDTH, GameConfig.ARMORED_HEIGHT), Weapon.Type.FLAMETHROWER,
 			UpgradeOption.Type.VEHICLE_BUMPER,
@@ -57,6 +57,8 @@ var special: int
 var own: Array[UpgradeOption.Type]
 ## Cuánto más seguido disparan sus armas que las de los demás.
 var fire_rate := 1.0
+## Cuánto más lejos llega el arma con la que sale.
+var weapon_reach := 1.0
 ## Su dibujo en el atlas.
 var region: Rect2
 
@@ -82,7 +84,7 @@ func _init(type_: Type, name_: String, trait_: String, health_: float, armor_: f
 		Type.MOTORCYCLE:
 			fire_rate = GameConfig.MOTORCYCLE_FIRE_RATE
 		Type.ARMORED:
-			fire_rate = GameConfig.ARMORED_FIRE_RATE
+			weapon_reach = GameConfig.ARMORED_WEAPON_REACH
 
 
 static func of(which: int) -> Vehicle:

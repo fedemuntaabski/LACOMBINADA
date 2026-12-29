@@ -67,6 +67,8 @@ var rate_time := 0.0
 var _random := RandomNumberGenerator.new()
 var _wait := GameConfig.EVENT_FIRST_WAIT
 var _last := NONE
+## Los que ya salieron de la bolsa, un bit cada uno: no se repite ninguno hasta que pasaron todos.
+var _seen := 0
 var _is_night := false
 var _storm_timer := 0.0
 ## Las tandas de la estampida o la muralla que faltan llegar, y cuánto falta para la próxima.
@@ -136,6 +138,7 @@ func start(kind: Kind) -> void:
 func begin(kind: Kind, where: Vector2) -> void:
 	current = kind
 	_last = kind
+	_seen |= 1 << kind
 	time_left = GameConfig.EVENT_TIME
 	place = where
 	_storm_timer = 0.0
@@ -276,9 +279,10 @@ func _follow_prey() -> void:
 
 
 func _pick() -> Kind:
-	var count := 0
-	for kind in Kind.size():
-		count += int(_can_come(kind))
+	var count := _count_choices()
+	if count == 0:
+		_seen = 0
+		count = _count_choices()
 	var left := _random.randi_range(1, count)
 	for kind in Kind.size():
 		left -= int(_can_come(kind))
@@ -287,9 +291,16 @@ func _pick() -> Kind:
 	return Kind.FRENZY
 
 
-## Si entra en el sorteo: que le toque por la oleada y no sea el que acaba de pasar.
+func _count_choices() -> int:
+	var count := 0
+	for kind in Kind.size():
+		count += int(_can_come(kind))
+	return count
+
+
+## Si entra en el sorteo: que le toque por la oleada, que siga en la bolsa y que no sea el que acaba de pasar.
 func _can_come(kind: int) -> bool:
-	return kind != _last and MIN_WAVES[kind] <= (enemies.current_wave if enemies != null else 0)
+	return kind != _last and _seen & (1 << kind) == 0 and MIN_WAVES[kind] <= (enemies.current_wave if enemies != null else 0)
 
 
 func _pick_place() -> Vector2:

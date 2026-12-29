@@ -63,15 +63,15 @@ const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
 ## Vida del blindado
-const ARMORED_HEALTH := 150.0
+const ARMORED_HEALTH := 180.0
 ## Qué parte de cada golpe frena la chapa del blindado (0.2 = 20 %)
 const ARMORED_ARMOR := 0.20
-## Cuánto más lento disparan las armas del blindado (0.92 = 8 % menos): es lo que paga por aguantar
-const ARMORED_FIRE_RATE := 0.92
+## Cuánto más lejos llega el arma con la que sale el blindado (1.3 = 30 % más): es tan largo que la llama común casi no pasa de su trompa
+const ARMORED_WEAPON_REACH := 1.3
 ## Tanque del blindado
 const ARMORED_FUEL := 160.0
 ## Velocidad del blindado
-const ARMORED_SPEED := 162.0
+const ARMORED_SPEED := 172.0
 ## Combustible que gasta el blindado, comparado con la camioneta
 const ARMORED_CONSUMPTION := 1.0
 ## Ancho del blindado en píxeles
@@ -662,8 +662,8 @@ const BURST_ARMOR_RADIUS := 170.0
 const BURST_ARMOR_COOLDOWN := 4.0
 ## Blindado, Topadora: cuánto más pega al atropellar
 const BULLDOZER_DAMAGE := 1.8
-## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.45 = 45 %)
-const BULLDOZER_PROTECTION := 0.45
+## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.3 = 30 %)
+const BULLDOZER_PROTECTION := 0.3
 ## Blindado, Acero doble: cuánto se suma a la parte de cada golpe que frena la chapa (0.15 = 15 %)
 const PLATING_ARMOR := 0.15
 
@@ -681,7 +681,7 @@ const SPECIAL_WEAPON_SURE_LEVEL := 5
 ## Paragolpes con púas: daño al atropellar (crece con las oleadas)
 const BUMPER_DAMAGE := 22.0
 ## Paragolpes con púas: qué parte del golpe recibe la camioneta (0.5 = la mitad)
-const BUMPER_PROTECTION := 0.85
+const BUMPER_PROTECTION := 0.5
 ## Electroimán: cuánto más lejos atrae la experiencia
 const MAGNET_FACTOR := 3.0
 ## Escape en llamas: daño por segundo del fuego que deja (crece con las oleadas)

@@ -146,7 +146,7 @@ func _form_crew() -> void:
 			weapons.add_sibling(truck_weapons)
 		truck_player.position = center + Vector2((i - (crew.size() - 1) / 2.0) * CREW_GAP, 0)
 		truck_player.vehicle = Vehicle.of(vehicles[crew[i]])
-		truck_weapons.start_with(truck_player.vehicle.weapon)
+		truck_weapons.start_with(truck_player.vehicle.weapon, truck_player.vehicle.weapon_reach)
 		var truck := Truck.new(crew[i], truck_player, truck_weapons, enemies, effects)
 		if crew.size() > 1:
 			truck_player.paint = Truck.PAINTS[truck.slot]

@@ -213,6 +213,27 @@ func test_events_wait_for_their_wave() -> void:
 		check(not seen.has(EventManager.Kind.RUSH) and seen.has(EventManager.Kind.FRENZY) and seen.has(EventManager.Kind.SUPPLIES), "los demás, menos el que acaba de pasar")
 
 
+func test_events_do_not_repeat_until_all_came() -> void:
+	var game := _quiet_game()
+	game.enemies.current_wave = 20
+	for turn in 4:
+		var seen := {}
+		for i in EventManager.Kind.size():
+			var kind := game.events._pick()
+			seen[kind] = true
+			game.events.begin(kind, Vector2.ZERO)
+			game.events.current = EventManager.NONE
+		check_equal(seen.size(), EventManager.Kind.size(), "en cada vuelta pasan todos")
+
+
+func test_armored_flame_reaches_past_its_nose() -> void:
+	var weapons := WeaponManager.new()
+	var armored := Vehicle.of(Vehicle.Type.ARMORED)
+	weapons.start_with(armored.weapon, armored.weapon_reach)
+	check_near(weapons.weapons[0].attack_range, GameConfig.FLAMETHROWER_RANGE * GameConfig.ARMORED_WEAPON_REACH, 0.01, "la llama del blindado llega más lejos")
+	weapons.free()
+
+
 func test_anger_does_not_heal() -> void:
 	var game := _quiet_game()
 	for type in Enemy.ELITES:

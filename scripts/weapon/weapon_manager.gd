@@ -26,8 +26,9 @@ var _fragments: Array[Projectile] = []
 
 
 ## El arma con la que sale el vehículo.
-func start_with(type: Weapon.Type) -> void:
+func start_with(type: Weapon.Type, reach := 1.0) -> void:
 	weapons = [Weapon.create(type)]
+	weapons[0].attack_range *= reach
 	weapons[0].quiet = quiet
 
 
