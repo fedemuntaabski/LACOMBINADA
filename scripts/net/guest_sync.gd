@@ -100,7 +100,8 @@ func step(delta: float) -> void:
 		var id := enemy.net_id
 		# Los que no vinieron en la última foto llevan más tiempo caminando
 		var late := (_time - _when[id] & 0xffff) / 1000.0
-		enemy.follow(delta, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
+		# Con el ritmo que les marca el evento, igual que en el anfitrión: si no, los ataques se desfasan
+		enemy.follow(delta * game.enemies.pace, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
 		if absf(enemy.position.x - me.x) < NEAR_ME and absf(enemy.position.y - me.y) < NEAR_ME:
 			_keep_out(enemy, delta)
 	game.enemies.step_mirror(delta)
@@ -182,7 +183,9 @@ func _read_event(packet: Packet) -> void:
 		Event.SPECIAL:
 			var center := packet.read_point()
 			var angle := packet.read_angle()
+			var kind := packet.read_byte()
 			if game.enemies.boss != null and not packet.broken:
+				game.enemies.boss.special_kind = kind
 				# Lo que tardó en llegar ya pasó
 				game.enemies.boss.begin_special(center, angle, session.link.delay(CoopSession.HOST))
 		Event.CHOOSE:
@@ -382,6 +385,8 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 		type = Enemy.Type.SUMMONER
 		is_variant = is_elite
 		is_elite = false
+	elif type == Enemy.Type.BOSS_BRUISER and header & Flag.VARIANT:
+		type = Enemy.Type.BOSS_NIGHT_GUARD
 	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
 	if packet.broken or id == 0 or (known == null and not is_full):
 		return
@@ -423,7 +428,7 @@ func _known_header(known: Enemy) -> int:
 
 
 func _create(id: int, type: Enemy.Type, is_elite: bool, is_variant: bool, point: Vector2) -> Enemy:
-	var enemy: Enemy = Boss.of_type(type, point) if type in Boss.FIRST_WAVES else game.enemies.create(type, point)
+	var enemy: Enemy = Boss.of_type(type, point) if type in Boss.FIRST_WAVES or type == Enemy.Type.BOSS_NIGHT_GUARD else game.enemies.create(type, point)
 	if is_elite:
 		enemy.promote()
 	elif is_variant:

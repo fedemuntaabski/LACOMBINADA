@@ -7,7 +7,7 @@ const CONTROLS: Array[String] = [
 	"Las armas apuntan y disparan solas",
 ]
 const GOALS: Array[String] = [
-	"Llegá a la oleada %d y limpiala: es la última, con los cuatro jefes" % GameConfig.FINAL_WAVE,
+	"Llegá a la oleada %d: es la última, y te espera el Sereno. Si cae, ganás" % GameConfig.FINAL_WAVE,
 	"Eliminá zombis para ganar experiencia y subir de nivel",
 	"El blindaje frena parte de cada golpe: con 25 %, uno de 20 te saca 15",
 	"Un arma con su mejora especial evoluciona en el nivel %d, y ahí termina" % GameConfig.EVOLUTION_WEAPON_LEVEL,

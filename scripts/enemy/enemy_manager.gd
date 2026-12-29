@@ -8,7 +8,7 @@ signal acid_landed(index: int, center: Vector2)
 signal bomb_thrown(center: Vector2)
 signal volley_thrown(center: Vector2, angle: float, pattern: int)
 signal blast_set(kind: int, center: Vector2, fuse: float)
-signal special_started(center: Vector2, angle: float)
+signal special_started(center: Vector2, angle: float, kind: int)
 signal leapt(enemy: Enemy, target: Vector2)
 ## Cayó la oleada final.
 signal won
@@ -34,8 +34,6 @@ const RAM_PUSH := 70.0
 const HIDDEN := 40.0
 ## Desde qué oleada puede venir el mini jefe de cada tipo, en el orden de Enemy.ELITES.
 const ELITE_WAVES: Array[int] = [GameConfig.ARMORED_MIN_WAVE, GameConfig.BUFFER_MIN_WAVE, GameConfig.BROOD_CARRIER_MIN_WAVE, GameConfig.LEAPER_MIN_WAVE]
-## En qué orden llegan los jefes en la oleada final.
-const FINALS: Array[Enemy.Type] = [Enemy.Type.BOSS_BRUISER, Enemy.Type.BOSS_STALKER, Enemy.Type.BOSS_INFECTOR, Enemy.Type.BOSS_SCRAPPER]
 ## Cada cuánto larga chispas un mini jefe (segundos).
 const EMBER_TIME := 0.06
 ## En lugar del número de escupitajo, cuando el charco no lo dejó ninguno.
@@ -69,9 +67,8 @@ var boss: Boss
 var _random := RandomNumberGenerator.new()
 var _remaining_in_wave := 0
 var _elites_left := 0
-## En la oleada final: cuántos jefes llegaron ya, y cuánto falta para el siguiente.
-var _finals_sent := 0
-var _final_timer := 0.0
+## En la oleada final, cuánto falta para que llegue el Sereno.
+var _final_timer := GameConfig.FINAL_ARRIVAL
 var _is_won := false
 var _ember_timer := 0.0
 var _spawn_timer := 0.0
@@ -221,13 +218,15 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.blast_set.connect(blast_set.emit)
 		enemy.special_started.connect(special_started.emit)
 		enemy.prey = players
-		enemy.kin_called.connect(_on_help_called.bind(Boss.KIN[enemy.type]))
+		enemy.kin_called.connect(_on_help_called.bind(Boss.KIN.get(enemy.type, Enemy.Type.FAST)))
 		if not enemy.mirrored:
 			enemy.players = players
 		if enemy is InfectorBoss:
 			enemy.bomb_thrown.connect(bomb_thrown.emit)
 		elif enemy is ScrapperBoss:
 			enemy.volley_thrown.connect(volley_thrown.emit)
+		elif enemy is NightGuard:
+			enemy.phase_started.connect(_drop_scrap.bind(enemy))
 	if enemy.attack != null:
 		enemy.attack.warned.connect(elite_warned.emit)
 		enemy.attack.acid_fell.connect(spill_acid)
@@ -340,10 +339,10 @@ func _is_almost_clear() -> bool:
 func _update_wave(delta: float) -> void:
 	if not spawn_enabled or _is_won:
 		return
-	if current_wave == GameConfig.FINAL_WAVE:
-		_step_final(delta)
 	if not _wave_in_progress:
 		_start_next_wave()
+	elif current_wave == GameConfig.FINAL_WAVE:
+		_step_final(delta)
 	elif _remaining_in_wave > 0:
 		if is_wave_paused:
 			return
@@ -354,24 +353,44 @@ func _update_wave(delta: float) -> void:
 				_spawn_next()
 				_remaining_in_wave -= 1
 	elif boss == null and _is_almost_clear():
-		if current_wave < GameConfig.FINAL_WAVE:
-			_start_next_wave()
-		elif _finals_sent == FINALS.size():
-			_is_won = true
-			won.emit()
+		_start_next_wave()
 
 
-## Los jefes de la oleada final llegan de a uno, apenas cae el anterior.
+## La oleada final es la pelea contra el Sereno: cuando cae, se gana. Lo acompañan pocos zombis, y solo de los más simples,
+## para que se entienda lo que hace él.
 func _step_final(delta: float) -> void:
-	if boss != null or _finals_sent == FINALS.size():
-		return
 	_final_timer -= delta
-	if _final_timer > 0.0:
+	if not _boss_spawned:
+		if _final_timer <= 0.0:
+			_boss_spawned = true
+			boss = NightGuard.create_final(_final_place(), toughness, _crew_level())
+			add_enemy(boss)
 		return
-	_final_timer = GameConfig.FINAL_BOSS_GAP
-	boss = Boss.create_final(FINALS[_finals_sent], _random_edge_point(), toughness, _crew_level())
-	_finals_sent += 1
-	add_enemy(boss)
+	if boss == null:
+		_is_won = true
+		won.emit()
+		return
+	_spawn_timer += delta
+	if _spawn_timer >= GameConfig.FINAL_SPAWN_INTERVAL / crowd and boss.alive:
+		_spawn_timer = 0.0
+		if enemies.size() < GameConfig.FINAL_ENEMIES * crowd:
+			add_enemy(create(random_type(1), _random_edge_point()))
+
+
+## Aparece adentro del mapa y a la vista, del lado donde hay más lugar.
+func _final_place() -> Vector2:
+	var middle := Arena.size / 2.0
+	var way := _target.direction_to(middle) if _target.distance_to(middle) > 60.0 else Vector2.UP
+	return _target + way * GameConfig.FINAL_ARRIVAL_GAP
+
+
+## Cada vez que el Sereno cambia de parte se le caen pedazos que sirven para reparar.
+func _drop_scrap(enemy: Enemy) -> void:
+	if loot == null:
+		return
+	for i in GameConfig.FINAL_SCRAP:
+		var place := enemy.position + Vector2.from_angle(i * TAU / GameConfig.FINAL_SCRAP + 0.5) * enemy.size
+		loot.add_item(LootManager.Kind.SCRAP, Player.clamped_to_world(place))
 
 
 func _crew_level() -> int:
@@ -384,16 +403,11 @@ func _start_next_wave() -> void:
 	_boss_spawned = false
 	boss = null
 	_remaining_in_wave = roundi((GameConfig.WAVE_BASE_ENEMIES + (current_wave - 1) * GameConfig.WAVE_ENEMY_INCREMENT) * crowd)
-	if current_wave == GameConfig.FINAL_WAVE:
-		_remaining_in_wave = roundi(GameConfig.FINAL_ENEMIES * crowd)
-		_boss_spawned = true
 	_elites_left = elite_count(current_wave)
 
 
 ## Cuántos mini jefes trae esa oleada.
 static func elite_count(wave: int) -> int:
-	if wave == GameConfig.FINAL_WAVE:
-		return GameConfig.FINAL_ELITES
 	if wave < GameConfig.ELITE_MIN_WAVE or Boss.type_for_wave(wave) >= 0:
 		return 0
 	return 1 + (wave - GameConfig.ELITE_MIN_WAVE) / GameConfig.ELITE_WAVES_PER_EXTRA
@@ -710,8 +724,6 @@ func _remove_dead() -> void:
 			continue
 		if enemy == boss:
 			boss = null
-			if current_wave == GameConfig.FINAL_WAVE:
-				_give_respite()
 		if (enemy.is_elite and enemy.type == Enemy.Type.BROOD_CARRIER) or (enemy.is_variant and enemy.type == Enemy.Type.EXPLOSIVE):
 			spill_acid(enemy.position)
 		_drop_xp(enemy)
@@ -725,13 +737,6 @@ func _remove_dead() -> void:
 			elites.erase(enemy)
 		enemies.remove_at(i)
 		enemy.queue_free()
-
-
-## Un respiro entre jefe y jefe de la oleada final.
-func _give_respite() -> void:
-	for player in players:
-		if player.alive:
-			player.heal(player.max_health * GameConfig.FINAL_REPAIR)
 
 
 ## Se ganó: los que quedaban caen todos juntos. No se borran, porque a un invitado le puede llegar tarde alguna noticia.
@@ -770,7 +775,7 @@ func remove_mirror(enemy: Enemy) -> void:
 
 
 func _drop_xp(enemy: Enemy) -> void:
-	if loot == null:
+	if loot == null or enemy.xp == 0:
 		return
 	var amount := enemy.xp * enemy.xp_multiplier * bounty * xp_step(current_wave)
 	if not enemy.is_boss:

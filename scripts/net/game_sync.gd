@@ -7,7 +7,7 @@ enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE,
 		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, HUNT_ENDED, SPECIAL, SUMMONED, ELITE_WARNED }
 ## Qué le pasa a cada zombi, en los cuatro bits que sobran del tipo. La vida viaja solo si está lastimado.
 ## VARIANT es el mismo bit que DYING: los que tienen variante mueren en el acto y nunca viajan muriéndose. En una bruja
-## quiere decir que es la invocadora, y en una bruja mini jefe, que es la invocadora mayor.
+## quiere decir que es la invocadora, en una bruja mini jefe, que es la invocadora mayor, y en un Aplastador, que es el Sereno.
 enum Flag { CHILLED = 16, BURNING = 32, DYING = 64, VARIANT = 64, WOUNDED = 128 }
 ## Lo mismo para las camionetas, en los que sobran del lugar. REACTION cambia cada vez que esquiva o le salta la coraza.
 ## Con EXTRAS vienen también el combustible y cuánto falta para levantarla.

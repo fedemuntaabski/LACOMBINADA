@@ -20,6 +20,7 @@ static var bruiser := Figure.new(BossAtlas.TEXTURE, BossAtlas.BRUISER_BOSS, Boss
 static var infector := Figure.new(BossAtlas.TEXTURE, BossAtlas.INFECTOR_BOSS, BossAtlas.INFECTOR_BOSS_AT, BossAtlas.INFECTOR_BOSS_CELL, 196.0, 76.0)
 static var stalker := Figure.new(BossAtlas.TEXTURE, BossAtlas.STALKER_BOSS, BossAtlas.STALKER_BOSS_AT, BossAtlas.STALKER_BOSS_CELL, 204.0, 118.0)
 static var scrapper := Figure.new(BossAtlas.TEXTURE, BossAtlas.SCRAPPER_BOSS, BossAtlas.SCRAPPER_BOSS_AT, BossAtlas.SCRAPPER_BOSS_CELL, 222.0, 92.0)
+static var night_guard := Figure.new(NightGuardAtlas.TEXTURE, NightGuardAtlas.NIGHT_GUARD, NightGuardAtlas.NIGHT_GUARD_AT, NightGuardAtlas.NIGHT_GUARD_CELL, 410.0, 120.0)
 
 ## Píxeles que avanza en un paso completo: así los pies no patinan.
 var stride: float

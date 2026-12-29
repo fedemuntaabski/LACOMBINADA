@@ -17,6 +17,9 @@ const PHASES: Array[Array] = [
 	[1.00, Color(1.0, 0.98, 0.94), 31.0],
 ]
 
+## La luz que queda en un apagón.
+const GLOOM := Color(0.2, 0.23, 0.36)
+
 ## De 0 a 1: en qué momento del ciclo está.
 var moment := GameConfig.DAY_START
 ## Días empezados.
@@ -24,6 +27,8 @@ var day := 1
 var ambient := Color.WHITE
 ## De 0 (día) a 1 (noche cerrada).
 var darkness := 0.0
+## De 0 a 1: cuánto oscurece todo el Sereno. Apaga los faroles, pero no las luces de la camioneta.
+var gloom := 0.0
 
 var _shader := ShaderMaterial.new()
 var _hour := 0.0
@@ -46,7 +51,7 @@ func step(delta: float) -> void:
 
 ## Pasa la luz a la pantalla. De día no hay nada que oscurecer y no se dibuja.
 func update_view(camera: Vector2, truck: Vector2, truck_rotation: float, lights: PackedVector4Array) -> void:
-	visible = darkness > 0.0 or ambient.b < 0.93
+	visible = darkness > 0.0 or gloom > 0.0 or ambient.b < 0.93
 	if not visible:
 		return
 	position = camera
@@ -80,8 +85,10 @@ func _update_light() -> void:
 	ambient = before[1].lerp(after[1], t)
 	_hour = lerpf(before[2], after[2], t)
 	darkness = clampf((0.85 - ambient.r) / 0.45, 0.0, 1.0)
+	ambient = ambient.lerp(GLOOM, gloom)
 	_shader.set_shader_parameter("ambient", Vector3(ambient.r, ambient.g, ambient.b))
-	_shader.set_shader_parameter("lamps", darkness)
+	_shader.set_shader_parameter("lamps", maxf(darkness, gloom))
+	_shader.set_shader_parameter("street", 1.0 - gloom)
 
 
 func _draw() -> void:

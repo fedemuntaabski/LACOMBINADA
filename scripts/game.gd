@@ -309,6 +309,7 @@ func step(delta: float, direction: Vector2) -> void:
 		_step_truck(truck, delta)
 		_bubbles[truck.slot].position = truck.player.position
 	effects.step(delta)
+	day.gloom = enemies.boss.gloom if enemies.boss != null else 0.0
 	day.step(delta)
 	effects.set_ambient(day.ambient)
 	_update_camera()

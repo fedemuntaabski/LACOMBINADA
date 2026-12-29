@@ -16,6 +16,7 @@ from figuras import CELDAS, CUADROS, DIRECCIONES
 ANCHO, ALTO = 2048, 1024  # con un píxel más, Godot le reserva el doble de memoria al abrirla
 ACHICAR = .93  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
 ACHICAR_JEFES = .83  # así van casi al mismo tamaño que en pantalla
+ACHICAR_FINAL = .85  # el Sereno se agranda un poco al dibujarlo: a su tamaño, la imagen pesaría el doble
 VEHICULOS = ("player", "car", "motorcycle", "armored")
 MARGEN = 1  # de cada lado: entre dos vecinas quedan dos píxeles, para que no se mezclen
 
@@ -195,6 +196,7 @@ def main():
     caminatas = {nombre: sueltas.pop(nombre) for nombre in CELDAS}
     # Los jefes van aparte: juntos, descomprimir la imagen al empezar le pediría casi el doble de memoria al navegador
     jefes = {nombre: caminatas.pop(nombre) for nombre in list(caminatas) if nombre.endswith("_boss")}
+    final = {"night_guard": caminatas.pop("night_guard")}  # y en jefes.png ya no entra
     armar("atlas.png", "Atlas", "Dónde está cada imagen dentro de atlas.png.", sueltas | {
         "white": Image.new("RGBA", (32, 32), (255, 255, 255, 255)),
         "disc": blanco(64, 64, lambda d, k: d.ellipse([2 * k, 2 * k, 62 * k - 1, 62 * k - 1], 255)),
@@ -208,3 +210,4 @@ def main():
         "orb_unique": orbe((255, 100, 255), (200, 50, 200)),
     }, caminatas, ACHICAR)
     armar("jefes.png", "BossAtlas", "Dónde está cada cuadro de los jefes dentro de jefes.png.", {"cracks": quebrado()}, jefes, ACHICAR_JEFES)
+    armar("sereno.png", "NightGuardAtlas", "Dónde está cada cuadro del Sereno dentro de sereno.png.", {}, final, ACHICAR_FINAL)

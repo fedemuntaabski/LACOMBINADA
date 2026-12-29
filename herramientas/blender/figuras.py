@@ -364,13 +364,54 @@ def chatarrero():
     return armazon, dict(paso=18, rodilla=24, agachado=8, abierto=9, encorvado=14, mirada=20, brazos=(30, 24), codo=34, balanceo=16, vaiven=9, cabeza_ladeada=0, rengo=0), .82
 
 
+def sereno():
+    """El jefe final: el cuidador nocturno del estacionamiento, enorme, con capote, gorra y el farol colgado al frente."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.35, panza=1.5, pecho=1.75, brazo=1.75, antebrazo=1.9, mano=1.7, muslo=1.4, pierna=1.35, pie=1.4, cuello=1.8, cabeza=1.1),
+                 [((.2, .03, 1.34), .24, .09), ((-.2, .03, 1.34), .24, .09)])
+    vestir(figura, m.piel("piel", (.42, .44, .42), (.20, .22, .23), sangre=.35, venas=(.05, .10, .14), pelo=0, semilla=41))
+    tela = m.tela("capote", "cotton_jersey", (.17, .27, .50), escala=1.6, mugre=.45, sangre=.25, semilla=15)
+    cinta = m.brillo("cinta", (1, .80, .12), (.95, .52, .03), .95, .5)
+    luz = m.brillo("luz", (1, .97, .80), (1, .72, .22), 3.2)
+    hierro = m.liso("hierro", (.10, .105, .12), .55, .3)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.12, alto=.99), .015, .025, tela, roto=.3, semilla=2)
+    c.prenda(figura, armazon, "botas", lambda q: .30 - q[2], .025, 0, m.liso("botas", (.02, .02, .022)), roto=0, alisar=25)
+    c.prenda(figura, armazon, "capote", c.remera(manga=.90, bajo=.93), .03, .035, tela, roto=.2, semilla=5)
+    pollera(armazon, tela, 1.05, .30)
+    # Las cintas reflectantes: dos en el cuerpo y una en cada brazo
+    for z in (1.0, 1.18):
+        c.prenda(figura, armazon, "cinta", lambda q, z=z: min(.036 - abs(q[2] - z), .2 - abs(q[0])), .055, 0, cinta, roto=0)
+    c.prenda(figura, armazon, "cinta_brazos", lambda q: .042 - abs(q[2] - 1.03) if abs(q[0]) > .27 else -1, .05, 0, cinta, roto=0)
+    for lado, signo in ((".L", 1), (".R", -1)):
+        # Hombreras de chapa con púas: la silueta ancha
+        casquete((.265 * signo, .03, 1.37), (.17, .175, .13), lambda x, y, z: z > -.15, hierro, armazon, "pecho")
+        for y in (-.09, .03, .15):
+            cono((.32 * signo, y, 1.50), .038, .2, (.6 * signo, 0, 1), m.liso("pua", (.42, .40, .36), .4, .3), armazon, "pecho")
+    # Gorra de vigilante con visera y escudo prendido
+    casquete((0, -.03, 1.63), (.155, .165, .115), lambda x, y, z: z > .05, tela, armazon, "cabeza")
+    casquete((0, -.03, 1.655), (.185, .195, .045), lambda x, y, z: z > -.4, tela, armazon, "cabeza")
+    placa((0, -.175, 1.655), (.21, .10, .018), hierro, armazon, "cabeza", (4, 0, 0))
+    c.bola((0, -.20, 1.70), .028, luz, armazon, "cabeza")
+    ojos(armazon, m.brillo("ojos", (1, 1, .9), (1, .85, .4), 3.4), .03)
+    # El farol, colgado del cuello con una cadena
+    for x in (-.1, .1):
+        for i in range(4):
+            c.bola((x * (1 - i * .16), -.27 - i * .022, 1.38 - i * .045), .018, hierro, armazon, "pecho", 1.4)
+    placa((0, -.36, 1.225), (.13, .12, .03), hierro, armazon, "pecho")
+    placa((0, -.36, 1.045), (.14, .13, .03), hierro, armazon, "pecho")
+    c.bola((0, -.37, 1.135), .085, luz, armazon, "pecho", 1.15)
+    for x, y in ((-.055, -.41), (.055, -.41), (-.055, -.31), (.055, -.31)):
+        placa((x, y, 1.135), (.012, .012, .17), hierro, armazon, "pecho")
+    return armazon, dict(paso=16, rodilla=20, agachado=6, abierto=9, encorvado=10, mirada=22, brazos=(34, 26), codo=40, mano=6, balanceo=14, vaiven=7, cabeza_ladeada=0, rengo=0), .86
+
+
 # nombre: (función, píxeles de la foto, metros que entran en ella). arte/figuras.py la achica a la mitad
 FIGURAS = {
     "fast_zombie": (rapido, 272, 2.15), "slow_zombie": (gordo, 360, 2.15), "explosive_zombie": (explosivo, 292, 2.15),
     "spitter_zombie": (escupidor, 300, 2.15), "buffer_zombie": (potenciador, 312, 2.15), "brood_carrier": (portador, 360, 2.15),
     "bruiser_boss": (aplastador, 680, 2.45), "infector_boss": (infectador, 544, 2.35),
     "leaper_zombie": (saltador, 250, 2.15), "armored_zombie": (blindado, 268, 2.15),
-    "stalker_boss": (acechador, 480, 2.35), "scrapper_boss": (chatarrero, 528, 2.35),
+    "stalker_boss": (acechador, 480, 2.35), "scrapper_boss": (chatarrero, 528, 2.35), "night_guard": (sereno, 560, 2.45),
 }
 
 

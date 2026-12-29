@@ -1032,6 +1032,85 @@ func _check_last_phase(boss: Boss) -> void:
 	check_equal(sheets > 0, boss is ScrapperBoss, "las chapas que caen")
 
 
+## La pelea contra el Sereno, con mensajes que se pierden y uno caído: cada parte, cada ataque, los generadores y la caída.
+func test_night_guard_travels() -> void:
+	for crew in [2, 4]:
+		_connect_crew(crew, 0.06, 0.05 if crew == 2 else 0.25)
+		_run(1.5)
+		_immortal()
+		for game in _games:
+			for truck in game.trucks:
+				truck.weapons.weapons.clear()
+		var manager := _games[0].enemies
+		for truck in _games[0].trucks:
+			truck.player.xp_to_next_level = 100000000
+		manager.current_wave = GameConfig.FINAL_WAVE - 1
+		manager._remaining_in_wave = 0
+		manager._start_next_wave()
+		_run(GameConfig.FINAL_ARRIVAL + 1.0)
+		var boss := manager.boss as NightGuard
+		var mirror := _games[1].enemies.boss as NightGuard
+		check(boss != null and mirror != null, "el invitado ve llegar al Sereno")
+		if boss == null or mirror == null:
+			return
+		check_near(boss.max_health, GameConfig.FINAL_BOSS_HEALTH * (1.0 + (crew - 1) * GameConfig.COOP_BOSS_HEALTH), 1.0, "aguanta por todos")
+		var kinds := {}
+		for phase in 4:
+			if phase > 0:
+				boss._guard = 0.0
+				boss.take_damage(1e9)
+				_run(0.5)
+			check_equal(mirror.phase, phase, "ve en qué parte está")
+			if phase == NightGuard.Phase.POWER:
+				check_equal(mirror.generators, boss.generators, "ve los generadores")
+				check(mirror.is_guarded() and mirror.generators != 0, "y que no recibe daño")
+				_run(GameConfig.FINAL_PHASE_GUARD)
+				var driver := _games[0].trucks[1].player
+				for i in NightGuard.generator_count():
+					# Los choca el invitado: lo decide el anfitrión
+					_games[1].player.position = NightGuard.generator_place(i)
+					driver.position = NightGuard.generator_place(i)
+					_run(0.3)
+				check_equal(boss.generators, 0, "los rompe un invitado")
+				_run(0.3)
+				check_equal(mirror.generators, 0, "y se entera")
+				check(mirror.is_stunned(), "lo ve aturdido")
+				check(boss.is_stunned(), "y lo está")
+			var seen := 0
+			var fence := 0.0
+			for i in 160:
+				_run(0.1, _circles)
+				if boss.special_time > 0.4 and mirror.special_time >= 0.0 and boss.special_time < boss.special_length() - 0.2:
+					seen += 1
+					kinds[boss.attack_kind()] = true
+					check_equal(mirror.special_kind, boss.special_kind, "el mismo ataque")
+					check(mirror.special_center.distance_to(boss.special_center) < 1.0 and absf(angle_difference(mirror.special_angle, boss.special_angle)) < 0.001, "en el mismo lugar")
+					check(absf(mirror.special_time - boss.special_time) < 0.15, "a la vez: %.2f y %.2f" % [mirror.special_time, boss.special_time])
+				fence = maxf(fence, absf(mirror.zone_radius(0.0) - boss.zone_radius(0.0)))
+			check(seen > 30, "parte %d: ve sus ataques: %d" % [phase, seen])
+			check(fence < 25.0, "y el alambrado en el mismo lugar: %.0f" % fence)
+			check(absf(mirror.gloom - boss.gloom) < 0.35, "y la misma luz: %.2f y %.2f" % [mirror.gloom, boss.gloom])
+		check_equal(kinds.size(), NightGuard.Attack.size(), "vio todos los ataques")
+		# Uno queda fuera de combate, y se gana igual
+		for truck in _games[0].trucks:
+			truck.player.god_mode = false
+		_games[0].trucks[1].player.damage(1e9)
+		_run(0.1)
+		boss._guard = 0.0
+		boss.take_damage(1e9)
+		_run(0.5)
+		check(not mirror.alive, "el invitado lo ve caer")
+		_run(GameConfig.FINAL_DEATH_TIME + 1.5)
+		for game in _games:
+			check(game.is_won and not game.is_lost(), "ganan todos, también el caído")
+			check(game.enemies.boss == null or game != _games[0], "y ya no está")
+		for slot in _sessions.size():
+			_games[slot].free()
+			_sessions[slot].free()
+		_games.clear()
+		_sessions.clear()
+
+
 func test_garbage_does_not_break_anything() -> void:
 	_connect_crew(2)
 	_run(1.5)

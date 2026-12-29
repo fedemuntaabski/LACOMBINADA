@@ -6,6 +6,8 @@ render_mode unshaded, blend_mul;
 uniform vec3 ambient = vec3(1.0);
 // De 0 (día) a 1 (noche cerrada): cuánto alumbran los faroles y las luces de la camioneta
 uniform float lamps = 0.0;
+// En un apagón, los faroles de la calle no: solo las luces de la camioneta
+uniform float street = 1.0;
 uniform sampler2D world_map : repeat_disable, filter_linear;
 uniform vec2 world_size;
 uniform vec2 map_size;
@@ -45,7 +47,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 light = ambient + STREET_LAMP * texture(world_map, map_uv(world)).b * lamps * 0.75;
+	vec3 light = ambient + STREET_LAMP * texture(world_map, map_uv(world)).b * lamps * street * 0.75;
 
 	// Dos faros que se abren hacia adelante, y un poco de luz alrededor de la camioneta
 	vec2 from_truck = world - truck;

@@ -25,6 +25,31 @@ Lo único medido es cuánto se separan las brujas, con una horda de prueba y sin
 
 Con cinco brujas y toda la horda de un solo lado no entran todas atrás: a la mitad las tapan menos de dos zombis.
 
+## Un jefe final único: el Sereno (29 de diciembre de 2026)
+
+Fede sintió rara la oleada 25: venían los cuatro jefes de siempre en fila. Ahora es una sola pelea contra un jefe nuevo, con pocos zombis alrededor (`FINAL_...` en `game_config.gd`).
+
+- **Cuatro partes**, al 75, 50 y 25 % de la vida. Un golpe enorme no las saltea: al cambiar se protege 1,8 segundos y larga 2 de chatarra.
+- **Ataques**, siempre de a uno: linterna que barre (22), barrera que se cierra y deja un hueco (26), tres descargas por franjas (20 cada una), grito del apagón (32, salvo en un círculo de luz) y linterna doble.
+- **Lo que hay que hacer:** en la segunda parte no recibe daño hasta que se chocan los generadores (3, y uno más por compañero). Después queda aturdido 5 segundos y recibe 50 % más.
+- **Horda:** hasta 14 zombis comunes a la vez, sin mini jefes. Antes eran 140 y 4 mini jefes.
+- **Vida:** 54.000, más lo que suma cada compañero y el nivel, igual que en los demás jefes.
+
+Medido con `tests/simulacion.gd` arrancando directo en la oleada 25, con nivel 37, mejoras elegidas por el conductor y la vida llena. Son 12 peleas por casillero, así que es una pista y no más. Los segundos son la mitad de las peleas ganadas, sin contar los 3,5 que tarda en aparecer.
+
+| Vehículo | Experto: gana, dura | Normal: gana, dura |
+|---|---:|---:|
+| Camioneta | 12 de 12, 94 s | 9 de 12, 101 s |
+| Auto | 11 de 12, 117 s | 7 de 12, 115 s |
+| Moto | 12 de 12, 109 s | 10 de 12, 109 s |
+| Blindado | 11 de 12, 191 s | 9 de 12, 208 s |
+
+En equipo, con expertos en camioneta y 6 peleas por casillero: 130 s de a dos, 161 de a tres y 180 de a cuatro. Ganaron todas.
+
+La meta era 90 a 150 segundos: **el blindado y los equipos de tres o más se pasan.** El blindado se midió con el lanzagranadas. Con 48.000 de vida, la camioneta experta tardaba 82 segundos.
+
+**Falta medir:** la partida entera. Quien llega de verdad a la 25 puede venir golpeado y con otras mejoras.
+
 ## Después de la partida de Fede: nafta, límite de mejoras, enjambre y arranque (29 de diciembre de 2026)
 
 Fede jugó solo con la camioneta y llegó a la oleada 20. Contó que cargar nafta era casi opcional, que en las primeras diez oleadas no se podía perder, que el nivel subía demasiado rápido al principio y que pudo elegir más de tres mejoras del vehículo. Las dos secciones que siguen a esta son de la misma tanda y se midieron por separado; acá está cómo quedó todo junto.

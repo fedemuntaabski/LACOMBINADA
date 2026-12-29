@@ -1350,18 +1350,71 @@ const COLOSSUS_SIZE := 1.35
 
 # ---------- LA OLEADA FINAL
 
-## La última: el que la limpia gana la partida
+## La última: la pelea contra el Sereno. El que lo voltea gana la partida
 const FINAL_WAVE := 25
-## Cuántos zombis trae, además de los jefes
-const FINAL_ENEMIES := 140
-## Cuántos de esos son mini jefes
-const FINAL_ELITES := 4
-## Cuánta vida tiene ahí cada jefe, comparada con la de su segunda visita (0.45 = 45 %). Vienen los cuatro, de a uno
-const FINAL_BOSS_HEALTH := 0.45
-## Cuánto pasa entre que cae un jefe y llega el siguiente (segundos)
-const FINAL_BOSS_GAP := 8.0
-## Qué parte del blindaje se repara cada vez que cae un jefe
-const FINAL_REPAIR := 0.5
+## Cuánto tarda en aparecer desde que empieza la oleada (segundos), y a qué distancia de la camioneta
+const FINAL_ARRIVAL := 3.5
+const FINAL_ARRIVAL_GAP := 390.0
+## Cuántos zombis lo acompañan a la vez, como mucho, y cada cuánto entra otro (segundos). Son pocos para que se lo vea a él
+const FINAL_ENEMIES := 14
+const FINAL_SPAWN_INTERVAL := 0.9
+## Vida, velocidad (píxeles por segundo), tamaño (píxeles) y daño si te toca
+const FINAL_BOSS_HEALTH := 54000.0
+const FINAL_BOSS_SPEED := 58.0
+const FINAL_BOSS_SIZE := 108
+const FINAL_BOSS_CONTACT_DAMAGE := 20.0
+## Con qué parte de la vida pasa a cada parte de la pelea (0.75 = 75 %)
+const FINAL_PHASES: Array[float] = [0.75, 0.5, 0.25]
+## Al cambiar de parte (y al llegar), cuánto tiempo no recibe daño ni hace nada (segundos)
+const FINAL_PHASE_GUARD := 1.8
+## Cuánta chatarra larga cada vez que cambia
+const FINAL_SCRAP := 2
+## Descanso entre un ataque y el siguiente en cada parte (segundos)
+const FINAL_RESTS: Array[float] = [2.4, 2.2, 2.0, 1.7]
+## A la misma camioneta, la linterna o la barrera le vuelven a pegar recién después de este tiempo (segundos)
+const FINAL_GRAZE_WAIT := 1.2
+## Linterna: cuánto avisa y cuánto gira (segundos), cuánto recorre y desde cuánto antes de la camioneta arranca (grados)
+const FINAL_BEAM_AIM := 1.2
+const FINAL_BEAM_TIME := 3.4
+const FINAL_BEAM_SWEEP := 128.0
+const FINAL_BEAM_LEAD := 50.0
+## Su largo, la mitad de su ancho (píxeles) y su daño
+const FINAL_BEAM_LENGTH := 640.0
+const FINAL_BEAM_WIDTH := 26.0
+const FINAL_BEAM_DAMAGE := 22.0
+## Barrera: cuánto avisa y cuánto tarda en cerrarse (segundos)
+const FINAL_RING_AIM := 1.0
+const FINAL_RING_TIME := 2.7
+## Desde qué radio, la mitad de su grosor (píxeles), la mitad del hueco (grados) y su daño
+const FINAL_RING_RADIUS := 400.0
+const FINAL_RING_WIDTH := 14.0
+const FINAL_RING_GAP := 25.0
+const FINAL_RING_DAMAGE := 26.0
+## Descarga: cuánto avisa cada tanda (segundos), cuántas son, el ancho de cada franja (píxeles) y su daño
+const FINAL_BAND_FUSE := 1.5
+const FINAL_BAND_PULSES := 3
+const FINAL_BAND_WIDTH := 200.0
+const FINAL_BAND_DAMAGE := 20.0
+## Generadores: cuántos con un solo vehículo (uno más por cada compañero) y su radio (píxeles)
+const FINAL_GENERATORS := 3
+const FINAL_GENERATOR_RADIUS := 34.0
+## Sin generadores queda aturdido: cuánto tiempo (segundos), y cuánto más daño recibe
+const FINAL_STUN_TIME := 5.0
+const FINAL_STUN_WEAKNESS := 1.5
+## Grito del apagón: cuánto avisa (segundos) y cuánto lastima al que no esté en un círculo de luz
+const FINAL_SCREAM_TIME := 3.4
+const FINAL_SCREAM_DAMAGE := 32.0
+## Radio de esos círculos, y cada cuánto hay uno (píxeles)
+const FINAL_LAMP_RADIUS := 100.0
+const FINAL_LAMP_GAP := 600.0
+## Alambrado: hasta qué radio se cierra, cuánto más por cada compañero (píxeles), en cuánto tiempo (segundos), y cuánto
+## lastima por segundo quedar afuera
+const FINAL_ZONE_RADIUS := 430.0
+const FINAL_ZONE_PER_MATE := 70.0
+const FINAL_ZONE_TIME := 14.0
+const FINAL_ZONE_DAMAGE := 9.0
+## Cuánto tarda en caer (segundos)
+const FINAL_DEATH_TIME := 2.8
 
 # ---------- LA NOCHE
 

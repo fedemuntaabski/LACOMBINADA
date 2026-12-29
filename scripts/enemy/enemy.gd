@@ -4,10 +4,10 @@ extends Node2D
 ##
 ## `position` es el centro. Cada tipo carga sus valores en `_init` y llama a `_spawn`.
 
-enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER }
+enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER, BOSS_NIGHT_GUARD }
 
 ## En el orden de Type.
-const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero", &"Invocadora"]
+const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero", &"Invocadora", &"Sereno"]
 
 ## Los que tienen una versión mini jefe. Con los demás tipos entran en cuatro bits: así viajan por la red.
 const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type.LEAPER]
@@ -19,7 +19,7 @@ const ELITE_NAMES: Array[String] = ["BLINDADO GIGANTE", "BRUJA MAYOR", "PORTADOR
 const ELITE_HINTS: Array[String] = ["Embiste en línea recta: salí de la franja", "Maldice el lugar donde estás: no te quedes quieto",
 		"Escupe ácido en tres círculos", "Salta tres veces seguidas"]
 ## Con qué número viaja el primer mini jefe. La invocadora no ocupa ninguno: viaja como una bruja con Flag.VARIANT,
-## que en las brujas no se usa.
+## que en las brujas no se usa. El Sereno, igual: como un Aplastador con esa marca.
 const FIRST_ELITE_CODE := Type.SUMMONER
 
 ## Los comunes que a veces salen distintos: el rabioso, el coloso y el tóxico.
@@ -236,12 +236,14 @@ func type_code() -> int:
 		return FIRST_ELITE_CODE + ELITES.find(type)
 	if type == Type.SUMMONER and is_variant:
 		return FIRST_ELITE_CODE + ELITES.find(Type.BUFFER)
+	if type == Type.BOSS_NIGHT_GUARD:
+		return Type.BOSS_BRUISER
 	return Type.BUFFER if type == Type.SUMMONER else type
 
 
 ## Si viaja con Flag.VARIANT.
 func has_variant_flag() -> bool:
-	return is_variant or type == Type.SUMMONER
+	return is_variant or type == Type.SUMMONER or type == Type.BOSS_NIGHT_GUARD
 
 
 ## Más vida y más velocidad que los de su tipo. Se usa apenas nace.

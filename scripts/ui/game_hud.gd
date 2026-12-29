@@ -89,8 +89,10 @@ var _banner_left := 0.0
 var _next_text := ""
 var _next_detail := ""
 var _announced_wave := 0
-## Ya se avisó que el jefe de ahora se transformó.
-var _announced_last := false
+## Qué parte de la pelea con el jefe de ahora ya se avisó.
+var _announced_stage := 0
+## Adónde manda el jefe a ir, si pide algo. INF si no.
+var _goal := Vector2.INF
 ## Cuál de Enemy.ELITES llegó, y cuánto falta para que se vaya el aviso.
 var _elite_index := 0
 var _elite_left := 0.0
@@ -124,7 +126,8 @@ func _process(delta: float) -> void:
 		_crew.queue_redraw()
 	var is_over := _is_over()
 	_elite_left = maxf(0.0, _elite_left - delta)
-	_elites.visible = not is_over and not enemies.elites.is_empty()
+	_goal = enemies.boss.goal_for(player.position) if enemies.boss != null and player.alive else Vector2.INF
+	_elites.visible = not is_over and (not enemies.elites.is_empty() or _goal != Vector2.INF)
 	if _elites.visible:
 		_elites.queue_redraw()
 	_notices.visible = not is_over
@@ -141,7 +144,7 @@ func _process(delta: float) -> void:
 	for weapon in weapons.weapons:
 		levels = levels * 64 + weapon.type * 100 + weapon.level
 	_texts_state = _refresh(_texts, _texts_state, hash(Vector4i(health * 10000 + int(player.max_health), player.level * 1000 + enemies.current_wave,
-			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 + enemies.boss.type * 100 + enemies.boss.rank + int(enemies.boss.unleashed) * 50 if enemies.boss else 0))
+			enemies.total_kills, levels)) ^ hash(day.clock_tens()) ^ (1 + enemies.boss.type * 100 + enemies.boss.rank + enemies.boss.stage() * 50 + hash(enemies.boss.order()) if enemies.boss else 0))
 	_notices_state = _refresh(_notices, _notices_state, 1 + int(player.has_fuel()) * 2 + blink * 4 * int(not player.has_fuel())
 			+ int(player.alive) * 8 + int(_is_waiting()) * 16)
 
@@ -189,13 +192,13 @@ func _update_banner(delta: float) -> void:
 		_announced_wave = enemies.current_wave
 		var is_boss := Boss.type_for_wave(_announced_wave) >= 0
 		if _announced_wave == GameConfig.FINAL_WAVE:
-			announce("OLEADA FINAL", "Vienen los cuatro jefes, de a uno, y toda la horda: si la limpiás, ganás")
+			announce("OLEADA FINAL", "Queda uno solo: el que cuida el estacionamiento. Si cae, ganás")
 		else:
 			announce("OLEADA %d%s" % [_announced_wave, " · JEFE" if is_boss else ""])
-	var is_last := enemies.boss != null and enemies.boss.unleashed
-	if is_last and not _announced_last:
-		announce(enemies.boss.title(), Boss.LAST_HINTS[enemies.boss.type], true)
-	_announced_last = is_last
+	var stage := enemies.boss.stage() if enemies.boss != null else 0
+	if stage > _announced_stage:
+		announce(enemies.boss.stage_title(), enemies.boss.stage_hint(), true)
+	_announced_stage = stage
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		_banner.visible = _banner_left > 0.0 and player.alive and not _is_won()
@@ -241,24 +244,31 @@ func welcome_elite(enemy: Enemy) -> void:
 	_elite_left = ELITE_TIME
 
 
-## Quién llegó, y una flecha con una calavera hacia cada mini jefe que no se ve.
+## Quién llegó, y una flecha con una calavera hacia cada mini jefe que no se ve. También hacia donde manda ir el jefe.
 func _draw_elites(layer: Control) -> void:
 	var corner := Game.camera_for(player.position)
 	for elite in enemies.elites:
-		var place := elite.position - corner
-		if not elite.alive or Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
-			continue
-		var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
-		var way := edge.direction_to(place)
-		var beat := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.008)
-		layer.draw_circle(edge - way * 16.0, 19.0 * beat, Color(0.05, 0.03, 0.03, 0.75))
-		_draw_arrow(layer, edge + way * 4.0, way, elite.glow)
-		_piece(layer, HUDAtlas.ICON_SKULL, edge - way * 16.0 - HUDAtlas.ICON_SKULL.size, elite.glow.lightened(0.3))
+		if elite.alive:
+			_draw_edge_arrow(layer, elite.position - corner, HUDAtlas.ICON_SKULL, elite.glow)
+	if _goal != Vector2.INF:
+		_draw_edge_arrow(layer, _goal - corner, HUDAtlas.ICON_LIGHTS, NightGuard.LIGHT)
 	if _elite_left > 0.0:
 		var fade := clampf(minf(_elite_left / 0.5, (ELITE_TIME - _elite_left) / 0.2), 0.0, 1.0)
 		var color := Enemy.ELITE_GLOWS[_elite_index].lightened(0.25)
 		_text_outlined(layer, ELITE_LINE, "MINI JEFE: " + Enemy.ELITE_NAMES[_elite_index], 32, Color(color, fade))
 		_text_outlined(layer, ELITE_LINE + 28.0, Enemy.ELITE_HINTS[_elite_index], 20, Color(BONE, fade))
+
+
+## Una flecha en el borde hacia algo que quedó afuera de la pantalla.
+func _draw_edge_arrow(layer: Control, place: Vector2, icon: Rect2, color: Color) -> void:
+	if Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
+		return
+	var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
+	var way := edge.direction_to(place)
+	var beat := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.008)
+	layer.draw_circle(edge - way * 16.0, 19.0 * beat, Color(0.05, 0.03, 0.03, 0.75))
+	_draw_arrow(layer, edge + way * 4.0, way, color)
+	_piece(layer, icon, edge - way * 16.0 - icon.size, color.lightened(0.3))
 
 
 func _is_health_low() -> bool:
@@ -317,7 +327,11 @@ func _draw_dials(layer: Control) -> void:
 		layer.draw_rect(Rect2(DASHBOARD + Vector2(x, HEALTH_BAR.position.y) * PIXEL, Vector2(PIXEL, HEALTH_BAR.size.y * PIXEL)), Color(0, 0, 0, 0.45))
 	_draw_bar(layer, XP, XP_BAR, player.xp_progress(), Color(0.3, 0.56, 0.72))
 	if enemies.boss != null:
-		_draw_bar(layer, BOSS, BOSS_BAR, enemies.boss.health / enemies.boss.max_health, RED)
+		var marks := enemies.boss.stage_marks()
+		_draw_bar(layer, BOSS, BOSS_BAR, enemies.boss.health / enemies.boss.max_health, RED if marks.is_empty() else AMBER)
+		for mark in marks:
+			layer.draw_rect(Rect2(BOSS + Vector2(BOSS_BAR.position.x + roundf(BOSS_BAR.size.x * mark) - 1.0, BOSS_BAR.position.y - 1.0) * PIXEL,
+					Vector2(2.0, BOSS_BAR.size.y + 2.0) * PIXEL), BONE)
 	_draw_lamps(layer)
 	_draw_needle(layer)
 
@@ -363,6 +377,7 @@ func _draw_texts(layer: Control) -> void:
 		_draw_weapon(layer, _slot(i), weapons.weapons[i])
 	if enemies.boss != null:
 		_text_outlined(layer, BOSS.y + 52, "EL " + enemies.boss.title(), 20, RED.lightened(0.25))
+		_text_outlined(layer, BOSS.y + 86, enemies.boss.order(), 26, NightGuard.LIGHT)
 
 
 func _draw_weapon(layer: Control, corner: Vector2, weapon: Weapon) -> void:
