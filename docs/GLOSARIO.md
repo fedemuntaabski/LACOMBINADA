@@ -102,13 +102,14 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Variant** | Un enemigo común que a veces sale con otro color y otros números | El rabioso, el coloso y el tóxico (`VARIANT_...`) |
 | **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
 | **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: los zombis pegan un poco más, y a cambio hay una ventaja al azar |
-| **Armor** / **damage reduction** | Qué parte de cada golpe no entra. No es lo mismo que tener más vida | El blindaje de cada vehículo (`..._ARMOR`) |
+| **Armor** / **damage reduction** | Qué parte de cada golpe no entra. No es lo mismo que tener más vida | El blindaje de cada vehículo (`..._ARMOR`): con 25 %, un golpe de 20 saca 15. Se explica al elegir, `scripts/ui/vehicle_details.gd` |
 | **Signature upgrade** | Una mejora que solo tiene un personaje | Las propias de cada vehículo (`OWN_SPECIALS`) |
 | **Pity timer** | Asegurar algo raro después de un tiempo sin que salga | Las dos mejoras propias del vehículo y la especial de cada arma |
 | **Waypoint** / **objective marker** | La marca que dice adónde ir | La flecha de las misiones, `scripts/ui/mission_panel.gd` |
 | **Capture point** | Un lugar que se activa quedándose cerca un rato | Armar el surtidor o defender la zona de una misión |
 | **Loadout** / **starting kit** | Con qué arranca cada personaje | Los cuatro vehículos, `scripts/entity/vehicle.gd` |
 | **Telegraph** | Avisar un ataque antes de que pegue, para que se pueda esquivar | Los círculos y las franjas rojas del piso |
+| **Input lockout** / **grace period** | Ignorar las teclas un momento, para que nadie elija algo sin querer | El menú del final (`EndMenu.WAIT` y `FADE`) |
 | **Final wave** / **win condition** | La última oleada / lo que hay que hacer para ganar | La 25 (`FINAL_WAVE`): limpiarla |
 | **Themed wave** | Una oleada donde abunda un tipo de enemigo | La de cada jefe trae más de los suyos (`BOSS_KIN_FACTOR`) |
 | **Survivors-like** / **bullet heaven** | El género: armas automáticas, hordas y mejoras | |
@@ -198,6 +199,7 @@ Fuentes: [Using MultiMesh](https://docs.godotengine.org/en/4.8/tutorials/perform
 | **TURN** | Un servidor que hace de puente cuando dos redes no dejan conectarse directo | No se usa: es pago. Sin él, a algunas personas no les va a conectar (pasa más con datos del celular o redes de oficina) |
 | **Matchmaking** / **quick play** | Buscarle compañeros a quien quiere jugar | "Buscar partida": se suma a una sala abierta; si no hay, abre una y sigue mirando |
 | **Lobby** / **room code** | La sala de espera / el código para entrar a una privada | `scripts/ui/lobby_screen.gd` |
+| **Rematch** / **ready check** | Jugar otra con el mismo equipo / que todos confirmen antes de arrancar | El final de la partida, `scripts/ui/end_menu.gd`. Se puede cambiar de vehículo sin cortar la conexión |
 | **Latency** / **ping** | Lo que tarda un mensaje en llegar / en ir y volver | Se mide una vez por segundo |
 | **Emote** / **emote wheel** | Un gesto que ven los demás / el menú redondo para elegirlo | La tecla G, `scripts/ui/emote_wheel.gd` |
 | **Rate limit** | Un tope para que nadie mande mensajes sin parar | Uno cada 0,4 segundos en la charla y los gestos |

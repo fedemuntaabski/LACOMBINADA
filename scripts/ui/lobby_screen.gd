@@ -10,16 +10,18 @@ const CODE_LETTERS := "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 const CODE_SIZE := 5
 const CARD := Vector2(188, 292)
 const CARD_GAP := 12.0
-const CARDS := Vector2(34, 206)
-const CHAT := Rect2(838, 206, 408, 292)
-const CHAT_ENTRY := Rect2(850, 452, 384, 34)
+const CARDS := Vector2(34, 132)
+const CHAT := Rect2(838, 132, 408, 292)
+const CHAT_ENTRY := Rect2(850, 378, 384, 34)
 const CHAT_WIDTH := 372.0
 ## La cinta de abajo de cada ficha, que dice si ya dio listo.
 const READY_STRIP := 30.0
-const READY_BUTTON := Rect2(660, 580, 300, 62)
+## Qué hace el vehículo propio: el blindaje y sus mejoras.
+const DETAILS := Rect2(34, 466, 1212, 86)
+const READY_BUTTON := Rect2(660, 596, 300, 60)
 ## En una sala pública no hay invitación para copiar: queda solo y en el medio.
-const LONE_READY_BUTTON := Rect2(490, 580, 300, 62)
-const COPY_BUTTON := Rect2(320, 580, 300, 62)
+const LONE_READY_BUTTON := Rect2(490, 596, 300, 60)
+const COPY_BUTTON := Rect2(320, 596, 300, 60)
 const COPIED_TIME := 2.0
 const READY_COLOR := Color(0.6, 0.86, 0.42)
 
@@ -187,7 +189,10 @@ func _choice_at(point: Vector2) -> int:
 
 
 func _draw() -> void:
-	_draw_title("EN EQUIPO", 64, 120.0, 4.0, 0.6)
+	if session.state == CoopSession.State.WAITING:
+		_draw_title("EN EQUIPO", 44, 66.0, 3.0, 0.6)
+	else:
+		_draw_title("EN EQUIPO", 64, 120.0, 4.0, 0.6)
 	match session.state:
 		CoopSession.State.IDLE:
 			if _typing:
@@ -233,15 +238,16 @@ func _draw_message(message: String, detail: String) -> void:
 
 func _draw_room() -> void:
 	if session.countdown >= 0.0:
-		_centered(Fonts.plate, 182.0, "EMPIEZA EN %d" % ceili(session.countdown), 40, READY_COLOR)
+		_centered(Fonts.plate, 114.0, "EMPIEZA EN %d" % ceili(session.countdown), 34, READY_COLOR)
 	elif session.code.is_empty():
-		_centered(Fonts.plate, 180.0, "SALA DE ESPERA", 34, GameHUD.AMBER)
+		_centered(Fonts.plate, 112.0, "SALA DE ESPERA", 28, GameHUD.AMBER)
 	else:
-		_centered(Fonts.plate, 180.0, "CÓDIGO DE LA SALA:  " + session.code, 34, GameHUD.AMBER)
+		_centered(Fonts.plate, 112.0, "CÓDIGO DE LA SALA:  " + session.code, 28, GameHUD.AMBER)
 	for i in CoopSession.MAX_CREW:
 		_draw_card(i, _card_rect(i))
 	_draw_chat()
-	_centered(Fonts.plate, 562.0, _wait_text(), 20, TEXT)
+	VehicleDetails.draw_compact(self, DETAILS, Vehicle.of(session.vehicles[session.slot]))
+	_centered(Fonts.plate, 582.0, _wait_text(), 20, TEXT)
 	var is_ready := session.is_ready(session.slot)
 	DrawUtil.button(self, _ready_button(), "SACAR EL LISTO" if is_ready else "¡LISTO!", not is_ready, 22 if is_ready else 32)
 	if not session.code.is_empty():

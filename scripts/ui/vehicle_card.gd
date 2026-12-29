@@ -14,15 +14,15 @@ const COMPACT_BAR_STEP := 18.0
 static func draw(item: CanvasItem, area: Rect2, vehicle: Vehicle, title: String, paint: Color, highlighted: bool, compact := false) -> void:
 	DrawUtil.plate(item, area, highlighted)
 	var center := area.get_center().x
-	var photo := Rect2(area.position + Vector2(MARGIN, MARGIN), Vector2(area.size.x - MARGIN * 2.0, area.size.y * (0.42 if compact else 0.38)))
+	var photo := Rect2(area.position + Vector2(MARGIN, MARGIN), Vector2(area.size.x - MARGIN * 2.0, area.size.y * (0.42 if compact else 0.34)))
 	DrawUtil.window(item, photo)
 	# Todos a la misma escala: se ve cuál es más grande
 	vehicle.draw_on(item, photo.get_center(), photo.size.y / 146.0, paint)
-	var y := photo.end.y + (26.0 if compact else 33.0)
+	var y := photo.end.y + (26.0 if compact else 30.0)
 	DrawUtil.text_centered(item, Fonts.plate, center, y, title, 20 if compact else 28, GameHUD.AMBER if highlighted else GameHUD.BONE)
 	if not compact:
-		DrawUtil.text_centered(item, Fonts.regular, center, y + 24.0, vehicle.trait_text, 15, Screen.TEXT)
-		y += 32.0
+		DrawUtil.text_centered(item, Fonts.regular, center, y + 21.0, vehicle.trait_text, 15, Screen.TEXT)
+		y += 20.0
 	y += 12.0
 	_draw_bars(item, Rect2(area.position.x + MARGIN + 4.0, y, area.size.x - MARGIN * 2.0 - 8.0, 0), vehicle, compact)
 	y += BAR_STEP * LABELS.size() + 5.0

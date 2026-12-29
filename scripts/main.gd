@@ -108,6 +108,7 @@ func _start_game() -> void:
 		_game.vehicles[0] = Settings.vehicle
 		_game.restart_requested.connect(_curtain.change.bind(_start_game))
 	_game.menu_requested.connect(_curtain.change.bind(_return_to_menu))
+	_game.vehicles_requested.connect(_change_vehicle)
 	_game.options_requested.connect(_show_options_from_game)
 	add_child(_game)
 	# La consola cambiaría la partida de los demás
@@ -125,6 +126,32 @@ func _show_lobby() -> void:
 		_session.closed.connect(_on_session_closed)
 		add_child(_session)
 	_open_screen(LobbyScreen.new(_session), _show_main_menu)
+
+
+## Terminó la partida y quiere otro vehículo. En equipo la partida queda escondida, así nadie pierde la conexión: elige y
+## vuelve con el listo dado. Mientras mira no puede arrancar la revancha sin él.
+func _change_vehicle() -> void:
+	if _session == null:
+		_curtain.change(func() -> void:
+			_debug.close()
+			_end_game()
+			Sound.stop_effects()
+			Sound.play_menu_music()
+			_show_vehicles())
+		return
+	_session.ask_ready(false)
+	_game.hide()
+	var screen := VehicleScreen.new("LISTO CON ESTE")
+	screen.chosen.connect(func() -> void:
+		_session.pick_vehicle(Settings.vehicle)
+		_session.ask_ready(true)
+		_return_to_game())
+	_open_screen(screen, _return_to_game)
+
+
+func _return_to_game() -> void:
+	_close_menus()
+	_game.show()
 
 
 ## La revancha arranca cuando todos los que quedan dan listo. Si se fueron todos, a buscar otros.
@@ -164,6 +191,5 @@ func _return_to_menu() -> void:
 func _show_options_from_game() -> void:
 	_game.hide()
 	_open_screen(OptionsScreen.new(), func() -> void:
-		_close_menus()
-		_game.show()
+		_return_to_game()
 		_game.pause_menu.open())

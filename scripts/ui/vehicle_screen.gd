@@ -4,13 +4,20 @@ extends Screen
 
 signal chosen
 
-const CARD := Vector2(272, 372)
-const GAP := 20.0
-const TOP := 174.0
-const PLAY_BUTTON := Rect2(490, 590, 300, 62)
+const CARD := Vector2(278, 306)
+const GAP := 18.0
+const TOP := 116.0
+const DETAILS := Rect2(57, 432, 1166, 172)
+const PLAY_BUTTON := Rect2(490, 610, 300, 50)
 
 var _selected := Settings.vehicle
 var _is_over_play := false
+var _play_label := ""
+
+
+func _init(play_label := "SALIR A JUGAR") -> void:
+	super()
+	_play_label = play_label
 
 
 func handle_key(key: Key) -> void:
@@ -63,14 +70,11 @@ func _card_rect(index: int) -> Rect2:
 
 
 func _draw() -> void:
-	_draw_title("¿CON QUÉ SALÍS?", 60, 112.0, 4.0, 0.6)
-	DrawUtil.text_centered(self, Fonts.plate, SCREEN_SIZE.x / 2.0, 152.0, "Cada uno maneja distinto y arranca con otra arma", 20, TEXT)
+	_draw_title("¿CON QUÉ SALÍS?", 46, 70.0, 3.0, 0.6)
+	DrawUtil.text_centered(self, Fonts.plate, SCREEN_SIZE.x / 2.0, 101.0, "Cada uno maneja distinto y arranca con otra arma", 18, TEXT)
 	for i in Vehicle.ALL.size():
 		var vehicle := Vehicle.ALL[i]
 		VehicleCard.draw(self, _card_rect(i), vehicle, vehicle.name, Color.WHITE, i == _selected)
-	var names := PackedStringArray()
-	for type in Vehicle.ALL[_selected].own:
-		names.append(UpgradeOption.OWN_SPECIALS[type][0])
-	DrawUtil.text_centered(self, Fonts.plate, SCREEN_SIZE.x / 2.0, 572.0, "Mejoras que solo le salen a este:  " + "  ·  ".join(names), 18, UpgradeMenu.OWN_COLOR)
-	DrawUtil.button(self, PLAY_BUTTON, "SALIR A JUGAR", _is_over_play, 28)
+	VehicleDetails.draw(self, DETAILS, Vehicle.ALL[_selected])
+	DrawUtil.button(self, PLAY_BUTTON, _play_label, _is_over_play, 26)
 	_draw_back_hint()

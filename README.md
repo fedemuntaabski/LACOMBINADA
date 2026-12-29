@@ -8,7 +8,7 @@ Juego de supervivencia para el navegador. Manejás una camioneta, un auto, una m
 
 Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.com/fedemuntaabski/ATROPELLALO), la versión original en Java.
 
-- **Cuatro vehículos** para elegir, con números y arma distintos, y algo propio desde el arranque: la camioneta dispara más seguido, el auto barre lo que lo rodea al doblar, la moto vuela y atrae la experiencia, y el blindado aguanta de todo y aplasta, pero anda y dispara más lento.
+- **Cuatro vehículos** para elegir, con números y arma distintos, y algo propio desde el arranque: la camioneta dispara más seguido, el auto barre lo que lo rodea al doblar, la moto vuela y atrae la experiencia, y el blindado aguanta de todo y aplasta, pero anda y dispara más lento. Al elegirlo se ve qué hace cada mejora propia y cuánto frena su blindaje.
 - **Ocho armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas, francotirador, lanzasierras y minas de chatarra.
 - **Evoluciones.** Cada arma tiene una mejora especial, que aparece seguro. Con ella, al llegar al nivel 10 se convierte en otra cosa y ya no sube más.
 - **Nueve tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes. El blindado avanza detrás de un escudo: hay que rodearlo o romperlo. La bruja hace más rápidos y fuertes a los que están en su círculo y cura de a poco a los heridos, y un hilo de luz muestra a cuáles; cuanto más avanza la partida, más fuerte es su hechizo. La invocadora, desde la oleada 7, trae crías sin parar hasta que cae. Las dos se esconden atrás de la horda: hay que ir a buscarlas. El rápido, el lento y el explosivo a veces salen distintos: rabioso, coloso y tóxico.
@@ -39,7 +39,9 @@ Hace falta un teclado.
 | Hacer un gesto | G, y después el número o un clic |
 | Escribir en la sala de espera | T, y Enter para mandar |
 | Pausa y estadísticas | Esc |
-| Volver a empezar después de perder o ganar (en equipo, cuando todos la aprietan) | R |
+| Al perder o ganar: reintentar, elegir otro vehículo o volver al menú | Las flechas y Enter, o un clic; R reintenta y Esc va al menú |
+
+En equipo, la revancha arranca cuando todos dan el listo, y antes cada uno puede cambiar de vehículo sin salir de la partida.
 
 En el piso aparece chatarra, que repara. Cuando queda poco combustible, una flecha señala el mejor surtidor. Si las explosiones te molestan, en **Opciones** se puede bajar o apagar el temblor de la pantalla.
 
