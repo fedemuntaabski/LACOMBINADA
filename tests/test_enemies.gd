@@ -1015,7 +1015,7 @@ func test_waves_bring_their_elites() -> void:
 	check_equal(seen.size(), EnemyManager.elite_count(7), "mini jefes en la oleada 7")
 
 
-## La última oleada: vienen los cuatro jefes de a uno, y al limpiarla se gana.
+## La última oleada: aparece el Sereno, solo él, con pocos zombis; pasa por todas sus partes, y cuando cae se gana.
 func test_final_wave_is_won() -> void:
 	var game := create_game()
 	game.player.god_mode = true
@@ -1023,23 +1023,180 @@ func test_final_wave_is_won() -> void:
 	game.enemies.spawn_enabled = true
 	game.enemies.current_wave = GameConfig.FINAL_WAVE - 1
 	game.enemies._wave_in_progress = false
-	game.player.health = 10.0
-	var seen: Array[Enemy.Type] = []
-	for i in 60 * 240:
+	var phases: Array[int] = []
+	var crowd := 0
+	for i in 60 * 120:
 		game.enemies.step(FRAME, game.player.position)
 		if game.is_won:
 			break
-		if game.enemies.boss != null and game.enemies.boss.type not in seen:
-			seen.append(game.enemies.boss.type)
-		for enemy in game.enemies.enemies:
-			enemy.take_damage(1e9)
-	check_equal(seen, EnemyManager.FINALS, "vienen los cuatro jefes")
+		crowd = maxi(crowd, game.enemies.enemies.size())
+		check(game.enemies.elites.is_empty(), "sin mini jefes")
+		var boss := game.enemies.boss as NightGuard
+		if boss == null:
+			check(game.enemies.boss == null, "no viene ningún otro jefe")
+			continue
+		if boss.phase not in phases:
+			phases.append(boss.phase)
+		# Un golpe enorme cada tanto, y los generadores rotos a mano
+		if i % 30 == 0 and boss.alive:
+			boss.generators = 0
+			boss.take_damage(1e9)
+	check_equal(phases, [0, 1, 2, 3] as Array[int], "pasa por las cuatro partes")
+	check(crowd <= GameConfig.FINAL_ENEMIES, "lo acompañan pocos: %d" % crowd)
+	check(game.loot.scrap.size() >= GameConfig.FINAL_SCRAP * 3, "deja chatarra en cada cambio")
 	check(game.is_won and game.is_over() and not game.is_lost(), "se gana la partida")
 	check_equal(game.enemies.current_wave, GameConfig.FINAL_WAVE, "no hay más oleadas")
-	check(game.player.health > 10.0, "cada jefe que cae repara un poco")
 	for i in 30:
 		game.step(FRAME, Vector2.ZERO)
 	check(game.is_won, "queda en el cartel")
+
+
+## Un Sereno solo, en la parte que se pida y sin nada que lo frene.
+func _night_guard(phase: NightGuard.Phase, center: Vector2, players: Array[Player]) -> NightGuard:
+	var boss := NightGuard.create_final(center, 1.0, 1)
+	add_child(boss)
+	boss.position = center
+	boss.players = players
+	boss.prey = players
+	boss.phase = phase
+	boss._guard = 0.0
+	return boss
+
+
+func test_night_guard_phases_cannot_be_skipped() -> void:
+	var boss := _night_guard(NightGuard.Phase.ROUND, CENTER, [])
+	for next in [NightGuard.Phase.POWER, NightGuard.Phase.BLACKOUT, NightGuard.Phase.LAST]:
+		boss._guard = 0.0
+		boss.generators = 0
+		boss.take_damage(1e9)
+		check(boss.alive and boss.phase == next, "de a una parte: %s" % boss.stage_title())
+		check_near(boss.health, boss.max_health * GameConfig.FINAL_PHASES[next - 1], boss.max_health * 0.02, "y con la vida justa")
+		var health := boss.health
+		boss.take_damage(1e9)
+		check_equal(boss.health, health, "mientras cambia no recibe daño")
+	boss._guard = 0.0
+	boss.take_damage(1e9)
+	check(not boss.alive and not boss.can_be_removed(), "cae de a poco")
+	for i in 60 * 4:
+		boss.step(FRAME, CENTER)
+	check(boss.can_be_removed(), "y termina de caer")
+
+
+## Cada ataque le pega al que se queda quieto sin matarlo, avisando antes, y cualquier vehículo lo puede esquivar.
+func test_night_guard_attacks_can_be_dodged() -> void:
+	seed(5)
+	for vehicle: Vehicle.Type in Vehicle.Type.values():
+		for phase: int in NightGuard.ROUTINES.size():
+			for turn in NightGuard.ROUTINES[phase].size():
+				for place: Vector2 in [CENTER, Vector2(300, 250), Vector2(1500, 850)]:
+					for dodges: bool in [false, true]:
+						var player := create_player(place)
+						player.vehicle = Vehicle.of(vehicle)
+						player.armor = 0.0
+						# Contra el alambrado se prueba aparte: acá alcanza con que esté abierto
+						var boss := _night_guard(phase as NightGuard.Phase, place + Vector2(260, 90) * (1.0 if place.x < 900.0 else -1.0), [player])
+						boss._attacks = turn
+						boss._attack(player.position)
+						var what := "%s, ataque %d de la parte %d" % [player.vehicle.name, boss.attack_kind(), phase]
+						var warning := 0.0
+						while boss.special_time >= 0.0:
+							if dodges:
+								player.set_movement(_guard_way_out(boss, player))
+								player.step(FRAME)
+							boss.step(FRAME, player.position)
+							if player.health == player.max_health:
+								warning += FRAME
+						var lost := player.max_health - player.health
+						if dodges:
+							check_equal(lost, 0.0, what + ": daño al que esquiva desde %s" % place)
+						else:
+							check(lost > 0.0 or place != CENTER, what + ": le pega al que se queda")
+							check(lost < player.max_health * 0.75, what + ": no lo mata: %.0f" % lost)
+							check(warning > 0.9, what + ": avisa antes: %.2f s" % warning)
+						boss.free()
+						player.free()
+
+
+## Va adonde le piden y, si no le piden nada, a lo más libre que tenga a mano.
+func _guard_way_out(boss: NightGuard, player: Player) -> Vector2:
+	var goal := boss.goal_for(player.position)
+	var best := Vector2.ZERO
+	var best_score := -INF
+	for i in 9:
+		var way := Vector2.ZERO if i == 8 else Vector2.from_angle(i * PI / 4.0)
+		var score := 0.0
+		for ahead: float in [0.1, 0.25, 0.45, 0.7, 1.0]:
+			var next := Player.clamped_to_world(player.position + way * player.speed * ahead)
+			if boss.threatens(next, ahead, 8.0):
+				score -= 100.0
+			if goal != Vector2.INF:
+				score -= next.distance_to(goal) * 0.1
+			score -= maxf(0.0, 200.0 - next.distance_to(boss.position)) * 0.05
+		if score > best_score + 0.01:
+			best_score = score
+			best = way.round()
+	return best
+
+
+## Con corriente no recibe daño; al chocar los generadores, con cualquier vehículo, queda aturdido.
+func test_night_guard_generators() -> void:
+	for crew in range(1, 5):
+		Arena.fit(crew)
+		var player := create_player(Vector2(100, 100))
+		player.god_mode = true
+		player.vehicle = Vehicle.of(crew - 1)
+		var fallen := create_player(NightGuard.generator_place(0))
+		fallen.fall()
+		var boss := _night_guard(NightGuard.Phase.ROUND, Arena.size / 2.0, [player, fallen])
+		boss.take_damage(1e9)
+		check_equal(boss._generators_left(), GameConfig.FINAL_GENERATORS + crew - 1, "generadores para %d" % crew)
+		boss._guard = 0.0
+		var health := boss.health
+		boss.take_damage(500.0)
+		check_equal(boss.health, health, "la corriente lo protege")
+		check(boss.is_guarded(), "y se ve")
+		var time := 0.0
+		while boss.generators != 0 and time < 90.0:
+			player.set_movement(player.position.direction_to(boss.goal_for(player.position)))
+			player.step(FRAME)
+			boss.step(FRAME, player.position)
+			time += FRAME
+		check(time < 40.0, "uno solo los rompe a todos, aunque haya un caído: %.0f s" % time)
+		check(boss.is_stunned(), "queda aturdido")
+		boss.take_damage(100.0)
+		check_near(health - boss.health, 100.0 * GameConfig.FINAL_STUN_WEAKNESS, 0.01, "y recibe más daño")
+	Arena.fit(1)
+
+
+## Desde cualquier rincón del mapa, el vehículo más lento llega a un círculo de luz.
+func test_night_guard_lamps_are_at_hand() -> void:
+	for crew in [1, 4]:
+		Arena.fit(crew)
+		var boss := _night_guard(NightGuard.Phase.BLACKOUT, Arena.size / 2.0, [])
+		for i in 40:
+			boss.special_center = Vector2(randf() * Arena.size.x, randf() * Arena.size.y)
+			boss.special_angle = randf() * TAU
+			for j in 25:
+				var here := Player.clamped_to_world(Vector2(j % 5, j / 5) / 4.0 * Arena.size)
+				var way := here.distance_to(boss.closest_lamp(here)) - GameConfig.FINAL_LAMP_RADIUS
+				check(way < GameConfig.ARMORED_SPEED * (GameConfig.FINAL_SCREAM_TIME - 0.9), "queda a mano: a %.0f píxeles" % way)
+	Arena.fit(1)
+
+
+## Al final afuera del alambrado se pierde vida, y adentro no.
+func test_night_guard_fence_closes() -> void:
+	var inside := create_player(CENTER)
+	var outside := create_player(Vector2(60, 60))
+	var boss := _night_guard(NightGuard.Phase.LAST, CENTER + Vector2(0, 200), [inside, outside])
+	boss._rest = 1e9
+	for i in 60:
+		boss.step(FRAME, CENTER)
+	check_equal(outside.health, outside.max_health, "al principio llega a todo el mapa")
+	boss._zone_time = GameConfig.FINAL_ZONE_TIME
+	for i in 60:
+		boss.step(FRAME, boss.position)
+	check_near(outside.max_health - outside.health, GameConfig.FINAL_ZONE_DAMAGE * (1.0 - outside.armor), 0.5, "afuera lastima")
+	check_equal(inside.health, inside.max_health, "adentro no")
 
 
 func test_experience_jumps_every_few_waves() -> void:

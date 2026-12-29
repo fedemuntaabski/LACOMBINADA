@@ -13,7 +13,7 @@ signal kin_called(count: int)
 ## Marcó un lugar que va a reventar: la misma cuenta la sigue cada invitado.
 signal blast_set(kind: Blast.Kind, center: Vector2, fuse: float)
 ## Empezó su último ataque.
-signal special_started(center: Vector2, angle: float)
+signal special_started(center: Vector2, angle: float, kind: int)
 
 class Blast:
 	enum Kind { RING, CRACK, CLAW, SHADOW, SPORE, SHEET }
@@ -45,6 +45,7 @@ const LAST_HINTS := {
 }
 ## Se suma al rango cuando viaja: ya se transformó.
 const LAST_FLAG := 128
+const NO_MARKS: Array[float] = []
 ## Cada cuánto larga una chispa transformado (segundos).
 const LAST_EMBER := 0.05
 ## Lo más que tarda en reventar algo: así viaja la mecha en un byte.
@@ -70,6 +71,10 @@ var unleashed := false
 var special_time := -1.0
 var special_center := Vector2.ZERO
 var special_angle := 0.0
+## Cuál es, para el que tiene varios: viaja en un byte y cada jefe sabe qué quiere decir.
+var special_kind := 0
+## Cuánto oscurece todo, de 0 a 1.
+var gloom := 0.0
 ## Cuántas veces volvió ya: 0 la primera. Cada una suma ataques.
 var rank := 0
 ## Las camionetas de la partida: un ataque en área les pega a todas las que alcanza. En un invitado está vacía.
@@ -108,6 +113,8 @@ static func of_type(which: Type, corner: Vector2, scales := Vector3.ONE) -> Boss
 			return InfectorBoss.new(corner, scales)
 		Type.BOSS_SCRAPPER:
 			return ScrapperBoss.new(corner, scales)
+		Type.BOSS_NIGHT_GUARD:
+			return NightGuard.new(corner, scales)
 	return BruiserBoss.new(corner, scales)
 
 
@@ -123,14 +130,6 @@ static func create(wave: int, corner: Vector2, toughness := 1.0, level := 1) -> 
 	return boss
 
 
-## Uno de los de la oleada final: hace todo lo que sabe, pero aguanta menos.
-static func create_final(which: Type, corner: Vector2, toughness := 1.0, level := 1) -> Boss:
-	var health := GameConfig.BOSS_REPEAT_HEALTH * GameConfig.FINAL_BOSS_HEALTH * toughness * level_factor(GameConfig.FINAL_WAVE, level)
-	var boss := of_type(which, corner, Vector3(health, 1.0, GameConfig.BOSS_REPEAT_DAMAGE))
-	boss.rank = 2
-	return boss
-
-
 ## Cuánto más aguanta por el nivel del personaje, comparado con el que se espera en esa oleada.
 static func level_factor(wave: int, level: int) -> float:
 	var extra := level - GameConfig.BOSS_LEVEL_BASE - GameConfig.BOSS_LEVEL_PER_WAVE * wave
@@ -142,6 +141,35 @@ func title() -> String:
 	if unleashed:
 		return "%s %s" % [str(NAMES[type]).to_upper(), LAST_NAMES[type]]
 	return str(NAMES[type]).to_upper() + RANKS[mini(rank, RANKS.size() - 1)]
+
+
+## En qué parte de la pelea está: cada vez que cambia lo dice un cartel. Cero si todavía no hay nada que avisar.
+func stage() -> int:
+	return int(unleashed)
+
+
+## Lo que dice ese cartel, y abajo qué hay que hacer.
+func stage_title() -> String:
+	return title()
+
+
+func stage_hint() -> String:
+	return LAST_HINTS[type]
+
+
+## Con qué parte de la vida cambia: lo marca su barra.
+func stage_marks() -> Array[float]:
+	return NO_MARKS
+
+
+## Lo que hay que hacer ahora mismo, para mostrar debajo de su barra. Vacío: nada en especial.
+func order() -> String:
+	return ""
+
+
+## Adónde tiene que ir una camioneta que está en `point`, o INF si alcanza con esquivar.
+func goal_for(_point: Vector2) -> Vector2:
+	return Vector2.INF
 
 
 ## Lo que cada jefe agrega en la red para que los invitados vean venir sus ataques.
@@ -160,12 +188,23 @@ func take_damage(amount: float) -> void:
 	if _guard > 0.0:
 		return
 	# Un golpe enorme no se saltea ninguna fase
-	if not unleashed and not mirrored:
-		var next := GameConfig.BOSS_LAST_HEALTH if enraged else GameConfig.BOSS_FURY_HEALTH
+	var next := _next_health()
+	if next > 0.0 and not mirrored:
 		amount = minf(amount, (health - max_health * next * 0.99) / weakness)
 	super(amount)
-	if not alive or mirrored:
-		return
+	if alive and not mirrored:
+		_check_stage()
+
+
+## Con qué parte de la vida cambia la próxima vez, o cero si ya se lo puede matar.
+func _next_health() -> float:
+	if unleashed:
+		return 0.0
+	return GameConfig.BOSS_LAST_HEALTH if enraged else GameConfig.BOSS_FURY_HEALTH
+
+
+## Recibió un golpe: se fija si le toca cambiar.
+func _check_stage() -> void:
 	if not enraged:
 		if health <= max_health * GameConfig.BOSS_FURY_HEALTH:
 			_enrage()
@@ -212,11 +251,12 @@ func _is_special_due() -> bool:
 	return unleashed and _special_wait <= 0.0
 
 
-func _start_special(center: Vector2, angle: float) -> void:
+func _start_special(center: Vector2, angle: float, kind := 0) -> void:
 	# Redondeado como viaja: así todos sacan exactamente las mismas cuentas
 	angle = Packet.rounded_angle(angle)
+	special_kind = kind
 	begin_special(center, angle)
-	special_started.emit(center, angle)
+	special_started.emit(center, angle, kind)
 
 
 ## `late` es cuánto hace que empezó, si la noticia tardó en llegar.
@@ -315,6 +355,7 @@ func _step_base(delta: float) -> void:
 	_guard = maxf(0.0, _guard - delta)
 	if unleashed:
 		_step_last(delta)
+	_advance_special(delta)
 	for i in range(blasts.size() - 1, -1, -1):
 		var blast := blasts[i]
 		blast.fuse -= delta
@@ -336,6 +377,9 @@ func _step_last(delta: float) -> void:
 		_ember_wait = LAST_EMBER
 		if effects != null and alive and view.has_point(position):
 			effects.ember(position, size, _aura)
+
+
+func _advance_special(delta: float) -> void:
 	for i in _graze_waits.size():
 		_graze_waits[i] -= delta
 	if special_time < 0.0 or not alive:

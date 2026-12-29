@@ -28,7 +28,11 @@ func _ready() -> void:
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
 		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 188, 120),
-		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "transformacion": _unleashing, "desatado": _bouncing, "desatado_corre": _bouncing_run, "dividido": _splitting, "dividido_delatado": _split_told, "desbordado": _arms, "desbordado_aviso": _arms_warning, "imantado": _magnet, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "final": _final, "completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
+		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "transformacion": _unleashing, "desatado": _bouncing, "desatado_corre": _bouncing_run, "dividido": _splitting, "dividido_delatado": _split_told, "desbordado": _arms, "desbordado_aviso": _arms_warning, "imantado": _magnet, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "sereno_llega": _guard_arrives,
+		"sereno_linterna": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.BEAM, 2.0), "sereno_barrera": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.RING, 1.7),
+		"sereno_generadores": _guard_generators, "sereno_descarga": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.1), "sereno_rayo": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.58),
+		"sereno_apagon": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.SCREAM, 2.2), "sereno_alambrado": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.CROSS, 2.3), "sereno_cae": _guard_falls,
+		"completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
 		print("FOTOS ", " ".join(scenes.keys()))
@@ -291,11 +295,62 @@ func _victory() -> Game:
 	return game
 
 
-func _final() -> Game:
+## La oleada final con el Sereno y los zombis que lo acompañan.
+func _with_guard() -> Game:
 	var game := _game(NOON, GameConfig.FINAL_WAVE)
-	game.enemies.boss = Boss.create_final(Enemy.Type.BOSS_SCRAPPER, CENTER + Vector2(260, -60))
-	game.enemies.add_enemy(game.enemies.boss)
-	_run(game, 30)
+	game.weapons.weapons.clear()
+	var boss := NightGuard.create_final(CENTER + Vector2(280, -70), 1.0, 1)
+	game.enemies.boss = boss
+	game.enemies.add_enemy(boss)
+	for i in GameConfig.FINAL_ENEMIES - 1:
+		_add(game, game.enemies.random_type(1), CENTER + Vector2.from_angle(i * 2.4) * Vector2(300 + i * 24, 210 + i * 14))
+	return game
+
+
+func _guard_arrives() -> Game:
+	var game := _with_guard()
+	_run(game, 24)
+	return game
+
+
+## `seconds` de un ataque del Sereno, en la parte de la pelea en la que va.
+func _guard_fight(phase: NightGuard.Phase, attack: NightGuard.Attack, seconds: float) -> Game:
+	var game := _with_guard()
+	var boss: NightGuard = game.enemies.boss
+	_run(game, 5)
+	boss.phase = phase
+	boss.health = boss.max_health * (0.9 - 0.25 * phase)
+	boss._guard = 0.0
+	boss._zone_time = GameConfig.FINAL_ZONE_TIME * 0.8
+	boss.gloom = 0.0
+	boss._attacks = NightGuard.ROUTINES[phase].find(attack)
+	boss._attack(game.player.position)
+	game.hud._announced_stage = boss.stage()
+	game.hud._announced_wave = GameConfig.FINAL_WAVE
+	_run(game, roundi(seconds * 60.0))
+	return game
+
+
+func _guard_generators() -> Game:
+	var game := _with_guard()
+	var boss: NightGuard = game.enemies.boss
+	_run(game, 5)
+	boss._guard = 0.0
+	boss.take_damage(1e9)
+	_run(game, 125, Vector2.UP)
+	return game
+
+
+func _guard_falls() -> Game:
+	var game := _with_guard()
+	var boss: NightGuard = game.enemies.boss
+	_run(game, 5)
+	boss.phase = NightGuard.Phase.LAST
+	boss._guard = 0.0
+	boss.take_damage(1e9)
+	game.hud._announced_stage = boss.stage()
+	game.hud._announced_wave = GameConfig.FINAL_WAVE
+	_run(game, 100)
 	return game
 
 

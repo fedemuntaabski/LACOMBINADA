@@ -262,10 +262,11 @@ func _on_blast_set(kind: int, center: Vector2, fuse: float) -> void:
 	_events.add_ratio(fuse / Boss.MAX_FUSE)
 
 
-func _on_special_started(center: Vector2, angle: float) -> void:
+func _on_special_started(center: Vector2, angle: float, kind: int) -> void:
 	_events.add_byte(Event.SPECIAL)
 	_events.add_point(center)
 	_events.add_angle(angle)
+	_events.add_byte(kind)
 
 
 func _on_leapt(enemy: Enemy, target: Vector2) -> void:

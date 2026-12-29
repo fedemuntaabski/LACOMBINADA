@@ -97,7 +97,10 @@ func _ready() -> void:
 		var crew := int(args[3]) if args.size() > 3 else 1
 		var vehicle := int(args[4]) if args.size() > 4 else 0
 		for i in int(args[1]):
-			_report(await _play({"semilla": int(args[0]) + i, "conductor": args[2], "equipo": crew, "vehiculos": [vehicle]}))
+			var job := {"semilla": int(args[0]) + i, "conductor": args[2], "equipo": crew, "vehiculos": [vehicle]}
+			if args.size() > 5:
+				job["final"] = int(args[5])
+			_report(await _play(job))
 	get_tree().quit()
 
 
@@ -130,7 +133,7 @@ func _serve() -> void:
 
 
 ## Una partida entera. `job`: semilla, conductor (nombre, o sus números), equipo, vehiculos (se repiten si faltan) y, si se
-## quiere aislar algo, evento (-1 ninguno, o cuál es el único que sale) y regalo (una mejora que ya traen puesta).
+## quiere aislar algo, final (empieza en la última oleada con ese nivel ya elegido), evento (-1 ninguno, o cuál es el único que sale) y regalo (una mejora que ya traen puesta).
 func _play(job: Dictionary) -> Dictionary:
 	var game_seed := int(job.semilla)
 	var crew := int(job.get("equipo", 1))
@@ -177,6 +180,8 @@ func _play(job: Dictionary) -> Dictionary:
 		if job.has("regalo") and int(job.regalo) in truck.player.vehicle.own:
 			UpgradeManager.apply(UpgradeOption.new(int(job.regalo) as UpgradeOption.Type, "", ""), truck.player, truck.weapons)
 		_pilots.append(pilot)
+	if job.has("final"):
+		_skip_to_final(game, int(job.final), game_seed)
 	var event_wait := GameConfig.EVENT_FIRST_WAIT
 	var event_log: Array[Dictionary] = []
 	var last_event := EventManager.NONE
@@ -235,6 +240,18 @@ func _play(job: Dictionary) -> Dictionary:
 	game.queue_free()
 	await get_tree().process_frame
 	return result
+
+
+## Todos con ese nivel, las mejoras que hubieran elegido y la vida llena, a las puertas de la oleada final.
+func _skip_to_final(game: Game, level: int, game_seed: int) -> void:
+	for pilot in _pilots:
+		var player := pilot.truck.player
+		while player.level < level:
+			player.level += 1
+			UpgradeManager.apply(_pick(pilot, UpgradeManager.generate_options(player, pilot.truck.weapons), game_seed), player, pilot.truck.weapons)
+		player.xp_to_next_level = player._xp_needed()
+		player.health = player.max_health
+	game.enemies.current_wave = GameConfig.FINAL_WAVE - 1
 
 
 func _total_lost() -> float:
@@ -406,6 +423,13 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 	_look(game, pilot)
 	var here := player.position
 	var speed := player.current_speed()
+	# Lo que manda hacer el jefe final apura más que juntar experiencia. Por su nombre, para poder jugar una versión vieja
+	var pull := 0.008
+	if reads_warning and game.enemies.boss != null and game.enemies.boss.has_method(&"goal_for"):
+		var order: Vector2 = game.enemies.boss.call(&"goal_for", here)
+		if order != Vector2.INF:
+			goal = order
+			pull = 0.024
 	for i in 9:
 		var direction := Vector2.ZERO if i == 8 else Vector2.from_angle(i * PI / 4.0)
 		var score: float = pilot.random.randf() * float(skill.noise)
@@ -413,7 +437,7 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 			score -= (_bulk[i] + 0.5 * (_bulk[(i + 1) % 8] + _bulk[(i + 7) % 8])) * care * 0.05
 		for ahead in LOOK_AHEAD:
 			var next := here + direction * speed * ahead
-			score -= next.distance_to(goal) * 0.008
+			score -= next.distance_to(goal) * pull
 			var wall := minf(minf(next.x, Arena.size.x - next.x), minf(next.y, Arena.size.y - next.y))
 			score -= maxf(0.0, float(skill.wall) - wall) * 0.012
 			for j in _seen_places.size():

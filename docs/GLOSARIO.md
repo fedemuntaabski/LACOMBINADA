@@ -109,7 +109,11 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Capture point** | Un lugar que se activa quedándose cerca un rato | Armar el surtidor o defender la zona de una misión |
 | **Loadout** / **starting kit** | Con qué arranca cada personaje | Los cuatro vehículos, `scripts/entity/vehicle.gd` |
 | **Telegraph** | Avisar un ataque antes de que pegue, para que se pueda esquivar | Los círculos y las franjas rojas del piso |
-| **Final wave** / **win condition** | La última oleada / lo que hay que hacer para ganar | La 25 (`FINAL_WAVE`): limpiarla |
+| **Final wave** / **win condition** | La última oleada / lo que hay que hacer para ganar | La 25 (`FINAL_WAVE`): voltear al Sereno |
+| **Final boss** | El jefe único con el que termina el juego | El Sereno, `scripts/enemy/night_guard.gd` (`FINAL_...`) |
+| **Boss phases** | Las partes de una pelea: cambia lo que hace el jefe, y no se pueden saltear | Las cuatro del Sereno (`FINAL_PHASES`) |
+| **Mechanic check** | Un momento en que esquivar no alcanza: hay que hacer algo | Chocar los generadores, y meterse en la luz cuando grita |
+| **Shrinking zone** | El lugar para moverse se achica, y afuera se pierde vida | El alambrado de la última parte (`FINAL_ZONE_...`) |
 | **Themed wave** | Una oleada donde abunda un tipo de enemigo | La de cada jefe trae más de los suyos (`BOSS_KIN_FACTOR`) |
 | **Survivors-like** / **bullet heaven** | El género: armas automáticas, hordas y mejoras | |
 

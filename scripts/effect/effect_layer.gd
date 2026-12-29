@@ -3,6 +3,8 @@ extends Node2D
 ## Disparos, impactos, explosiones y fuego. También los destellos que iluminan la noche y el temblor de la cámara.
 
 const LIGHTS := 6
+## Cuántas de esas se pueden dejar fijas: al menos una queda para los disparos.
+const MAX_HELD := 4
 const FLASH := Color(1.0, 0.86, 0.6)
 const FIRE := Color(1.0, 0.95, 0.85, 0.95)
 const SMOKE := Color(0.62, 0.6, 0.58, 0.5)
@@ -22,6 +24,8 @@ var ground_marks: ParticlePool
 var shake := 0.0
 ## Destellos: x, y, radio y fuerza. Los usa DayCycle.
 var lights := PackedVector4Array()
+## Cuántos de los últimos lugares están tomados por luces fijas.
+var held_lights := 0
 
 var _pool := ParticlePool.new(900)
 var _light_lives := PackedFloat32Array()
@@ -475,8 +479,13 @@ func flame(weapon: Flamethrower, delta: float) -> void:
 ## Un destello de luz que ilumina la noche y se apaga en `life` segundos.
 func flash(center: Vector2, radius: float, strength: float, life: float) -> void:
 	# El lugar 0 queda para el lanzallamas, que se renueva en cada cuadro
-	_next_light = _next_light % (LIGHTS - 1) + 1
+	_next_light = _next_light % (LIGHTS - 1 - held_lights) + 1
 	_set_light(_next_light, Vector4(center.x, center.y, radius, strength), life)
+
+
+## Una luz que sigue prendida mientras se la pida en cada cuadro. Los lugares se cuentan desde el final.
+func hold_light(place: int, center: Vector2, radius: float, strength: float) -> void:
+	_set_light(LIGHTS - 1 - place, Vector4(center.x, center.y, radius, strength), 0.2)
 
 
 func add_shake(amount: float) -> void:
