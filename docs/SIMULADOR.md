@@ -6,7 +6,7 @@ Juega partidas enteras con el juego de verdad, sin dibujar, y mide qué pasó. L
 
 | Pregunta | Orden | Tarda (12 núcleos) |
 |---|---|---|
-| ¿Un arma está floja o rota? | `armas` | 7 segundos |
+| ¿Un arma está floja o rota? Rodeada, escapando y contra un jefe | `armas` | 20 segundos |
 | ¿Los vehículos están parejos, solos y en equipo? | `vehiculos 30` | 9 minutos |
 | ¿Sirven las mejoras propias de cada vehículo? | `propias 40` | 30 minutos |
 | ¿Un evento es un regalo? | `eventos 40` | 13 minutos |

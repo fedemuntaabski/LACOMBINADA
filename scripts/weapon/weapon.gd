@@ -16,7 +16,7 @@ const DESCRIPTIONS: Array[String] = [
 	"Alto daño, rango corto, %d proyectiles" % GameConfig.SHOTGUN_PROJECTILE_COUNT,
 	"Daño extremo, atraviesa %d enemigos" % GameConfig.SNIPER_PENETRATION,
 	"Una sierra que atraviesa todo y vuelve",
-	"Tira minas alrededor, que revientan al acercarse un zombi",
+	"Tira minas en el camino de los zombis que se acercan",
 ]
 ## Cómo se llaman después de evolucionar.
 const EVOLVED_NAMES: Array[String] = [

@@ -487,32 +487,36 @@ const SNIPER_RAY_WIDTH := 3.0
 # ---------- ARMAS - LANZASIERRAS
 
 ## Daño de cada pasada (pega a la ida y a la vuelta).
-const SAW_DAMAGE := 32.0
+const SAW_DAMAGE := 34.0
 ## Hasta dónde llega antes de volver.
 const SAW_RANGE := 230.0
 ## Segundos entre sierras.
-const SAW_FIRE_DELAY := 1.6
+const SAW_FIRE_DELAY := 1.3
 ## Velocidad de la sierra.
 const SAW_PROJECTILE_SPEED := 380.0
 ## Ancho de la sierra.
-const SAW_SIZE := 26.0
+const SAW_SIZE := 34.0
+## Segundos que se queda girando en la punta antes de volver.
+const SAW_SPIN_TIME := 0.3
+## Cada cuánto vuelve a morder al que sigue tocando (segundos). A un zombi común lo cruza antes; a un jefe, no.
+const SAW_BITE_TIME := 0.25
 ## Sierra dentada: cuánto más grande es.
-const SAW_SPECIAL_SIZE_FACTOR := 1.35
+const SAW_SPECIAL_SIZE_FACTOR := 1.5
 ## Sierra dentada: cuánto más pega a la vuelta.
-const SAW_SPECIAL_RETURN_FACTOR := 1.5
+const SAW_SPECIAL_RETURN_FACTOR := 3.0
 ## Molino de carne: grados entre una sierra y la otra.
-const SAW_EVOLUTION_SPREAD_ANGLE := 28.0
+const SAW_EVOLUTION_SPREAD_ANGLE := 60.0
 ## Molino de carne: daño de las sierras de los costados (1 = igual).
-const SAW_EVOLUTION_SIDE_DAMAGE := 0.6
+const SAW_EVOLUTION_SIDE_DAMAGE := 0.75
 
 # ---------- ARMAS - MINAS DE CHATARRA
 
 ## Daño en el centro de la explosión.
-const MINE_DAMAGE := 78.0
+const MINE_DAMAGE := 60.0
 ## A qué distancia tiene que haber un zombi para soltar una.
-const MINE_RANGE := 220.0
+const MINE_RANGE := 250.0
 ## Segundos entre minas.
-const MINE_FIRE_DELAY := 1.7
+const MINE_FIRE_DELAY := 1.5
 ## Radio de la explosión.
 const MINE_EXPLOSION_RADIUS := 105.0
 ## A qué distancia la hace reventar un zombi.
@@ -520,21 +524,25 @@ const MINE_TRIGGER_RADIUS := 60.0
 ## Lo más cerca del centro del vehículo que cae una mina: nunca abajo (píxeles).
 const MINE_THROW_MIN := 85.0
 ## Lo más lejos que cae (píxeles).
-const MINE_THROW_MAX := 170.0
+const MINE_THROW_MAX := 210.0
 ## Segundos que vuela hasta su lugar. En el aire no explota.
 const MINE_THROW_TIME := 0.35
+## Cuánto se abren a los costados del zombi al que apuntan (grados).
+const MINE_THROW_SPREAD := 20.0
 ## Segundos hasta que se arma, desde que cae.
-const MINE_ARM_TIME := 0.5
+const MINE_ARM_TIME := 0.25
 ## Segundos que dura en el piso.
 const MINE_LIFETIME := 12.0
 ## Máximo de minas en el piso: al pasarse desaparece la más vieja.
 const MINE_MAX_COUNT := 16
 ## Clavos: segundos que quedan lentos.
-const MINE_CHILL_TIME := 2.0
+const MINE_CHILL_TIME := 3.5
+## Clavos: cuánto más pega la explosión.
+const MINE_SPECIAL_DAMAGE := 2.5
 ## Campo minado: cuántas suelta por vez.
 const MINE_EVOLUTION_COUNT := 3
 ## Campo minado: daño de cada una (1 = igual).
-const MINE_EVOLUTION_DAMAGE := 0.6
+const MINE_EVOLUTION_DAMAGE := 0.59
 ## Campo minado: a qué distancia del medio del grupo cae cada una (píxeles).
 const MINE_EVOLUTION_GAP := 40.0
 ## Campo minado: segundos hasta que explota la vecina.

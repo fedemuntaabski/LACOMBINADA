@@ -13,6 +13,8 @@ from motor import Version
 
 CANTIDAD = {"vehiculos": 40, "armas": 4, "propias": 24, "eventos": 24}
 ETAPAS = ("recién conseguida", "por la mitad", "evolucionada")
+# Una persona no da vueltas en el medio de la horda: se escapa, y a la larga pelea con jefes
+FORMAS = ("escapando", "jefe")
 
 
 def _con_margen(x):
@@ -62,17 +64,27 @@ def armas(cantidad, conductor, equipo, version, avance):
     copia = Version(*version)
     nombres = list(partidas_armas())
     pedidos = [{"que": "horda", "arma": a, "etapa": e, "semilla": s} for e in range(len(ETAPAS)) for a in range(len(nombres)) for s in range(1, cantidad + 1)]
+    normales = len(pedidos)
+    pedidos += [{**p, "como": c} for c in FORMAS for p in pedidos]
     salida = motor.jugar([(copia, p) for p in pedidos], avance)
     for e, etapa in enumerate(ETAPAS):
         filas = []
         for a, nombre in enumerate(nombres):
-            propias = [r for r, p in zip(salida, pedidos) if r and p["arma"] == a and p["etapa"] == e]
+            propias = [r for r, p in zip(salida[:normales], pedidos) if r and p["arma"] == a and p["etapa"] == e]
             filas.append((mean(r["dano"] for r in propias), mean(r["golpes"] for r in propias), nombre))
         dano, golpes = mean(f[0] for f in filas), mean(f[1] for f in filas)
         print(f"\n{etapa.upper():<28}{'vida que saca por segundo':>28}{'golpes que deja pasar':>24}{'nota':>8}")
         for d, g, nombre in sorted(filas, key=lambda f: -f[0] / dano + f[1] / golpes):
             # La nota junta las dos cosas: 100 es lo normal. Matar rápido y que no te toquen valen parecido
             print(f"  {nombre:<26}{d:>20.0f} ({d / dano:>4.0%}){g:>16.1f} ({g / golpes:>4.0%}){100 * (d / dano) ** 0.7 * (golpes / max(g, 0.01)) ** 0.3:>8.0f}")
+    print("\nVIDA QUE SACA, contra lo normal (100) en cada etapa" + "".join(f"{'escapando' if c == 'escapando' else 'contra un jefe':>24}" for c in FORMAS))
+    tabla = {}
+    for r, p in zip(salida, pedidos):
+        if r and "como" in p:
+            tabla.setdefault((p["como"], p["etapa"], p["arma"]), []).append(r["dano"])
+    normal = {(c, e): mean(mean(tabla[c, e, a]) for a in range(len(nombres))) for c in FORMAS for e in range(len(ETAPAS))}
+    for a, nombre in enumerate(nombres):
+        print(f"  {nombre:<49}" + "".join(f"{' / '.join(f'{100 * mean(tabla[c, e, a]) / normal[c, e]:.0f}' for e in range(len(ETAPAS))):>24}" for c in FORMAS))
 
 
 def partidas_armas():

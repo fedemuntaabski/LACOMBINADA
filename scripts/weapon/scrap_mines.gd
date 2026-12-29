@@ -1,17 +1,15 @@
 class_name ScrapMines
 extends Weapon
-## Tira minas alrededor de la camioneta, nunca debajo, cuando hay zombis cerca.
+## Tira minas en el camino del zombi más cercano, nunca debajo de la camioneta.
 
 ## Lo que ocupa una mina: ninguna cae cortada por el borde del mapa.
 const EDGE := 12.0
 const GOLDEN_ANGLE := PI * (3.0 - sqrt(5.0))
 ## En una esquina entra uno de cada cuatro ángulos: con esto sobra.
 const MAX_TURNS := 16
-## Qué parte del recorrido entre lo más cerca y lo más lejos avanza cada tiro.
-const DISTANCE_STEP := sqrt(2.0) - 1.0
 
-## Cuántas veces tiró. El lugar sale de esta cuenta y no del azar: las armas se simulan también en la computadora de cada
-## invitado, y así todos ven caer la mina en el mismo lugar mientras lleven la misma cuenta de tiros.
+## Cuántas veces tiró. Para qué lado se abre sale de esta cuenta y no del azar: las armas se simulan también en la
+## computadora de cada invitado, y así todos ven caer la mina en el mismo lugar (o casi: allá el zombi es un reflejo).
 var _throws := 0
 
 ## Las que siguen en el piso, de la más vieja a la más nueva.
@@ -23,14 +21,14 @@ func _init() -> void:
 	impact_area = GameConfig.MINE_EXPLOSION_RADIUS
 
 
-func _shoot(origin: Vector2, _targets: Array[Enemy]) -> Array[Projectile]:
+func _shoot(origin: Vector2, targets: Array[Enemy]) -> Array[Projectile]:
 	var shots: Array[Projectile] = []
 	for i in range(_mines.size() - 1, -1, -1):
 		if not _mines[i].active:
 			_mines.remove_at(i)
 	var count := GameConfig.MINE_EVOLUTION_COUNT if evolved else 1
 	var gap := GameConfig.MINE_EVOLUTION_GAP if evolved else 0.0
-	var center := _landing(origin, gap)
+	var center := _landing(origin, gap, targets[0])
 	for i in count:
 		var place := center + Vector2.from_angle(aim_angle + TAU * i / count) * gap
 		var mine := ScrapMine.new(origin, place, damage, impact_area)
@@ -39,6 +37,7 @@ func _shoot(origin: Vector2, _targets: Array[Enemy]) -> Array[Projectile]:
 			mine.chains = true
 		if special:
 			mine.chill = GameConfig.MINE_CHILL_TIME
+			mine.damage *= GameConfig.MINE_SPECIAL_DAMAGE
 		_mines.append(mine)
 		shots.append(mine)
 	while _mines.size() > GameConfig.MINE_MAX_COUNT:
@@ -46,13 +45,16 @@ func _shoot(origin: Vector2, _targets: Array[Enemy]) -> Array[Projectile]:
 	return shots
 
 
-## El medio del próximo tiro. El ángulo avanza de a un ángulo dorado, así no se repite ni se amontona, y la distancia por
-## su lado. `gap` es lo que se abre el grupo: la más cercana tampoco queda debajo.
-func _landing(origin: Vector2, gap: float) -> Vector2:
+## El medio del próximo tiro: por donde va a estar `target`, que viene hacia acá, cuando la mina termine de armarse. Una va
+## derecho, otra apenas a un lado y otra al otro, así no se amontonan. `gap` es lo que se abre el grupo: la más cercana
+## tampoco queda debajo.
+func _landing(origin: Vector2, gap: float, target: Enemy) -> Vector2:
 	_throws += 1
 	var nearest := GameConfig.MINE_THROW_MIN + gap
-	var distance := lerpf(nearest, maxf(nearest, GameConfig.MINE_THROW_MAX), fmod(_throws * DISTANCE_STEP, 1.0))
-	var away := Vector2.from_angle(fmod(_throws * GOLDEN_ANGLE, TAU)) * distance
+	var walked := target.speed * (GameConfig.MINE_THROW_TIME + GameConfig.MINE_ARM_TIME)
+	var distance := clampf(origin.distance_to(target.position) - walked, nearest, maxf(nearest, GameConfig.MINE_THROW_MAX))
+	var side := (_throws % 3 - 1) * deg_to_rad(GameConfig.MINE_THROW_SPREAD)
+	var away := Vector2.from_angle(origin.angle_to_point(target.position) + side) * distance
 	# Si cae afuera del mapa sigue girando hasta entrar: recortarla la dejaría debajo del vehículo
 	var limit := Rect2(Vector2.ZERO, Arena.size).grow(-gap - EDGE)
 	for i in MAX_TURNS:

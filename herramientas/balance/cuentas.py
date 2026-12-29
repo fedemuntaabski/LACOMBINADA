@@ -71,11 +71,13 @@ def dano_por_segundo(v, arma, cantidad):
         total = sum(dano * (1 - d / radio * 0.5) for d in lejos if d <= radio)
     elif prefijo == "SAW":  # una vez a la ida y otra a la vuelta
         total = dano * 2 * len(_en_linea(blancos, angulo, v["SAW_SIZE"], alcance))
-    elif prefijo == "MINE":  # cae alrededor y alguno de la horda la pisa: revienta cuando el primero llega a la distancia que la activa
-        radio, cerca = max(1, v["MINE_EXPLOSION_RADIUS"]), v["MINE_TRIGGER_RADIUS"] + TAMANO_BLANCO / 2
-        falta = max(0, 1 - cerca / max(1, math.hypot(*apunta)))
-        lejos = [math.dist((apunta[0] * falta, apunta[1] * falta), p) for p in blancos]
-        total = sum(dano * (1 - d / radio * 0.5) for d in lejos if d <= radio)
+    elif prefijo == "MINE":  # cae en el camino del más cercano, abierta a un lado, derecho o al otro; los blancos son zombis rápidos
+        radio, camina = max(1, v["MINE_EXPLOSION_RADIUS"]), v["FAST_ZOMBIE_SPEED"] * (v["MINE_THROW_TIME"] + v["MINE_ARM_TIME"])
+        cae, total = min(max(math.hypot(*apunta) - camina, v["MINE_THROW_MIN"]), v["MINE_THROW_MAX"]), 0
+        for lado in (-1, 0, 1):
+            giro = angulo + lado * math.radians(v["MINE_THROW_SPREAD"])
+            lejos = [max(0, math.dist((math.cos(giro) * cae, math.sin(giro) * cae), p) - TAMANO_BLANCO / 2) for p in blancos]
+            total += sum(dano * (1 - d / radio * 0.5) for d in lejos if d <= radio) / 3
     elif prefijo == "SNIPER":
         total = dano * min(v["SNIPER_PENETRATION"], len(_en_linea(blancos, angulo, v["SNIPER_RAY_WIDTH"], alcance)))
     else:
