@@ -6,9 +6,9 @@ class_name GameConfig
 # ---------- JUGADOR
 
 ## Salud máxima del jugador
-const PLAYER_MAX_HEALTH := 135.0
+const PLAYER_MAX_HEALTH := 145.0
 ## Salud inicial del jugador
-const PLAYER_INITIAL_HEALTH := 135.0
+const PLAYER_INITIAL_HEALTH := 145.0
 ## Combustible máximo del jugador (el tanque de la camioneta)
 const PLAYER_MAX_FUEL := 110.0
 ## Combustible inicial del jugador
@@ -47,7 +47,7 @@ const CAR_WIDTH := 52
 ## Largo del auto en píxeles
 const CAR_HEIGHT := 114
 ## Vida de la moto
-const MOTORCYCLE_HEALTH := 105.0
+const MOTORCYCLE_HEALTH := 120.0
 ## Qué parte de cada golpe frena la chapa de la moto
 const MOTORCYCLE_ARMOR := 0.0
 ## Tanque de la moto
@@ -61,7 +61,7 @@ const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
 ## Vida del blindado
-const ARMORED_HEALTH := 145.0
+const ARMORED_HEALTH := 135.0
 ## Qué parte de cada golpe frena la chapa del blindado (0.3 = 30 %)
 const ARMORED_ARMOR := 0.25
 ## Tanque del blindado
@@ -571,7 +571,7 @@ const BULLDOZER_DAMAGE := 2.5
 ## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.1 = 10 %)
 const BULLDOZER_PROTECTION := 0.1
 ## Blindado, Acero doble: cuánto se suma a la parte de cada golpe que frena la chapa (0.15 = 15 %)
-const PLATING_ARMOR := 0.15
+const PLATING_ARMOR := 0.1
 
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 
@@ -584,9 +584,9 @@ const SPECIAL_WEAPON_LEVEL := 2
 ## Nivel del arma desde el que su mejora especial aparece seguro hasta que se elige
 const SPECIAL_WEAPON_SURE_LEVEL := 5
 ## Paragolpes con púas: daño al atropellar (crece con las oleadas)
-const BUMPER_DAMAGE := 32.0
+const BUMPER_DAMAGE := 22.0
 ## Paragolpes con púas: qué parte del golpe recibe la camioneta (0.5 = la mitad)
-const BUMPER_PROTECTION := 0.65
+const BUMPER_PROTECTION := 0.85
 ## Electroimán: cuánto más lejos atrae la experiencia
 const MAGNET_FACTOR := 3.0
 ## Escape en llamas: daño por segundo del fuego que deja (crece con las oleadas)

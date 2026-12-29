@@ -12,23 +12,32 @@ Fede contó que dos personas con experiencia llegaron juntas solo a la oleada 10
 
 | | Vida | Blindaje | Vida efectiva | Otros |
 |---|---|---|---|---|
-| Camioneta | 115 → 135 | 10 % | 150 | Dispara 15 % → 20 % más seguido |
+| Camioneta | 115 → 145 | 10 % | 161 | Dispara 15 % → 20 % más seguido |
 | Auto | 85 → 115 | 0 → 5 % | 121 | El derrape pega 35 → 60 |
-| Moto | 72 → 105 | 0 | 105 | |
-| Blindado | 195 → 145 | 30 % → 25 % | 193 | Velocidad 172 → 162. Atropellar pega 45 → 32 y deja pasar 50 % → 65 % del golpe |
+| Moto | 72 → 120 | 0 | 120 | |
+| Blindado | 195 → 135 | 30 % → 25 % | 180 | Velocidad 172 → 162. Atropellar pega 45 → 22 y deja pasar 50 % → 85 % del golpe. Acero doble: 15 % → 10 % |
 
 Vida efectiva es lo que hay que pegarle para romperlo: vida / (1 − blindaje).
 
 Cuántas oleadas suma cada uno a su equipo, contra el promedio de los cuatro. Entre paréntesis, el margen de 95 %:
 
-| | Antes | Ahora |
-|---|---|---|
-| Camioneta | −1,5 | −1,0 (−2,6 a +0,3) |
-| Auto | −1,7 | +0,6 (−1,2 a +1,9) |
-| Moto | −2,8 | −1,0 (−2,2 a +0,3) |
-| Blindado | +6,0 | +1,4 (0,0 a +3,0) |
+| | Antes | Ahora | Solo, oleada promedio |
+|---|---|---|---|
+| Camioneta | −1,5 | −0,1 (−1,5 a +1,6) | 8,2 (6,5 a 10,3) |
+| Auto | −1,7 | −0,9 (−2,6 a +1,3) | 9,4 (7,8 a 11,4) |
+| Moto | −2,8 | −0,1 (−2,0 a +1,3) | 7,0 (5,4 a 9,2) |
+| Blindado | +6,0 | +1,2 (−0,7 a +2,8) | 12,4 (9,2 a 15,9) |
 
-Se siguen notando distintos en la misma medición: la moto gasta 36 de combustible por minuto y el blindado 75; la moto anda a 209 y el blindado a 159. Solo, el blindado llega bastante más lejos que los otros: 14,7 contra 8,1 a 8,6, medido justo antes del último ajuste del paragolpes. **Falta volver a medirlo solo.**
+En equipo ninguno se despega del error. Solo, el blindado sigue adelante, aunque menos que antes (15,3). Lo que lo hacía sobrar era atropellar casi gratis.
+
+Se siguen notando distintos en la misma medición, jugando solos:
+
+| | Golpes por minuto | Combustible por minuto | Velocidad |
+|---|---|---|---|
+| Camioneta | 150 | 78 | 190 |
+| Auto | 112 | 67 | 215 |
+| Moto | 143 | 44 | 219 |
+| Blindado | 107 | 84 | 153 |
 
 ### Armas
 
@@ -54,7 +63,7 @@ Nota de cada arma contra una horda, donde 100 es lo normal. Junta la vida que sa
 
 ### Mejoras propias
 
-De diez medidas, nueve dieron a favor (de +0,3 a +3,3 oleadas) y la Topadora −1,0. Se jugaron muy pocas partidas de cada una: solo la Goma quemada pasó el margen de error. **Faltan medir** la Coraza explosiva y el Acero doble.
+De diez medidas, nueve dieron a favor (de +0,3 a +3,3 oleadas) y la Topadora −1,0. Se jugaron muy pocas partidas de cada una: solo la Goma quemada pasó el margen de error. **Faltan medir** la Coraza explosiva y el Acero doble, que además se bajó después. Todo esto fue antes del último ajuste de vehículos.
 
 ### Eventos
 
@@ -65,7 +74,7 @@ Ninguno se despega del error con unas ocho partidas de cada uno: van de −1,3 (
 - **Infector (oleada 10):** vida 5500 → 4600. Ahí perdía el 42 % de los que llegaban, mucho más que en las oleadas vecinas.
 - **Jefes que vuelven:** vida ×2 → ×1,8. En la 15 y la 20 pasaba lo mismo.
 
-Con todo junto, y los zombis nuevos incluidos, el conductor normal de a dos llega a 13,2 en promedio (11,6 a 14,8, con 33 partidas cortadas por tiempo) y a la 13 típica; gana el 3 %. Con la versión que probó Fede llegaba a la 10. Antes de aflojar los jefes daba 11,4. Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %. **Falta medir** al novato, al experto y equipos de tres y cuatro.
+Antes del último ajuste de vehículos, y con los zombis nuevos incluidos, el conductor normal de a dos llega a 13,2 en promedio (11,6 a 14,8, con 33 partidas cortadas por tiempo) y a la 13 típica; gana el 3 %. Con la versión que probó Fede llegaba a la 10. Antes de aflojar los jefes daba 11,4. Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %. Con el ajuste, los equipos mezclados dan 12,8 (11,5 a 14,2). **Falta medir** al novato, al experto y equipos de tres y cuatro.
 
 ## Blindaje, tanques y tres mejoras propias por vehículo (29 de diciembre de 2026)
 
