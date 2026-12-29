@@ -150,7 +150,8 @@ func test_everyone_sees_the_same_game() -> void:
 			check_equal(truck.player.specials, original.player.specials, "especiales de la %s" % Truck.NAMES[truck.slot])
 			check_near(truck.player.max_health, original.player.max_health, 0.01, "vida de la %s" % Truck.NAMES[truck.slot])
 			check_equal([truck.player.max_fuel, truck.player.armor], [original.player.max_fuel, original.player.armor], "tanque y blindaje de la %s" % Truck.NAMES[truck.slot])
-			check_near(truck.player.fuel, original.player.fuel, 1.5, "combustible de la %s" % Truck.NAMES[truck.slot])
+			# Viaja cada tanto: puede venir con hasta un segundo de atraso
+			check_near(truck.player.fuel, original.player.fuel, GameConfig.FUEL_CONSUMPTION_RATE, "combustible de la %s" % Truck.NAMES[truck.slot])
 
 
 func _station_places(game: Game) -> Array[Vector2]:
