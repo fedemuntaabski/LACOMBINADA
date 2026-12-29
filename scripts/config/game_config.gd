@@ -6,9 +6,9 @@ class_name GameConfig
 # ---------- JUGADOR
 
 ## Salud máxima del jugador
-const PLAYER_MAX_HEALTH := 145.0
+const PLAYER_MAX_HEALTH := 135.0
 ## Salud inicial del jugador
-const PLAYER_INITIAL_HEALTH := 145.0
+const PLAYER_INITIAL_HEALTH := 135.0
 ## Combustible máximo del jugador (el tanque de la camioneta)
 const PLAYER_MAX_FUEL := 110.0
 ## Combustible inicial del jugador
@@ -33,7 +33,7 @@ const PICKUP_FIRE_RATE := 1.2
 ## Qué parte de cada golpe frena la chapa de la camioneta (0.1 = 10 %)
 const PICKUP_ARMOR := 0.10
 ## Vida del auto
-const CAR_HEALTH := 115.0
+const CAR_HEALTH := 130.0
 ## Qué parte de cada golpe frena la chapa del auto
 const CAR_ARMOR := 0.05
 ## Tanque del auto
@@ -50,6 +50,8 @@ const CAR_HEIGHT := 114
 const MOTORCYCLE_HEALTH := 120.0
 ## Qué parte de cada golpe frena la chapa de la moto
 const MOTORCYCLE_ARMOR := 0.0
+## Cuánto más seguido disparan las armas de la moto (1.15 = 15 % más)
+const MOTORCYCLE_FIRE_RATE := 1.15
 ## Tanque de la moto
 const MOTORCYCLE_FUEL := 55.0
 ## Velocidad de la moto
@@ -61,9 +63,11 @@ const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
 const MOTORCYCLE_HEIGHT := 92
 ## Vida del blindado
-const ARMORED_HEALTH := 135.0
+const ARMORED_HEALTH := 150.0
 ## Qué parte de cada golpe frena la chapa del blindado (0.3 = 30 %)
 const ARMORED_ARMOR := 0.25
+## Cuánto más lento disparan las armas del blindado (0.92 = 8 % menos): es lo que paga por aguantar
+const ARMORED_FIRE_RATE := 0.92
 ## Tanque del blindado
 const ARMORED_FUEL := 160.0
 ## Velocidad del blindado
@@ -523,11 +527,13 @@ const OWN_FIRST_LEVEL := 4
 ## Desde qué nivel es seguro que aparece la segunda
 const OWN_SECOND_LEVEL := 9
 ## Camioneta, Taller a bordo: vida que recupera por segundo
-const TOOLBOX_REPAIR := 0.5
+const TOOLBOX_REPAIR := 0.8
 ## Camioneta, Torreta en la caja: armas de más que entran
 const TURRET_WEAPONS := 1
+## Camioneta, Torreta en la caja: cuánto más rápido disparan todas las armas (1.2 = 20 % más)
+const TURRET_FIRE_RATE := 1.2
 ## Camioneta, Cinta de munición: cuánto más rápido disparan todas las armas
-const AMMO_BELT_RATE := 1.2
+const AMMO_BELT_RATE := 1.3
 ## Auto, Nitro: cada cuánto se dispara (segundos)
 const NITRO_COOLDOWN := 9.0
 ## Auto, Nitro: cuánto dura (segundos)
@@ -541,19 +547,21 @@ const DRIFT_RADIUS := 110.0
 ## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
 const DRIFT_COOLDOWN := 1.2
 ## Auto, Goma quemada: cuánto más pega el derrape
-const BURNOUT_DAMAGE := 2.0
+const BURNOUT_DAMAGE := 1.8
 ## Auto, Goma quemada: cuánto más lejos llega el derrape
 const BURNOUT_RADIUS := 1.4
 ## Auto, Toma de aire: combustible que devuelve cada zombi que barre el derrape
 const FUEL_DRIFT_AMOUNT := 1.0
 ## Auto, Toma de aire: lo más que devuelve un derrape
 const FUEL_DRIFT_MAX := 6.0
+## Auto, Toma de aire: vida que devuelve cada punto de combustible que junta
+const FUEL_DRIFT_REPAIR := 0.6
 ## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
 const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo
-const STREAK_TIME := 12.0
-## Moto, Racha: cuánto más rápido dispara al máximo (0.3 = 30 %)
-const STREAK_RATE := 0.3
+const STREAK_TIME := 6.0
+## Moto, Racha: cuánto más rápido dispara al máximo (0.4 = 40 %)
+const STREAK_RATE := 0.4
 ## Moto, Cadenas: cada cuánto lastiman (segundos)
 const CHAINS_TICK := 0.35
 ## Moto, Cadenas: daño cada vez (crece con las oleadas)
@@ -561,17 +569,17 @@ const CHAINS_DAMAGE := 22.0
 ## Moto, Cadenas: hasta dónde llegan (píxeles)
 const CHAINS_RADIUS := 80.0
 ## Blindado, Coraza explosiva: daño del estallido cuando le pegan (crece con las oleadas)
-const BURST_ARMOR_DAMAGE := 80.0
+const BURST_ARMOR_DAMAGE := 110.0
 ## Blindado, Coraza explosiva: radio del estallido (píxeles)
 const BURST_ARMOR_RADIUS := 170.0
 ## Blindado, Coraza explosiva: cada cuánto puede estallar (segundos)
 const BURST_ARMOR_COOLDOWN := 4.0
 ## Blindado, Topadora: cuánto más pega al atropellar
-const BULLDOZER_DAMAGE := 2.5
-## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.1 = 10 %)
-const BULLDOZER_PROTECTION := 0.1
+const BULLDOZER_DAMAGE := 1.8
+## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.45 = 45 %)
+const BULLDOZER_PROTECTION := 0.45
 ## Blindado, Acero doble: cuánto se suma a la parte de cada golpe que frena la chapa (0.15 = 15 %)
-const PLATING_ARMOR := 0.1
+const PLATING_ARMOR := 0.15
 
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 
@@ -1043,7 +1051,7 @@ const EVENT_FRENZY_WEAPONS := 1.35
 ## Furia: cuánto más pegan los zombis
 const EVENT_FRENZY_DAMAGE := 1.5
 ## Todo acelerado: cuánto más rápido van los zombis
-const EVENT_RUSH_SPEED := 1.3
+const EVENT_RUSH_SPEED := 1.2
 ## Todo acelerado: cuánto más rápido van los vehículos y disparan las armas
 const EVENT_RUSH_TRUCK := 1.2
 ## Tormenta: cada cuánto cae un rayo (segundos)

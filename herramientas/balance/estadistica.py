@@ -13,10 +13,13 @@ def margen(datos, cuenta=mean, veces=1000):
 
 
 def diferencia(antes, ahora):
-    """Compara semilla contra semilla: (diferencia, desde, hasta, ¿se nota?). Los dos en el mismo orden de semillas."""
+    """Compara semilla contra semilla: (diferencia, desde, hasta, ¿se nota?). Los dos en el mismo orden de semillas.
+
+    Con menos de 8 partidas nunca se nota: el margen todavía no es de fiar.
+    """
     pares = [b - a for a, b in zip(antes, ahora)]
     bajo, alto = margen(pares)
-    return mean(pares), bajo, alto, bajo > 0 or alto < 0
+    return mean(pares), bajo, alto, len(pares) >= 8 and (bajo > 0 or alto < 0)
 
 
 def supervivencia(oleadas, cortadas, hasta=25):

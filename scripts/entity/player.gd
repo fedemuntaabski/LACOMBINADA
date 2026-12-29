@@ -276,6 +276,8 @@ func fire_rate() -> float:
 	var rate := vehicle.fire_rate
 	if has_adrenaline():
 		rate *= GameConfig.ADRENALINE_FIRE_RATE
+	if has_special(UpgradeOption.Type.VEHICLE_TURRET):
+		rate *= GameConfig.TURRET_FIRE_RATE
 	if has_special(UpgradeOption.Type.VEHICLE_AMMO_BELT):
 		rate *= GameConfig.AMMO_BELT_RATE
 	if has_special(UpgradeOption.Type.VEHICLE_STREAK):

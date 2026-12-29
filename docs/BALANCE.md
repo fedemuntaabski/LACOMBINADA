@@ -10,36 +10,38 @@ Fede contó que dos personas con experiencia llegaron juntas solo a la oleada 10
 
 ### Vehículos
 
-| | Vida | Blindaje | Vida efectiva | Otros |
-|---|---|---|---|---|
-| Camioneta | 115 → 145 | 10 % | 161 | Dispara 15 % → 20 % más seguido |
-| Auto | 85 → 115 | 0 → 5 % | 121 | El derrape pega 35 → 60 |
-| Moto | 72 → 120 | 0 | 120 | |
-| Blindado | 195 → 135 | 30 % → 25 % | 180 | Velocidad 172 → 162. Atropellar pega 45 → 22 y deja pasar 50 % → 85 % del golpe. Acero doble: 15 % → 10 % |
+| | Vida | Blindaje | Vida efectiva | Cadencia | Otros |
+|---|---|---|---|---|---|
+| Camioneta | 115 → 135 | 10 % | 150 | +15 % → +20 % | |
+| Auto | 85 → 130 | 0 → 5 % | 137 | Normal | El derrape pega 35 → 60 |
+| Moto | 72 → 120 | 0 | 120 | Normal → +15 % | |
+| Blindado | 195 → 150 | 30 % → 25 % | 200 | Normal → −8 % | Velocidad 172 → 162. Atropellar pega 45 → 22 y deja pasar 50 % → 85 % del golpe |
 
 Vida efectiva es lo que hay que pegarle para romperlo: vida / (1 − blindaje).
 
-Cuántas oleadas suma cada uno a su equipo, contra el promedio de los cuatro. Entre paréntesis, el margen de 95 %:
+**En equipos de dos.** La primera columna es cuántas oleadas suma cada uno en equipos mezclados, contra el promedio. Las otras, hasta dónde llegan dos con el mismo vehículo, que es la prueba más sensible. Entre paréntesis, el margen de 95 %.
 
-| | Antes | Ahora | Solo, oleada promedio |
-|---|---|---|---|
-| Camioneta | −1,5 | −0,1 (−1,5 a +1,6) | 8,2 (6,5 a 10,3) |
-| Auto | −1,7 | −0,9 (−2,6 a +1,3) | 9,4 (7,8 a 11,4) |
-| Moto | −2,8 | −0,1 (−2,0 a +1,3) | 7,0 (5,4 a 9,2) |
-| Blindado | +6,0 | +1,2 (−0,7 a +2,8) | 12,4 (9,2 a 15,9) |
+| | Aporte antes | Aporte ahora | Dos iguales, a mitad del ajuste | Dos iguales, ahora |
+|---|---|---|---|---|
+| Camioneta | −1,5 | +0,4 (−1,2 a +2,0) | 13,7 | 15,5 (14,2 a 16,9) |
+| Auto | −1,7 | −1,3 (−2,4 a +0,1) | 11,0 | 13,5 (12,4 a 14,7) |
+| Moto | −2,8 | +0,6 (−0,8 a +1,9) | 9,9 | 12,2 (10,6 a 13,9) |
+| Blindado | +6,0 | +0,3 (−1,3 a +1,5) | 17,2 | 13,9 (12,3 a 15,5) |
 
-En equipo ninguno se despega del error. Solo, el blindado sigue adelante, aunque menos que antes (15,3). Lo que lo hacía sobrar era atropellar casi gratis.
+Mezclados, ninguno se despega del error. Con dos iguales, entre el mejor y el peor hay 3,3 oleadas; a mitad del ajuste eran 7,3. Bajarle la vida no lo arreglaba sin quitarle la gracia. Lo que sirvió fue que pague con menos disparos y que la Topadora no lo haga intocable.
 
-Se siguen notando distintos en la misma medición, jugando solos:
+**Solo**, con 30 partidas de cada uno, y lo que los hace distintos:
 
-| | Golpes por minuto | Combustible por minuto | Velocidad |
-|---|---|---|---|
-| Camioneta | 150 | 78 | 190 |
-| Auto | 112 | 67 | 215 |
-| Moto | 143 | 44 | 219 |
-| Blindado | 107 | 84 | 153 |
+| | Oleada promedio | Golpes por minuto | Combustible por minuto | Velocidad |
+|---|---|---|---|---|
+| Camioneta | 13,1 (10,8 a 15,4) | 133 | 64 | 189 |
+| Auto | 8,8 (7,5 a 10,4) | 136 | 68 | 214 |
+| Moto | 10,0 (8,1 a 12,5) | 120 | 39 | 221 |
+| Blindado | 8,8 (6,9 a 11,1) | 170 | 90 | 153 |
 
-**Cuánto pesa cada cosa.** Al blindado, jugando solo, se le sacó una por vez, con las mismas semillas:
+Solo, la camioneta quedó algo adelante. Se eligió dejarlo así: se juega de a dos, y ahí está pareja.
+
+**Cuánto pesa cada cosa.** Al blindado, jugando solo, se le sacó una por vez con las mismas semillas. Fue antes de cambiarle la cadencia, con 135 de vida:
 
 | Qué se le cambió | Oleadas que pierde | Margen de 95 % | Partidas |
 |---|---|---|---|
@@ -73,18 +75,60 @@ Nota de cada arma contra una horda, donde 100 es lo normal. Junta la vida que sa
 
 ### Mejoras propias
 
-De diez medidas, nueve dieron a favor (de +0,3 a +3,3 oleadas) y la Topadora −1,0. Se jugaron muy pocas partidas de cada una: solo la Goma quemada pasó el margen de error. **Faltan medir** la Coraza explosiva y el Acero doble, que además se bajó después. Todo esto fue antes del último ajuste de vehículos.
+Cada una puesta desde el inicio, contra la misma mejora apagada. Cuarenta partidas de cada lado, equipos de dos con el mismo vehículo. La meta era que todas sumen de 1 a 3 oleadas:
+
+| Vehículo | Mejora | Suma | Margen de 95 % | Qué cambió |
+|---|---|---|---|---|
+| Camioneta | Taller a bordo | +1,6 | −0,1 a +3,3 | Repara 0,5 → 0,8 por segundo |
+| | Torreta en la caja | −0,7 → +1,2 | −0,9 a +3,5 | Además del arma, todas disparan 20 % más rápido |
+| | Cinta de munición | +1,1 | −0,3 a +2,6 | 20 % → 30 % más rápido |
+| Auto | Nitro | +1,9 | +0,2 a +3,6 | |
+| | Goma quemada | +2,6 | +1,4 a +3,9 | El derrape pega ×2 → ×1,8 |
+| | Toma de aire | −0,8 → +1,0 | −0,8 a +2,7 | Además de combustible, devuelve vida |
+| Moto | Esquive | +2,2 | +0,7 a +3,6 | |
+| | Racha | −0,5 → +1,5 | −0,9 a +3,8 | Llega al máximo en 12 → 6 segundos, y da 30 % → 40 % |
+| | Cadenas | +2,1 | +0,1 a +4,2 | |
+| Blindado | Coraza explosiva | +2,1 | 0,0 a +4,3 | Daño 80 → 110 |
+| | Topadora | +6,0 → +2,5 | +1,1 a +4,0 | Pega ×2,5 → ×1,8 y deja pasar 10 % → 45 % del golpe |
+| | Acero doble | +0,3 → +3,0 | +1,9 a +4,3 | Frena 10 % → 15 % de cada golpe |
+
+En cinco el margen todavía incluye el cero: son las que menos seguro es que ayuden.
 
 ### Eventos
 
-Ninguno se despega del error con unas ocho partidas de cada uno: van de −1,3 (Todo acelerado) a +4,2 (Suministros). **Falta medir** más: si Suministros sigue arriba, subirle la guardia.
+Qué cambia si en toda la partida sale un solo tipo de evento, contra que no salga ninguno. Cuarenta partidas de cada uno, equipos de dos:
+
+| Evento | Oleadas | Margen de 95 % |
+|---|---|---|
+| Furia | +0,6 | −1,1 a +2,2 |
+| Todo acelerado | −2,5; con el cambio, −0,9 | −2,7 a +0,8 |
+| Tormenta | −0,5 | −2,0 a +1,2 |
+| Estampida | −0,1 | −1,7 a +1,4 |
+| Suministros | +0,6 | −1,3 a +2,5 |
+| Cacería | +1,1 | −0,6 a +2,8 |
+
+Ninguno regala la partida ni la arruina. **Todo acelerado** era el único que se pasaba, para mal: los zombis ahora van 20 % más rápido en vez de 30 %, igual que los vehículos y las armas. Los demás se midieron justo antes del último ajuste de vehículos.
 
 ### Jefes
 
 - **Infector (oleada 10):** vida 5500 → 4600. Ahí perdía el 42 % de los que llegaban, mucho más que en las oleadas vecinas.
 - **Jefes que vuelven:** vida ×2 → ×1,8. En la 15 y la 20 pasaba lo mismo.
 
-Antes del último ajuste de vehículos, y con los zombis nuevos incluidos, el conductor normal de a dos llega a 13,2 en promedio (11,6 a 14,8, con 33 partidas cortadas por tiempo) y a la 13 típica; gana el 3 %. Con la versión que probó Fede llegaba a la 10. Antes de aflojar los jefes daba 11,4. Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %. Con el ajuste, los equipos mezclados dan 12,8 (11,5 a 14,2). **Falta medir** al novato, al experto y equipos de tres y cuatro.
+Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %.
+
+### Resultado
+
+Oleada promedio con vehículos mezclados. La versión que probó Fede daba 9,9.
+
+| | Oleada promedio | Ganan |
+|---|---|---|
+| Normal, de a dos | 15,7 (14,6 a 16,9) | 3 % |
+| Normal, de a tres | 13,8 (12,3 a 15,3) | 0 % |
+| Normal, de a cuatro | 13,5 (12,5 a 14,5) | 0 % |
+| Novato, de a dos | 7,2 (6,1 a 8,4) | 0 % |
+| Experto, de a dos | 20,0 (18,5 a 21,4) | 12 % |
+
+Los últimos cuatro se midieron antes de retocar las mejoras propias, cuando de a dos daba 13,9. Ser más no lo hacía más fácil ni más difícil, y jugar mejor se nota mucho.
 
 ## Blindaje, tanques y tres mejoras propias por vehículo (29 de diciembre de 2026)
 
@@ -109,7 +153,7 @@ Los eventos hacían la partida demasiado fácil: casi todos daban más de lo que
 | Evento | A favor | En contra |
 |---|---|---|
 | Furia | Las armas pegan 50 % → 35 % más | Los zombis pegan 50 % más, igual que antes |
-| Todo acelerado | Vehículos y armas 30 % → 20 % más rápidos | Los zombis van 30 % más rápido, igual que antes |
+| Todo acelerado | Vehículos y armas 30 % → 20 % más rápidos | Los zombis van 30 % → 20 % más rápido |
 | Tormenta | Cada rayo les saca 150 → 80 a los zombis | Cada rayo le saca 14 → 16 al vehículo |
 | Estampida | Experiencia x2 → x1,6 | Llegan 16 → 20 zombis, más 1,5 por oleada |
 | Suministros | 3 de chatarra, igual que antes | Nuevo: la cuidan 8 zombis, más 0,8 por oleada |

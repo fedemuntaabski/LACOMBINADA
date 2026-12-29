@@ -11,9 +11,9 @@ Todos los números del juego están en `scripts/config/game_config.gd`. No ponga
 
 1. Mirá cómo está. Cada experimento aísla una cosa y da el margen de error (qué hace cada uno: `docs/SIMULADOR.md`):
    - `python herramientas/balance armas`: cada arma contra una horda, en tres momentos. Tarda 7 segundos.
-   - `python herramientas/balance vehiculos 24`: cada vehículo solo, y cuánto aporta en todas las parejas.
-   - `python herramientas/balance propias 24`: cuánto suma cada mejora propia.
-   - `python herramientas/balance eventos 24`: qué pasa si solo sale ese evento, contra ninguno.
+   - `python herramientas/balance vehiculos 30`: cada vehículo solo, de a dos iguales, y cuánto aporta en todas las parejas. Tarda 9 minutos.
+   - `python herramientas/balance propias 40`: cuánto suma cada mejora propia, contra la misma apagada. Tarda 30 minutos. Una mejora propia nueva hay que sumarla a `APAGADAS`, en `experimentos.py`.
+   - `python herramientas/balance eventos 40`: qué pasa si solo sale ese evento, contra ninguno. Tarda 13 minutos.
    - `python herramientas/balance informe`: las cuentas, sin jugar.
 2. Traducí el pedido a una o dos constantes. Ejemplos: "el lanzallamas mata todo" → `FLAMETHROWER_DAMAGE`; "se hace eterno" → `WAVE_ENEMY_INCREMENT`, `WAVE_HEALTH_SCALING`; "me quedo sin nafta" → `STATION_*`.
 3. Probalo **sin guardar**: a cualquiera de esas órdenes se le agregan valores, `NOMBRE=valor`. Para ver hasta dónde se llega:
@@ -31,7 +31,7 @@ Para que el usuario pruebe por su cuenta: doble clic en `Abrir balance.cmd`.
 - El conductor `normal` está ajustado con una partida de personas: Fede y un compañero llegaron a la 10. Si cuenta otra, anotala en `docs/SIMULADOR.md`.
 - Creele a «se nota», no a la diferencia. Con 24 partidas, menos de 2 oleadas suele ser suerte.
 - En `armas`, la nota 100 es lo normal, y de 85 a 120 está bien. El francotirador y la pistola recién conseguidos dan menos a propósito: uno pega de lejos, que ahí no se ve, y la otra viene gratis.
-- En `vehiculos`, un aporte de más de 2 oleadas para cualquier lado es un problema. Vida efectiva = vida / (1 − blindaje).
+- En `vehiculos`, un aporte de más de 2 oleadas para cualquier lado es un problema. Mirá también los equipos de dos iguales: mezclados, el fuerte tapa al flojo. Vida efectiva = vida / (1 − blindaje).
 - "Qué saca el blindaje" muestra la causa. Antes de bajar la vida de un jefe, fijate si lo que mata es otra cosa.
 - "Mejoras: niveles de más" compara contra los que eligieron otra cosa en ese mismo momento. Las que aparecen poco dan cualquier número: mirá cuántas veces salió.
 - Cambiá de a 10 a 25 %. Si no se nota, duplicá el paso.

@@ -23,9 +23,11 @@ def vehiculos(cantidad, conductor, equipo, version, avance):
     copia = Version(*version)
     solos = [partidas.pedido(s, conductor, 1, v) for v in partidas.VEHICULOS for s in range(1, cantidad + 1)]
     juntos = [partidas.pedido(s, conductor, equipo, "mezcla") for s in range(1, cantidad * 2 + 1)]
+    iguales = [partidas.pedido(s, conductor, equipo, v) for s in range(1, cantidad + 1) for v in partidas.VEHICULOS]
     # Primero los equipos: si se corta por tiempo, es lo que más importa
-    salida = motor.jugar([(copia, p) for p in juntos + solos], avance)
-    salida = salida[len(juntos):] + salida[:len(juntos)]
+    salida = motor.jugar([(copia, p) for p in juntos + iguales + solos], avance)
+    de_iguales = salida[len(juntos):len(juntos) + len(iguales)]
+    salida = salida[len(juntos) + len(iguales):] + salida[:len(juntos)]
     print(f"\n{'SOLO':<12}{'oleada':>8}{'margen':>15}{'golpes/min':>12}{'en peligro':>12}{'nafta/min':>11}{'poca nafta':>12}{'velocidad':>11}")
     for i, v in enumerate(partidas.VEHICULOS):
         propias = [p for p in salida[i * cantidad:(i + 1) * cantidad] if p]
@@ -33,6 +35,12 @@ def vehiculos(cantidad, conductor, equipo, version, avance):
             _fila(v, partidas.resumir(propias, {}), v)
     mezcla = [p for p in salida[len(solos):] if p]
     resumen = partidas.resumir(mezcla, {})
+    # Con dos iguales la diferencia entre vehículos se ve el doble: es la prueba más sensible
+    print(f"\nEQUIPOS DE {equipo}, todos con el mismo")
+    for i, v in enumerate(partidas.VEHICULOS):
+        propias = [p for p in de_iguales[i::len(partidas.VEHICULOS)] if p]
+        if propias:
+            _fila(v, partidas.resumir(propias, {}), v)
     print(f"\nEQUIPOS DE {equipo}, todos mezclados: oleada {resumen['oleada_media']} ({resumen['margen']}), ganan {resumen['ganan']} %")
     print(f"{'':<12}{'aporta al equipo, en oleadas':>30}{'caídas':>9}{'golpes/min':>12}{'en peligro':>12}{'nafta/min':>11}{'poca nafta':>12}{'velocidad':>11}")
     equipos = [{} for _ in mezcla]
@@ -73,22 +81,46 @@ def partidas_armas():
 
 
 def _propias():
-    """[(vehículo, número de la mejora, su nombre)], leído del código para que no quede viejo."""
+    """[(vehículo, número de la mejora, su nombre, su tipo)], leído del código para que no quede viejo."""
     opciones = (valores.RAIZ / "scripts/upgrade/upgrade_option.gd").read_text(encoding="utf-8")
     tipos = re.findall(r"\b[A-Z_]+\b", re.search(r"enum Type \{(.*?)\}", opciones, re.S)[1])
     titulos = dict(re.findall(r'Type\.(\w+): \["([^"]+)"', opciones))
     texto = (valores.RAIZ / "scripts/entity/vehicle.gd").read_text(encoding="utf-8")
     listas = re.findall(r"\[((?:UpgradeOption\.Type\.\w+(?:,\s*)?)+)\]", texto)
-    return [(v, tipos.index(t), titulos[t]) for v, lista in zip(partidas.VEHICULOS, listas) for t in re.findall(r"Type\.(\w+)", lista)]
+    return [(v, tipos.index(t), titulos[t], t) for v, lista in zip(partidas.VEHICULOS, listas) for t in re.findall(r"Type\.(\w+)", lista)]
+
+
+# Cómo queda cada mejora propia cuando está puesta pero no hace nada
+APAGADAS = {
+    "VEHICLE_TOOLBOX": {"TOOLBOX_REPAIR": 0},
+    "VEHICLE_TURRET": {"TURRET_WEAPONS": 0, "TURRET_FIRE_RATE": 1},
+    "VEHICLE_AMMO_BELT": {"AMMO_BELT_RATE": 1},
+    "VEHICLE_NITRO": {"NITRO_TIME": 0},
+    "VEHICLE_BURNOUT": {"BURNOUT_DAMAGE": 1, "BURNOUT_RADIUS": 1},
+    "VEHICLE_FUEL_DRIFT": {"FUEL_DRIFT_AMOUNT": 0},
+    "VEHICLE_DODGE": {"DODGE_CHANCE": 0},
+    "VEHICLE_STREAK": {"STREAK_RATE": 0},
+    "VEHICLE_CHAINS": {"CHAINS_DAMAGE": 0},
+    "VEHICLE_BURST_ARMOR": {"BURST_ARMOR_DAMAGE": 0},
+    "VEHICLE_BULLDOZER": {"BULLDOZER_DAMAGE": 1, "BULLDOZER_PROTECTION": "BUMPER_PROTECTION"},
+    "VEHICLE_PLATING": {"PLATING_ARMOR": 0},
+}
 
 
 def _comparar(titulo, base, variantes, copia, semillas, avance):
-    """Juega la base y cada variante con las mismas semillas. `base` y las variantes son funciones de semilla a pedido."""
-    pedidos = [f(s) for _, f, b in variantes for f in (b or base, f) for s in semillas]
+    """Juega la base y cada variante con las mismas semillas.
+
+    `base` y las variantes son funciones de semilla a pedido. Una variante sin función propia de base juega contra
+    `base`; si en ese lugar trae una Version, juega lo mismo pero con esos otros valores.
+    """
+    pedidos = []
+    for _, f, contra in variantes:
+        otra = contra if isinstance(contra, Version) else copia
+        pedidos += [(otra, (f if contra else base)(s)) for s in semillas] + [(copia, f(s)) for s in semillas]
     n = len(semillas)
     orden = sorted(range(len(pedidos)), key=lambda i: i % n)  # de a una semilla: un corte por tiempo deja algo de cada una
     salida = [None] * len(pedidos)
-    for i, r in zip(orden, motor.jugar([(copia, pedidos[i]) for i in orden], avance)):
+    for i, r in zip(orden, motor.jugar([pedidos[i] for i in orden], avance)):
         salida[i] = r
     print(f"\n{titulo:<38}{'sin':>7}{'con':>7}{'diferencia, en oleadas':>28}")
     for i, (nombre, _, _) in enumerate(variantes):
@@ -102,11 +134,18 @@ def _comparar(titulo, base, variantes, copia, semillas, avance):
 
 
 def propias(cantidad, conductor, equipo, version, avance):
+    """Cada mejora propia, puesta desde el inicio, contra la misma mejora apagada.
+
+    Contra no tenerla no sirve: ocupa uno de los lugares y cambia qué tarjetas salen después, y eso pesa tanto como ella.
+    """
+    copia = Version(*version)
+    actuales = valores.numeros(valores.interpretar(copia.config))
     variantes = []
-    for vehiculo, numero, nombre in _propias():
+    for vehiculo, numero, nombre, tipo in _propias():
+        apagada = {n: actuales[v] if isinstance(v, str) else v for n, v in APAGADAS[tipo].items()}
         variantes.append((f"{vehiculo}: {nombre}", lambda s, v=vehiculo, m=numero: partidas.pedido(s, conductor, equipo, v, regalo=m),
-                          lambda s, v=vehiculo: partidas.pedido(s, conductor, equipo, v)))
-    _comparar(f"MEJORAS PROPIAS, puestas desde el inicio", None, variantes, Version(*version), range(1, cantidad + 1), avance)
+                          Version(copia.cambios | apagada, copia.commit)))
+    _comparar("MEJORAS PROPIAS: apagada y andando", None, variantes, copia, range(1, cantidad + 1), avance)
 
 
 def eventos(cantidad, conductor, equipo, version, avance):

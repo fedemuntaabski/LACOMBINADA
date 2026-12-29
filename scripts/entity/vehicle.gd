@@ -29,7 +29,7 @@ static var ALL: Array[Vehicle] = [
 			Vector2(GameConfig.MOTORCYCLE_WIDTH, GameConfig.MOTORCYCLE_HEIGHT), Weapon.Type.SHOTGUN,
 			UpgradeOption.Type.VEHICLE_MAGNET,
 			[UpgradeOption.Type.VEHICLE_DODGE, UpgradeOption.Type.VEHICLE_STREAK, UpgradeOption.Type.VEHICLE_CHAINS], Atlas.MOTORCYCLE),
-	Vehicle.new(Type.ARMORED, "BLINDADO", "Lento, pero aplasta y aguanta", GameConfig.ARMORED_HEALTH,
+	Vehicle.new(Type.ARMORED, "BLINDADO", "Aguanta de todo, pero va y tira lento", GameConfig.ARMORED_HEALTH,
 			GameConfig.ARMORED_ARMOR, GameConfig.ARMORED_SPEED, GameConfig.ARMORED_FUEL, GameConfig.ARMORED_CONSUMPTION,
 			Vector2(GameConfig.ARMORED_WIDTH, GameConfig.ARMORED_HEIGHT), Weapon.Type.GRENADE_LAUNCHER,
 			UpgradeOption.Type.VEHICLE_BUMPER,
@@ -76,8 +76,13 @@ func _init(type_: Type, name_: String, trait_: String, health_: float, armor_: f
 	special = special_
 	own = own_
 	region = region_
-	if type == Type.PICKUP:
-		fire_rate = GameConfig.PICKUP_FIRE_RATE
+	match type:
+		Type.PICKUP:
+			fire_rate = GameConfig.PICKUP_FIRE_RATE
+		Type.MOTORCYCLE:
+			fire_rate = GameConfig.MOTORCYCLE_FIRE_RATE
+		Type.ARMORED:
+			fire_rate = GameConfig.ARMORED_FIRE_RATE
 
 
 static func of(which: int) -> Vehicle:

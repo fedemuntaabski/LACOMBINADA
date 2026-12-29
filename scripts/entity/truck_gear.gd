@@ -71,7 +71,9 @@ func _step_drift(delta: float) -> void:
 	var radius := GameConfig.DRIFT_RADIUS * (GameConfig.BURNOUT_RADIUS if is_burning else 1.0)
 	var swept := _sweep(radius, GameConfig.DRIFT_DAMAGE * (GameConfig.BURNOUT_DAMAGE if is_burning else 1.0))
 	if swept > 0 and not mirrored and player.has_special(UpgradeOption.Type.VEHICLE_FUEL_DRIFT):
-		player.add_fuel(minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX))
+		var gained := minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX)
+		player.add_fuel(gained)
+		player.heal(gained * GameConfig.FUEL_DRIFT_REPAIR)
 	if effects != null:
 		effects.drift(player.position, radius)
 

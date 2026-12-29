@@ -8,7 +8,7 @@ Juego de supervivencia para el navegador. Manejás una camioneta, un auto, una m
 
 Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.com/fedemuntaabski/ATROPELLALO), la versión original en Java.
 
-- **Cuatro vehículos** para elegir, con números y arma distintos, y algo propio desde el arranque: la camioneta dispara más seguido, el auto barre lo que lo rodea al doblar, la moto vuela y atrae la experiencia, y el blindado es lento, pero aplasta y aguanta.
+- **Cuatro vehículos** para elegir, con números y arma distintos, y algo propio desde el arranque: la camioneta dispara más seguido, el auto barre lo que lo rodea al doblar, la moto vuela y atrae la experiencia, y el blindado aguanta de todo y aplasta, pero anda y dispara más lento.
 - **Ocho armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas, francotirador, lanzasierras y minas de chatarra.
 - **Evoluciones.** Cada arma tiene una mejora especial, que aparece seguro. Con ella, al llegar al nivel 10 se convierte en otra cosa y ya no sube más.
 - **Ocho tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes. El blindado avanza detrás de un escudo: hay que rodearlo o romperlo. La bruja hace más rápidos y fuertes a los que están en su círculo y cura de a poco a los heridos, y un hilo de luz muestra a cuáles. El rápido, el lento y el explosivo a veces salen distintos: rabioso, coloso y tóxico.

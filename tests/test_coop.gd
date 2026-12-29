@@ -310,7 +310,9 @@ func test_events_and_night_travel() -> void:
 	check_equal(guest.boon, host.boon, "la misma ventaja")
 	check_equal(guest.zombie_damage(), host.zombie_damage(), "y la misma desventaja")
 	_games[0].day.moment = 0.2
-	_run(1.0)
+	for i in 4:  # con alguien eligiendo una mejora está todo en pausa, y no amanece
+		_pick_everything()
+		_run(0.3)
 	check_equal(guest.boon, EventManager.NONE, "amanece para todos")
 
 

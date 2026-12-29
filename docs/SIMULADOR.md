@@ -7,9 +7,9 @@ Juega partidas enteras con el juego de verdad, sin dibujar, y mide qué pasó. L
 | Pregunta | Orden | Tarda (12 núcleos) |
 |---|---|---|
 | ¿Un arma está floja o rota? | `armas` | 7 segundos |
-| ¿Los vehículos están parejos, solos y en equipo? | `vehiculos 24` | 2 minutos |
-| ¿Sirven las mejoras propias de cada vehículo? | `propias 24` | 3 a 5 minutos |
-| ¿Un evento es un regalo? | `eventos 24` | 3 minutos |
+| ¿Los vehículos están parejos, solos y en equipo? | `vehiculos 30` | 9 minutos |
+| ¿Sirven las mejoras propias de cada vehículo? | `propias 40` | 30 minutos |
+| ¿Un evento es un regalo? | `eventos 40` | 13 minutos |
 | ¿Hasta dónde se llega, y qué cambia si toco un número? | `simular 40 equipo=2 vehiculo=mezcla NOMBRE=valor` | 1 a 3 minutos |
 | ¿Y contra una versión vieja? | `simular 40 equipo=2 contra=HEAD` | igual |
 
@@ -36,7 +36,8 @@ Los conductores de antes reaccionaban en el acto y veían todo el mapa. De a dos
 - **Margen de error:** cada diferencia dice entre qué valores está con 95 % de seguridad (*bootstrap*). «Se nota» quiere decir que el cero queda afuera.
 - **Supervivencia:** qué parte sigue viva después de cada oleada, y en cuál se pierde más (*Kaplan-Meier*).
 - **Aporte al equipo:** se juegan todas las parejas de vehículos y una recta separa cuánto suma cada uno.
-- **Una cosa por vez:** en `eventos` sale un solo evento y se compara contra ninguno; en `propias`, la mejora viene puesta desde el arranque.
+- **Una cosa por vez:** en `eventos` sale un solo evento y se compara contra ninguno; en `propias`, la mejora viene puesta desde el arranque y se compara con la misma mejora apagada. Contra no tenerla daba mal: ocupa un lugar y cambia qué tarjetas salen después, y la Racha, que solo suma, parecía restar 2 oleadas.
+- **Dos iguales:** además de mezclados, `vehiculos` hace jugar equipos con el mismo vehículo. Ahí la diferencia se ve el doble; mezclados, un vehículo fuerte tapa al flojo.
 
 ## Por qué es más rápido
 

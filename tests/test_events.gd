@@ -226,13 +226,15 @@ func test_own_gear_of_each_vehicle() -> void:
 	check_near(player.health, 50.0 + GameConfig.TOOLBOX_REPAIR, 0.01, "el taller repara")
 	player.add_special(UpgradeOption.Type.VEHICLE_AMMO_BELT)
 	check_near(player.fire_rate(), GameConfig.PICKUP_FIRE_RATE * GameConfig.AMMO_BELT_RATE, 0.001, "la cinta acelera las armas, además de lo que ya acelera la camioneta")
+	player.add_special(UpgradeOption.Type.VEHICLE_TURRET)
+	check_near(player.fire_rate(), GameConfig.PICKUP_FIRE_RATE * GameConfig.AMMO_BELT_RATE * GameConfig.TURRET_FIRE_RATE, 0.001, "y la torreta también")
 	player.vehicle = Vehicle.of(Vehicle.Type.MOTORCYCLE)
 	player.specials.clear()
 	player.add_special(UpgradeOption.Type.VEHICLE_STREAK)
 	player.unhurt_time = GameConfig.STREAK_TIME
-	check_near(player.fire_rate(), 1.0 + GameConfig.STREAK_RATE, 0.001, "la racha al máximo")
+	check_near(player.fire_rate(), GameConfig.MOTORCYCLE_FIRE_RATE * (1.0 + GameConfig.STREAK_RATE), 0.001, "la racha al máximo")
 	player.damage(1.0)
-	check_equal(player.fire_rate(), 1.0, "un golpe la corta")
+	check_equal(player.fire_rate(), GameConfig.MOTORCYCLE_FIRE_RATE, "un golpe la corta")
 	player.specials.clear()
 	player.add_special(UpgradeOption.Type.VEHICLE_NITRO)
 	player.set_movement(Vector2.UP)
@@ -268,10 +270,12 @@ func test_own_gear_of_each_vehicle() -> void:
 			game._gear.mirrored = mirrored
 			game._gear._drift_wait = 0.0
 			player.fuel = 10.0
+			player.health = 50.0
 			player.rotation += PI / 2.0
 			game._gear.step(FRAME)
 			var gained := 0.0 if mirrored else minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX)
 			check_near(player.fuel, 10.0 + gained, 0.01, "la toma de aire con %d zombis, reflejo: %s" % [swept, mirrored])
+			check_near(player.health, 50.0 + gained * GameConfig.FUEL_DRIFT_REPAIR, 0.01, "y repara")
 	game._gear.mirrored = false
 	player.specials.clear()
 	player.add_special(UpgradeOption.Type.VEHICLE_CHAINS)

@@ -2,7 +2,7 @@
   "equipo": 2,
   "vehiculo": "mezcla",
   "metas": {
-    "normal": {"oleada_media": [13, 1.5], "jefes.5.vencido": [88, 8], "jefes.10.vencido": [78, 8], "jefes.20.vencido": [60, 15]}
+    "normal": {"oleada_media": [15, 1.5], "jefes.5.vencido": [88, 8], "jefes.10.vencido": [78, 8], "jefes.20.vencido": [60, 15]}
   },
   "valores": {
     "FAST_ZOMBIE_DAMAGE": [5, 10],
