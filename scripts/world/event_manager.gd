@@ -23,7 +23,7 @@ const DETAILS: Array[String] = [
 	"Tus armas pegan %d %% más, y los zombis %d %% más" % [roundi((GameConfig.EVENT_FRENZY_WEAPONS - 1.0) * 100.0), roundi((GameConfig.EVENT_FRENZY_DAMAGE - 1.0) * 100.0)],
 	"Vos y tus armas van %d %% más rápido, y los zombis %d %%" % [roundi((GameConfig.EVENT_RUSH_TRUCK - 1.0) * 100.0), roundi((GameConfig.EVENT_RUSH_SPEED - 1.0) * 100.0)],
 	"Los rayos lastiman a todos: salí de los círculos",
-	"Vienen todos juntos, pero dejan %d %% más de experiencia" % roundi((GameConfig.EVENT_STAMPEDE_XP - 1.0) * 100.0),
+	"Un enjambre por todos lados: dejan %d %% más de experiencia" % roundi((GameConfig.EVENT_STAMPEDE_XP - 1.0) * 100.0),
 	"Hay chatarra para reparar, pero la cuidan: seguí la flecha",
 	"Un mini jefe te busca: si cae a tiempo deja chatarra, si no se enoja",
 ]
@@ -64,6 +64,9 @@ var _wait := GameConfig.EVENT_FIRST_WAIT
 var _last := NONE
 var _is_night := false
 var _storm_timer := 0.0
+## Las tandas de la estampida que faltan llegar, y cuánto falta para la próxima.
+var _groups_left := 0
+var _group_timer := 0.0
 ## Lo que está por caer: lugar (x, y), segundos que faltan (z) y qué es (w).
 var _strikes := PackedVector4Array()
 ## El mini jefe de la cacería. Al morir se borra, por eso se anota aparte si ya entró.
@@ -96,6 +99,8 @@ func step(delta: float, is_night: bool) -> void:
 		if _storm_timer <= 0.0:
 			_storm_timer = GameConfig.EVENT_STORM_INTERVAL
 			_warn_lightning()
+	elif current == Kind.STAMPEDE:
+		_step_stampede(delta)
 	elif current == NONE:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -109,8 +114,10 @@ func start(kind: Kind) -> void:
 	begin(kind, _pick_place() if kind == Kind.SUPPLIES else where)
 	_prey = prey
 	_has_prey = prey != null
-	if kind == Kind.STAMPEDE and enemies != null:
-		enemies.send_stampede(int(GameConfig.EVENT_STAMPEDE_COUNT + GameConfig.EVENT_STAMPEDE_PER_WAVE * maxi(0, enemies.current_wave - 1)))
+	if kind == Kind.STAMPEDE:
+		_groups_left = GameConfig.EVENT_STAMPEDE_GROUPS
+		_group_timer = 0.0
+		_step_stampede(0.0)
 	elif kind == Kind.SUPPLIES and loot != null:
 		for i in GameConfig.EVENT_SUPPLIES:
 			loot.add_item(LootManager.Kind.SCRAP, place + Vector2.from_angle(i * TAU / GameConfig.EVENT_SUPPLIES) * SUPPLY_GAP)
@@ -200,6 +207,15 @@ func has_supplies() -> bool:
 ## Anda suelto el mini jefe de la cacería.
 func has_prey() -> bool:
 	return current == Kind.HUNT and _has_prey
+
+
+func _step_stampede(delta: float) -> void:
+	_group_timer -= delta
+	if _groups_left == 0 or _group_timer > 0.0 or enemies == null:
+		return
+	_groups_left -= 1
+	_group_timer = GameConfig.EVENT_STAMPEDE_GAP
+	enemies.send_stampede(int(GameConfig.EVENT_STAMPEDE_COUNT + GameConfig.EVENT_STAMPEDE_PER_WAVE * maxi(0, enemies.current_wave - 1)))
 
 
 func _step_hunt() -> void:

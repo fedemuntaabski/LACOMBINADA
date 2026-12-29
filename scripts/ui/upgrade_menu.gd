@@ -23,6 +23,8 @@ var time_left := INF
 var _options: Array[UpgradeOption] = []
 var _selected := 0
 var _level := 0
+## Cuántas especiales lleva el vehículo: entran pocas, y la tarjeta lo dice.
+var _specials_taken := 0
 ## Van aparte para que los píxeles de los íconos queden nítidos.
 var _icons := Control.new()
 
@@ -35,8 +37,9 @@ func _init() -> void:
 	hide()
 
 
-func open(options: Array[UpgradeOption], new_level: int) -> void:
+func open(options: Array[UpgradeOption], new_level: int, specials_taken := 0) -> void:
 	_options = options
+	_specials_taken = specials_taken
 	_level = new_level
 	_selected = 0
 	appear()
@@ -152,6 +155,9 @@ func _draw_card(index: int, corner: Vector2) -> void:
 	for line in wrap_text(option.description, Fonts.regular, 15, text_width):
 		_draw_shadowed(Fonts.regular, Vector2(corner.x + 18, baseline), line, 15, GameHUD.BONE)
 		baseline += 19.0
+	if option.is_special() and option.is_vehicle_upgrade():
+		draw_string(Fonts.plate, Vector2(corner.x + 18, card.end.y - 12.0), "OCUPA EL LUGAR %d DE %d" % [_specials_taken + 1, GameConfig.MAX_VEHICLE_SPECIALS],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 
 
 func _draw_shadowed(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:

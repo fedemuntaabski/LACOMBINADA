@@ -14,7 +14,7 @@ const PLAYER_MAX_FUEL := 110.0
 ## Combustible inicial del jugador
 const PLAYER_INITIAL_FUEL := 110.0
 ## Consumo de combustible por segundo mientras se mueve
-const FUEL_CONSUMPTION_RATE := 1.6
+const FUEL_CONSUMPTION_RATE := 2.3
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
@@ -41,7 +41,7 @@ const CAR_FUEL := 80.0
 ## Velocidad del auto
 const CAR_SPEED := 240.0
 ## Combustible que gasta el auto, comparado con la camioneta
-const CAR_CONSUMPTION := 1.1
+const CAR_CONSUMPTION := 0.8
 ## Ancho del auto en píxeles
 const CAR_WIDTH := 52
 ## Largo del auto en píxeles
@@ -57,7 +57,7 @@ const MOTORCYCLE_FUEL := 55.0
 ## Velocidad de la moto
 const MOTORCYCLE_SPEED := 275.0
 ## Combustible que gasta la moto, comparado con la camioneta
-const MOTORCYCLE_CONSUMPTION := 0.65
+const MOTORCYCLE_CONSUMPTION := 0.55
 ## Ancho de la moto en píxeles
 const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
@@ -73,7 +73,7 @@ const ARMORED_FUEL := 160.0
 ## Velocidad del blindado
 const ARMORED_SPEED := 162.0
 ## Combustible que gasta el blindado, comparado con la camioneta
-const ARMORED_CONSUMPTION := 1.25
+const ARMORED_CONSUMPTION := 1.0
 ## Ancho del blindado en píxeles
 const ARMORED_WIDTH := 74
 ## Largo del blindado en píxeles
@@ -90,7 +90,7 @@ const STATION_REACH := 135.0
 ## Segundos que hay que quedarse cerca para ponerlo en marcha
 const STATION_BUILD_TIME := 2.5
 ## Combustible que entrega antes de romperse
-const STATION_FUEL := 45.0
+const STATION_FUEL := 60.0
 ## Combustible que carga por segundo
 const STATION_FLOW := 60.0
 ## Segundos que aguanta sin que nadie cargue, una vez usado, antes de romperse
@@ -296,7 +296,7 @@ const ARMORED_SHIELD_LEVEL_FACTOR := 1.4
 # ---------- SISTEMA DE OLEADAS
 
 ## Número base de enemigos por oleada
-const WAVE_BASE_ENEMIES := 14
+const WAVE_BASE_ENEMIES := 20
 ## Incremento de enemigos por oleada
 const WAVE_ENEMY_INCREMENT := 10
 ## Máximo de enemigos simultáneos en el mapa
@@ -489,9 +489,9 @@ const XP_LEAPER_ZOMBIE := 28
 ## XP base otorgado por zombie blindado
 const XP_ARMORED_ZOMBIE := 42
 ## XP requerido para nivel 1 -> 2
-const XP_BASE_TO_LEVEL_UP := 110
+const XP_BASE_TO_LEVEL_UP := 240
 ## Factor de incremento de XP por nivel
-const XP_LEVEL_SCALING := 1.22
+const XP_LEVEL_SCALING := 1.18
 
 # ---------- MEJORAS/UPGRADES
 
@@ -583,7 +583,8 @@ const PLATING_ARMOR := 0.15
 
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 
-## Cuántas mejoras especiales entran en la camioneta: hay que elegir
+## Cuántas mejoras especiales entran en el vehículo, sumando las propias y las comunes: hay que elegir.
+## La que trae puesta de fábrica no cuenta
 const MAX_VEHICLE_SPECIALS := 3
 ## En qué parte de los niveles aparece una especial de la camioneta (0.4 = 40 de cada 100)
 const VEHICLE_SPECIAL_CHANCE := 0.4
@@ -687,7 +688,7 @@ const XP_STEP_BONUS := 0.25
 # ---------- BONIFICACIONES DE NIVEL
 
 ## Combustible otorgado al subir de nivel
-const LEVEL_UP_FUEL_BONUS := 5.0
+const LEVEL_UP_FUEL_BONUS := 2.0
 
 # ---------- JEFES - GENERAL
 
@@ -1064,12 +1065,18 @@ const EVENT_STORM_RADIUS := 95.0
 const EVENT_STORM_DAMAGE := 16.0
 ## Tormenta: daño de cada rayo a los zombis (crece con las oleadas)
 const EVENT_STORM_ZOMBIE_DAMAGE := 80.0
-## Estampida: zombis rápidos que llegan juntos por un costado
-const EVENT_STAMPEDE_COUNT := 20
-## Estampida: zombis de más por cada oleada
-const EVENT_STAMPEDE_PER_WAVE := 1.5
+## Estampida: tandas de zombis rápidos, cada una por un costado distinto
+const EVENT_STAMPEDE_GROUPS := 5
+## Estampida: segundos entre una tanda y la otra
+const EVENT_STAMPEDE_GAP := 3.5
+## Estampida: zombis que trae cada tanda
+const EVENT_STAMPEDE_COUNT := 14
+## Estampida: zombis de más en cada tanda, por cada oleada
+const EVENT_STAMPEDE_PER_WAVE := 0.6
+## Estampida: cuánta vida tienen, comparados con los rápidos de siempre
+const EVENT_STAMPEDE_HEALTH := 0.6
 ## Estampida: cuánto se multiplica la experiencia mientras dura
-const EVENT_STAMPEDE_XP := 1.6
+const EVENT_STAMPEDE_XP := 1.2
 ## Suministros: cuánta chatarra cae junta
 const EVENT_SUPPLIES := 3
 ## Suministros: zombis que los cuidan
@@ -1154,7 +1161,7 @@ const FINAL_REPAIR := 0.5
 ## Ventaja de experiencia: cuánto se multiplica
 const NIGHT_XP := 1.5
 ## Ventaja de tanque: qué parte del combustible se gasta (0.4 = 40 %)
-const NIGHT_FUEL := 0.4
+const NIGHT_FUEL := 0.6
 ## La desventaja, todas las noches la misma: cuánto más pegan los zombis (1.1 = 10 % más)
 const NIGHT_ZOMBIE_DAMAGE := 1.1
 

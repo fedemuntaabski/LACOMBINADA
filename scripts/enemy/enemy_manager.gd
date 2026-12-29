@@ -344,11 +344,13 @@ func _on_help_called(count: int, type := Enemy.Type.FAST) -> void:
 		_pending.append(create(type, _random_edge_point()))
 
 
-## Llegan todos juntos por el mismo lado, corriendo.
+## Una tanda de la estampida: llegan todos juntos por el mismo lado, corriendo. Entran aunque el mapa ya esté cargado.
 func send_stampede(count: int) -> void:
 	var from := _random_edge_point()
-	for i in mini(roundi(count * crowd), max_enemies - enemies.size()):
-		_pending.append(create(Enemy.Type.FAST, from + Vector2(_random.randf_range(-190, 190), _random.randf_range(-190, 190))))
+	for i in mini(roundi(count * crowd), maxi(max_enemies, GameConfig.COOP_MAX_ENEMIES) - enemies.size() - _pending.size()):
+		var enemy := create(Enemy.Type.FAST, from + Vector2(_random.randf_range(-190, 190), _random.randf_range(-190, 190)))
+		enemy.toughen(GameConfig.EVENT_STAMPEDE_HEALTH, 1.0)
+		_pending.append(enemy)
 
 
 ## Los que cuidan los suministros: aparecen alrededor, nunca encima de una camioneta.

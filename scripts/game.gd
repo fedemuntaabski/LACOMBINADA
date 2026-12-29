@@ -517,7 +517,7 @@ func _open_next_upgrade() -> void:
 func _open_upgrade(level: int) -> void:
 	if session != null:
 		upgrade_menu.time_left = GameConfig.COOP_CHOICE_TIME
-	upgrade_menu.open(UpgradeManager.generate_options(player, weapons), level)
+	upgrade_menu.open(UpgradeManager.generate_options(player, weapons), level, UpgradeManager.specials_taken(player))
 
 
 func _on_option_chosen(option: UpgradeOption) -> void:

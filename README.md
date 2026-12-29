@@ -16,8 +16,8 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Mini jefes.** Desde la oleada 6, el blindado, la bruja, el portador y el saltador también vienen en versión gigante: pegan más, aguantan más, tienen cada uno su efecto y dejan mucha más experiencia.
 - **Un final.** La oleada 25 es la última: llegan los cuatro jefes, de a uno, con mini jefes y horda. Si la limpiás, ganás.
 - **Misiones** cortas durante la partida, con una flecha que marca adónde ir. El premio cambia: experiencia, vida, algo de combustible, más daño, disparo más rápido, escudo, zombis lentos o un bombardeo.
-- **Eventos.** Cada tanto cambian las reglas por un rato: furia (todos pegan 50 % más, vos y ellos), tormenta con rayos, estampida, y otros.
-- **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. En cada nivel hay siempre una tarjeta del vehículo, y cada vehículo tiene además mejoras que son solo suyas. Cuando ya conseguiste todo, quedan las de vida y velocidad.
+- **Eventos.** Cada tanto cambian las reglas por un rato: furia (todos pegan 50 % más, vos y ellos), tormenta con rayos, estampida (un enjambre que llega por todos lados), y otros.
+- **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Entran tres en cada vehículo, así que hay que elegir: la que dejás pasar puede ser una de las que son solo suyas. En cada nivel hay siempre una tarjeta del vehículo. Cuando ya conseguiste todo, quedan las de vida y velocidad.
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. De noche los zombis pegan un 10 % más, pero a cambio ganás más experiencia o gastás menos nafta.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
 - **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te carga medio tanque y se rompe. Al rato aparece otro, lejos.

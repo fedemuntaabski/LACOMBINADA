@@ -28,7 +28,7 @@ Los conductores de antes reaccionaban en el acto y veían todo el mapa. De a dos
 - **Días buenos y malos:** el mismo conductor no juega igual en todas las partidas.
 - **Mejoras:** una parte las elige pensando y otra al azar. En equipo, no siempre van a levantar al caído.
 
-**Con qué se comparó:** con la versión que probaron Fede y su compañero (`0c5c553`), el conductor normal de a dos llega a la oleada 10 típica, 9,9 en promedio con 24 partidas. Es una sola partida de personas: alcanza para no estar lejos, no para afinar. Cuando haya más partidas anotadas conviene volver a ajustarlo, en `DRIVERS` de `tests/simulacion.gd`.
+**Con qué se comparó:** con la versión que probaron Fede y su compañero (`0c5c553`), el conductor normal de a dos llega a la oleada 10 típica, 9,9 en promedio con 24 partidas. Es una sola partida de personas: alcanza para no estar lejos, no para afinar. La segunda partida anotada es de Fede solo, con la camioneta y mucha experiencia, en la versión `dc699e4`: llegó a la 20. El conductor experto, solo y con la camioneta, llega ahí a 21,6 en promedio (20,1 a 22,9, con 44 partidas), así que para jugar solo el espejo de Fede es ese y no el normal. Cuando haya más partidas anotadas conviene volver a ajustarlo, en `DRIVERS` de `tests/simulacion.gd`.
 
 ## Cómo no confundir suerte con balance
 

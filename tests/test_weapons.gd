@@ -266,8 +266,9 @@ func test_cards_offer_something_unique_once() -> void:
 				check(UpgradeManager.apply(option, player, manager), "se aplica " + option.title)
 				taken[option.title] = true
 				break
-	check_equal(player.specials.size(), GameConfig.MAX_VEHICLE_SPECIALS + player.vehicle.own.size(), "especiales de la camioneta")
-	check_equal(manager.weapons.size(), GameConfig.MAX_WEAPONS + GameConfig.TURRET_WEAPONS, "la torreta suma un arma")
+	check_equal(UpgradeManager.specials_taken(player), GameConfig.MAX_VEHICLE_SPECIALS, "especiales de la camioneta, propias y comunes juntas")
+	var turret := GameConfig.TURRET_WEAPONS if player.has_special(UpgradeOption.Type.VEHICLE_TURRET) else 0
+	check_equal(manager.weapons.size(), GameConfig.MAX_WEAPONS + turret, "la torreta suma un arma")
 	check(manager.weapons.all(func(weapon: Weapon) -> bool: return weapon.special or weapon.level < GameConfig.SPECIAL_WEAPON_LEVEL), "especiales de las armas")
 
 
@@ -343,12 +344,31 @@ func test_only_stats_when_everything_is_done() -> void:
 	check(is_done, "en algún momento se consigue todo")
 	for weapon in manager.weapons:
 		check(weapon.evolved, "todas las armas terminadas")
-	for type in player.vehicle.own:
-		check(player.has_special(type), "todo lo propio del vehículo")
+	check_equal(UpgradeManager.specials_taken(player), GameConfig.MAX_VEHICLE_SPECIALS, "el vehículo, con sus lugares llenos")
 	var health := player.max_health
 	var speed := player.speed
 	UpgradeManager.apply(UpgradeOption.new(UpgradeOption.Type.VEHICLE_BOTH, "", ""), player, manager)
 	check(player.max_health > health and player.speed > speed, "la puesta a punto suma las dos cosas")
+
+
+func test_only_three_vehicle_specials() -> void:
+	for vehicle in Vehicle.ALL:
+		var player := create_player(CENTER)
+		player.vehicle = vehicle
+		var manager := WeaponManager.new()
+		add_child(manager)
+		var taken := 0
+		for i in 120:
+			player.level += 1
+			var options := UpgradeManager.generate_options(player, manager)
+			for option in options:
+				if option.is_special() and option.is_vehicle_upgrade():
+					taken += int(UpgradeManager.apply(option, player, manager))
+		check_equal(taken, GameConfig.MAX_VEHICLE_SPECIALS, "%s: tres especiales y ninguna más" % vehicle.name)
+		check_equal(player.specials.size(), taken + int(vehicle.special != Vehicle.NO_SPECIAL), "%s: además de la de fábrica" % vehicle.name)
+		for type in vehicle.own:
+			if not player.has_special(type):
+				check(not UpgradeManager.apply(UpgradeOption.new(type, "", ""), player, manager), "%s: la cuarta no entra" % vehicle.name)
 
 
 func test_weapon_special_is_sure_after_a_while() -> void:

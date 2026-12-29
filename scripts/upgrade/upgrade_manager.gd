@@ -84,6 +84,8 @@ static func _evolution_options(weapons: WeaponManager) -> Array[UpgradeOption]:
 ## Las propias del vehículo que todavía no tiene.
 static func _own_specials(player: Player) -> Array[UpgradeOption]:
 	var options: Array[UpgradeOption] = []
+	if not has_room(player):
+		return options
 	for type in player.vehicle.own:
 		if not player.has_special(type):
 			var texts: Array = UpgradeOption.OWN_SPECIALS[type]
@@ -94,8 +96,17 @@ static func _own_specials(player: Player) -> Array[UpgradeOption]:
 ## Si ya le toca que le ofrezcan una propia sí o sí.
 static func _is_own_due(player: Player) -> bool:
 	var taken := _own_count(player)
-	return taken < player.vehicle.own.size() and ((taken == 0 and player.level >= GameConfig.OWN_FIRST_LEVEL)
+	return has_room(player) and taken < player.vehicle.own.size() and ((taken == 0 and player.level >= GameConfig.OWN_FIRST_LEVEL)
 			or (taken == 1 and player.level >= GameConfig.OWN_SECOND_LEVEL))
+
+
+## Cuántas especiales eligió, propias o comunes. La que el vehículo trae puesta no cuenta.
+static func specials_taken(player: Player) -> int:
+	return player.specials.size() - int(player.vehicle.special != Vehicle.NO_SPECIAL and player.has_special(player.vehicle.special as UpgradeOption.Type))
+
+
+static func has_room(player: Player) -> bool:
+	return specials_taken(player) < GameConfig.MAX_VEHICLE_SPECIALS
 
 
 static func _own_count(player: Player) -> int:
@@ -107,7 +118,7 @@ static func _own_count(player: Player) -> int:
 
 static func _vehicle_specials(player: Player) -> Array[UpgradeOption]:
 	var options: Array[UpgradeOption] = []
-	if player.specials.size() - _own_count(player) >= GameConfig.MAX_VEHICLE_SPECIALS:
+	if not has_room(player):
 		return options
 	for type in UpgradeOption.VEHICLE_SPECIALS:
 		if not player.has_special(type):
@@ -132,7 +143,7 @@ static func apply(option: UpgradeOption, player: Player, weapons: WeaponManager)
 			player.upgrade_speed(GameConfig.UPGRADE_SPEED_AMOUNT * GameConfig.UPGRADE_BOTH_PART)
 			return true
 	if option.is_special() and option.is_vehicle_upgrade():
-		if player.has_special(option.type) or (option.is_own() and option.type not in player.vehicle.own):
+		if not has_room(player) or player.has_special(option.type) or (option.is_own() and option.type not in player.vehicle.own):
 			return false
 		player.add_special(option.type)
 		if option.type == UpgradeOption.Type.VEHICLE_TURRET:

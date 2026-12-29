@@ -88,8 +88,13 @@ func test_stampede_and_supplies() -> void:
 	var game := _quiet_game()
 	game.events.start(EventManager.Kind.STAMPEDE)
 	game.step(FRAME, Vector2.ZERO)
-	check(game.enemies.enemies.size() >= GameConfig.EVENT_STAMPEDE_COUNT, "llegan todos juntos: %d" % game.enemies.enemies.size())
+	check(game.enemies.enemies.size() >= GameConfig.EVENT_STAMPEDE_COUNT, "llega la primera tanda: %d" % game.enemies.enemies.size())
 	check_equal(game.enemies.bounty, GameConfig.EVENT_STAMPEDE_XP, "y dejan más experiencia")
+	for i in ceili(GameConfig.EVENT_STAMPEDE_GAP * (GameConfig.EVENT_STAMPEDE_GROUPS - 1) * 60.0) + 5:
+		game.events.step(FRAME, false)
+	game.enemies.step(FRAME, game.player.position)
+	check(game.enemies.enemies.size() + game.enemies.total_kills >= GameConfig.EVENT_STAMPEDE_COUNT * GameConfig.EVENT_STAMPEDE_GROUPS,
+			"y después las demás: %d" % game.enemies.enemies.size())
 	var scrap := game.loot.scrap.size()
 	game.events.start(EventManager.Kind.SUPPLIES)
 	check_equal(game.loot.scrap.size(), scrap + GameConfig.EVENT_SUPPLIES, "cayó la chatarra")
