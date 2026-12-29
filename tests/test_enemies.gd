@@ -1279,6 +1279,8 @@ func test_night_guard_attacks_can_be_dodged() -> void:
 
 ## Va adonde le piden y, si no le piden nada, a lo más libre que tenga a mano.
 func _guard_way_out(boss: NightGuard, player: Player) -> Vector2:
+	if boss.attack_kind() == NightGuard.Attack.BANDS:
+		return _way_to_cold_band(boss, player)
 	var goal := boss.goal_for(player.position)
 	var best := Vector2.ZERO
 	var best_score := -INF
@@ -1296,6 +1298,19 @@ func _guard_way_out(boss: NightGuard, player: Player) -> Vector2:
 			best_score = score
 			best = way.round()
 	return best
+
+
+## Derecho a la franja sin descarga más cercana, como haría una persona que las ve pintadas en el piso.
+func _way_to_cold_band(boss: NightGuard, player: Player) -> Vector2:
+	var pulse := int(boss.special_time / GameConfig.FINAL_BAND_FUSE)
+	for step in range(0, 400, 10):
+		for i in 8:
+			var way := Vector2.from_angle(i * PI / 4.0)
+			var place := player.position + way * step
+			if place == Player.clamped_to_world(place) and not boss.is_hot(place, pulse, 8.0) \
+					and (boss.phase != NightGuard.Phase.LAST or place.distance_to(Arena.size / 2.0) < boss.zone_radius(0.0) - 60.0):
+				return way.round() if step > 0 else Vector2.ZERO
+	return Vector2.ZERO
 
 
 ## Con corriente no recibe daño; al chocar los generadores, con cualquier vehículo, queda aturdido.

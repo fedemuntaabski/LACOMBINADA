@@ -12,7 +12,7 @@ const DRAW_SCALE := GameConfig.PLAYER_SIZE * 4.5 / 256.0
 const TOP_HEALTH := 200.0
 const TOP_SPEED := 280.0
 const TOP_ARMOR := 0.4
-const TOP_TANK := 170.0
+const TOP_TANK := 130.0
 
 static var ALL: Array[Vehicle] = [
 	Vehicle.new(Type.PICKUP, "CAMIONETA", "Dispara más seguido que nadie", GameConfig.PLAYER_MAX_HEALTH,

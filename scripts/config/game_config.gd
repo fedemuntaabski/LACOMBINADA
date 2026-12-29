@@ -18,7 +18,7 @@ const FUEL_CONSUMPTION_RATE := 2.5
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
-const PLAYER_SPEED := 205.0
+const PLAYER_SPEED := 190.0
 ## Tamaño del jugador en píxeles (el dibujo mide 4,5 veces esto)
 const PLAYER_SIZE := 32
 ## Ancho del jugador en píxeles (camioneta)
@@ -39,7 +39,7 @@ const CAR_ARMOR := 0.05
 ## Tanque del auto
 const CAR_FUEL := 80.0
 ## Velocidad del auto
-const CAR_SPEED := 240.0
+const CAR_SPEED := 220.0
 ## Combustible que gasta el auto, comparado con la camioneta
 const CAR_CONSUMPTION := 0.8
 ## Ancho del auto en píxeles
@@ -53,11 +53,11 @@ const MOTORCYCLE_ARMOR := 0.0
 ## Cuánto más seguido disparan las armas de la moto (1.15 = 15 % más)
 const MOTORCYCLE_FIRE_RATE := 1.15
 ## Tanque de la moto
-const MOTORCYCLE_FUEL := 55.0
+const MOTORCYCLE_FUEL := 45.0
 ## Velocidad de la moto
 const MOTORCYCLE_SPEED := 275.0
 ## Combustible que gasta la moto, comparado con la camioneta
-const MOTORCYCLE_CONSUMPTION := 0.55
+const MOTORCYCLE_CONSUMPTION := 0.6
 ## Ancho de la moto en píxeles
 const MOTORCYCLE_WIDTH := 42
 ## Largo de la moto en píxeles
@@ -69,9 +69,9 @@ const ARMORED_ARMOR := 0.20
 ## Cuánto más lejos llega el arma con la que sale el blindado (1.3 = 30 % más): es tan largo que la llama común casi no pasa de su trompa
 const ARMORED_WEAPON_REACH := 1.3
 ## Tanque del blindado
-const ARMORED_FUEL := 160.0
+const ARMORED_FUEL := 125.0
 ## Velocidad del blindado
-const ARMORED_SPEED := 172.0
+const ARMORED_SPEED := 170.0
 ## Combustible que gasta el blindado, comparado con la camioneta
 const ARMORED_CONSUMPTION := 1.0
 ## Ancho del blindado en píxeles

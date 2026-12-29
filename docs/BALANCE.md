@@ -4,6 +4,19 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Tanque y velocidad de cada vehículo (29 de diciembre de 2026)
+
+Fede pidió que la moto no dure lo mismo que el auto con el tanque lleno, y que el auto y la camioneta vayan más lento: si no, nadie elegiría la moto.
+
+| | Tanque lleno | Velocidad | Oleada promedio |
+|---|---:|---:|---:|
+| Camioneta | 44 s | 205 → 190 | 16,8 → 12,1 (9,1 a 15,4) |
+| Auto | 40 s | 240 → 220 | 11,5 → 8,8 (6,9 a 11,2) |
+| Moto | 40 → 30 s | 275 | 16,5 → 14,8 (12,0 a 17,9) |
+| Blindado | 64 → 50 s | 172 → 170 | 12,8 → 10,5 (8,4 a 13,0) |
+
+La moto lleva 45 litros (antes 55) y gasta 0,6 (antes 0,55); el blindado lleva 125 (antes 160). Lo medido es con el experto solo y 16 partidas por vehículo (antes, 30): es una pista. Los cuatro bajan, así que el juego quedó más difícil, y el auto sigue último. Si se siente demasiado, lo primero para tocar es `BOOM_DAMAGE` en el auto y `WAVE_BASE_ENEMIES` para todos.
+
 ## Después de la partida con el auto: cómo quedó todo junto (29 de diciembre de 2026)
 
 Fede jugó una partida entera con el auto y una corta con el blindado. Las dos secciones que siguen (brujas y jefe final) son de la misma tanda; acá está el resto y la medición de todo junto.

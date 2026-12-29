@@ -93,7 +93,7 @@ func test_vehicles_are_different_and_fit() -> void:
 		check(vehicle.half_hitbox.length() <= Player.REACH, "%s: la cuenta rápida de los choques lo cubre entero" % vehicle.name)
 		check(vehicle.health <= Vehicle.TOP_HEALTH and vehicle.speed <= Vehicle.TOP_SPEED and vehicle.armor <= Vehicle.TOP_ARMOR and vehicle.tank <= Vehicle.TOP_TANK,
 				"%s: las barras no se pasan" % vehicle.name)
-		check(vehicle.fuel_range() >= 40.0, "%s: no hay que parar a cargar a cada rato" % vehicle.name)
+		check(vehicle.fuel_range() >= 29.9, "%s: no hay que parar a cargar a cada rato" % vehicle.name)
 		weapons[vehicle.weapon] = true
 		var player := create_player(CENTER)
 		player.vehicle = vehicle
