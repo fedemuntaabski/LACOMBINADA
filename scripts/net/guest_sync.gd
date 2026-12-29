@@ -200,6 +200,15 @@ func _read_event(packet: Packet) -> void:
 			var target := packet.read_point()
 			if leaper is LeaperZombie:
 				leaper.mirror_leap(target)
+		Event.SUMMONED:
+			var witch := _enemies[packet.read_byte()]
+			if witch is SummonerZombie:
+				witch.start_over()
+		Event.ELITE_WARNED:
+			var elite := _enemies[packet.read_byte()]
+			var target := packet.read_point()
+			if elite != null and elite.attack != null and not packet.broken:
+				elite.attack.mirror(target, session.link.delay(CoopSession.HOST))
 		Event.MISSION_STARTED:
 			var kind := mini(packet.read_byte(), Mission.Kind.size() - 1)
 			var reward := mini(packet.read_byte(), Mission.Reward.size() - 1)
@@ -359,10 +368,12 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 	var header := packet.read_byte() if is_full else _known_header(known)
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
-	var code := mini(header & 15, Enemy.Type.size() + Enemy.ELITES.size() - 1)
-	var is_elite := code >= Enemy.Type.size()
-	var type := Enemy.ELITES[code - Enemy.Type.size()] if is_elite else code as Enemy.Type
+	var code := mini(header & 15, Enemy.FIRST_ELITE_CODE + Enemy.ELITES.size() - 1)
+	var is_elite := code >= Enemy.FIRST_ELITE_CODE
+	var type := Enemy.ELITES[code - Enemy.FIRST_ELITE_CODE] if is_elite else code as Enemy.Type
 	var is_variant := header & Flag.VARIANT != 0 and not is_elite and type in Enemy.VARIANTS
+	if type == Enemy.Type.BUFFER and not is_elite and header & Flag.VARIANT:
+		type = Enemy.Type.SUMMONER
 	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
 	if packet.broken or id == 0 or (known == null and not is_full):
 		return
@@ -374,7 +385,7 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 		enemy = _create(id, type, is_elite, is_variant, point)
 	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
 	if elapsed > 0.0 and elapsed < 1.0:
-		var top := MAX_SPEED if enemy.is_boss or enemy.airborne else enemy.speed * game.enemies.pace * PUSHED
+		var top := MAX_SPEED if enemy.is_boss or enemy.airborne or enemy.rushing else enemy.speed * game.enemies.pace * PUSHED
 		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(top)
 	_points[id] = point
 	_when[id] = _time
@@ -400,7 +411,7 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 func _known_header(known: Enemy) -> int:
 	if known == null:
 		return 0
-	return known.type_code() | (Flag.VARIANT if known.is_variant else 0)
+	return known.type_code() | (Flag.VARIANT if known.has_variant_flag() else 0)
 
 
 func _create(id: int, type: Enemy.Type, is_elite: bool, is_variant: bool, point: Vector2) -> Enemy:

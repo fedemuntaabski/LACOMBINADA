@@ -1,15 +1,13 @@
 class_name BufferZombie
-extends Enemy
+extends Witch
 ## La bruja: a los zombis que están dentro de su círculo los hace más rápidos y más fuertes, y los cura muy de a poco.
+## El hechizo crece con las oleadas, hasta un tope, y se nota: el círculo y las flechas se ven más intensos.
 ##
 ## Se ve: un hilo de luz la une con cada uno (verde y con una crucecita, si lo está curando), y los hechizados llevan una flecha violeta en la cabeza. Al morir ella,
 ## el hechizo se corta en el acto.
 
-## Entró en la pantalla por primera vez.
-signal seen
-
-const GROUP_CHECK_TIME := 0.12
 const AURA_COLOR := Color(0.78, 0.5, 1.0)
+const AURA_COLOR_MAX := Color(1.0, 0.36, 0.95)
 const THREAD_COLOR := Color(0.86, 0.5, 1.0)
 ## La chispa que recorre cada hilo.
 const SPARK_COLOR := Color(1.0, 0.86, 1.0, 0.95)
@@ -23,25 +21,24 @@ const PULSES_PER_WAVE := 2
 ## Con más hilos no se entiende nada.
 const MAX_THREADS := 16
 
-## La lista del administrador, compartida: siempre está al día.
-var allies: Array[Enemy] = []
 ## Hasta dónde llega el hechizo.
 var radius := GameConfig.BUFFER_AURA_RADIUS
 ## Qué parte de la vida les cura por segundo.
 var healing := GameConfig.BUFFER_HEAL
+## Cuánto más rápidos y más fuertes los hace.
+var speed_bonus := GameConfig.BUFFER_SPEED_BONUS
+var damage_bonus := GameConfig.BUFFER_DAMAGE_BONUS
+## Qué tan crecido está el hechizo, de 0 a 1: así de intenso se ve.
+var power := 0.0
 
 var _pulse_timer := 0.0
 var _pulses := 0
 var _time := 0.0
 var _mote_timer := 0.0
-var _was_seen := false
-## Centro del grupo que acompaña. Se busca cada tanto: recorrer a todos en cada cuadro es caro.
-var _group_center := Vector2.ZERO
-var _has_group := false
-var _group_timer := 0.0
 
 
-func _init(corner: Vector2, scales := Vector3.ONE) -> void:
+## `waves` son las oleadas que pasaron desde la primera con brujas.
+func _init(corner: Vector2, scales := Vector3.ONE, waves := 0) -> void:
 	type = Type.BUFFER
 	max_health = GameConfig.BUFFER_ZOMBIE_HEALTH
 	speed = GameConfig.BUFFER_ZOMBIE_SPEED
@@ -51,11 +48,22 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	xp_rarity = XPOrb.Rarity.SPECIAL
 	figure = Figure.buffer
 	marks_ground = true
+	speed_bonus = _grown(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_SPEED_GROWTH, waves)
+	damage_bonus = _grown(GameConfig.BUFFER_DAMAGE_BONUS, GameConfig.BUFFER_DAMAGE_GROWTH, waves)
+	healing = _grown(GameConfig.BUFFER_HEAL, GameConfig.BUFFER_HEAL_GROWTH, waves)
+	radius = minf(radius + GameConfig.BUFFER_RADIUS_GROWTH * waves, GameConfig.BUFFER_RADIUS_MAX)
+	power = (speed_bonus / GameConfig.BUFFER_SPEED_BONUS - 1.0) / (GameConfig.BUFFER_GROWTH_MAX - 1.0)
 	_spawn(corner, scales)
+
+
+## Lo que vale algo del hechizo que arranca en `base` y suma `growth` por oleada.
+static func _grown(base: float, growth: float, waves: int) -> float:
+	return minf(base + growth * maxi(0, waves), base * GameConfig.BUFFER_GROWTH_MAX)
 
 
 func promote() -> void:
 	super()
+	attack = EliteAttack.new(self)
 	radius *= GameConfig.ELITE_SIZE
 	healing *= GameConfig.ELITE_HEAL
 
@@ -65,15 +73,9 @@ func step(delta: float, player_position: Vector2) -> void:
 		return
 	_cool_down(delta)
 	_cast(delta)
-	_group_timer -= delta
-	if _group_timer <= 0.0:
-		_group_timer = GROUP_CHECK_TIME
-		_find_group()
-	# Va hacia la camioneta, pero sin alejarse del grupo
-	var target := _group_center * 0.3 + player_position * 0.7 if _has_group else player_position
-	_move_towards(target, delta)
-	_clamp_to_world()
-	_animate_walk(target - get_position(), speed * delta)
+	# Mientras maldice se queda quieta: es el momento de alcanzarla
+	if attack == null or not attack.step(delta, player_position):
+		_keep_away(delta, player_position)
 
 
 ## En un invitado el hechizo solo se ve: quiénes están adentro se sabe por dónde están.
@@ -95,25 +97,12 @@ func _cast(delta: float) -> void:
 	if _mote_timer >= MOTE_TIME:
 		_mote_timer = 0.0
 		if effects != null and view.has_point(position):
-			effects.aura_mote(position, radius)
-		if not _was_seen and view.grow(-DRAW_MARGIN).has_point(position):
-			_was_seen = true
-			seen.emit()
+			effects.aura_mote(position, radius, _aura_color())
+		_check_seen()
 
 
-func _find_group() -> void:
-	var sum := Vector2.ZERO
-	var count := 0
-	var here := get_position()
-	var reach := (radius * 2.0) ** 2
-	for enemy in allies:
-		var place := enemy.get_position()
-		if here.distance_squared_to(place) < reach and enemy.type != Type.BUFFER and enemy.alive:
-			sum += place
-			count += 1
-	_has_group = count > 0
-	if _has_group:
-		_group_center = sum / count
+func _aura_color() -> Color:
+	return AURA_COLOR.lerp(AURA_COLOR_MAX, power)
 
 
 func _buff_allies() -> void:
@@ -122,8 +111,7 @@ func _buff_allies() -> void:
 	var id := get_instance_id()
 	for enemy in allies:
 		if center.distance_squared_to(enemy.get_position()) <= reach and enemy.alive and enemy != self:
-			enemy.apply_buff(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_DAMAGE_BONUS,
-					GameConfig.BUFFER_BUFF_DURATION)
+			enemy.apply_buff(speed_bonus, damage_bonus, GameConfig.BUFFER_BUFF_DURATION)
 			enemy.buff_source = id
 			# En un invitado la vida la dice el anfitrión
 			if can_heal(enemy) and not mirrored:
@@ -157,11 +145,17 @@ func draw_ground(item: CanvasItem) -> void:
 	var side := radius * 2.0
 	var area := Rect2(-side / 2.0, -side / 2.0, side, side)
 	item.draw_set_transform(position, _time * 0.35)
-	DrawUtil.sprite(item, Atlas.GAS, area, Color(AURA_COLOR, 0.2 + pulse * 0.1))
-	item.draw_set_transform(position, -_time * 0.2)
-	DrawUtil.sprite(item, Atlas.RUNES, area, Color(AURA_COLOR, 0.42 + pulse * 0.3))
+	var color := _aura_color()
+	DrawUtil.sprite(item, Atlas.GAS, area, Color(color, 0.2 + pulse * 0.1 + power * 0.3))
+	item.draw_set_transform(position, -_time * (0.2 + power * 0.3))
+	DrawUtil.sprite(item, Atlas.RUNES, area, Color(color, 0.42 + pulse * 0.3 + power * 0.28))
+	if power > 0.0:
+		# Otro círculo que gira al revés: cuanto más fuerte, más se ve
+		item.draw_set_transform(position, _time * (0.3 + power * 0.4))
+		DrawUtil.sprite(item, Atlas.RUNES, Rect2(area.position * 0.62, area.size * 0.62), Color(color, power * 0.75))
 	_draw_threads(item)
 	item.draw_set_transform(Vector2.ZERO)
+	super(item)
 
 
 ## Un hilo de luz hasta cada hechizado, con una chispa que viaja de la bruja hacia él. Brillan en cada pulso.

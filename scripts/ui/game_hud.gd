@@ -41,6 +41,9 @@ const EVOLVED_SLOT := Color(2.1, 1.5, 0.6)
 const BANNER_TIME := 2.4
 ## El cartel que además explica algo queda más tiempo.
 const LONG_BANNER_TIME := 4.0
+## Cuánto queda el aviso de que llegó un mini jefe. Va debajo del cartel, para que no se tapen.
+const ELITE_TIME := 3.4
+const ELITE_LINE := 266.0
 ## El cartel de derrota espera a que se vea la explosión, y aparece de a poco.
 const DEFEAT_WAIT := 0.6
 const DEFEAT_FADE := 0.7
@@ -70,6 +73,7 @@ var _vignette := _layer(_draw_vignette)
 var _banner := _layer(_draw_banner)
 var _notices := _layer(_draw_notices)
 var _crew := _layer(_draw_crew)
+var _elites := _layer(_draw_elites)
 
 var _plates_state := 0
 var _dials_state := 0
@@ -85,11 +89,14 @@ var _banner_detail := ""
 var _banner_time := BANNER_TIME
 var _banner_left := 0.0
 var _announced_wave := 0
+## Cuál de Enemy.ELITES llegó, y cuánto falta para que se vaya el aviso.
+var _elite_index := 0
+var _elite_left := 0.0
 var _defeat_time := 0.0
 
 
 func _ready() -> void:
-	for layer: Control in [_vignette, _crew, _plates, _dials, _texts, _banner, _notices]:
+	for layer: Control in [_vignette, _crew, _elites, _plates, _dials, _texts, _banner, _notices]:
 		add_child(layer)
 	_vignette.hide()
 	_banner.hide()
@@ -115,6 +122,10 @@ func _process(delta: float) -> void:
 	if _crew.visible:
 		_crew.queue_redraw()
 	var is_over := _is_over()
+	_elite_left = maxf(0.0, _elite_left - delta)
+	_elites.visible = not is_over and not enemies.elites.is_empty()
+	if _elites.visible:
+		_elites.queue_redraw()
 	if is_over:
 		_defeat_time += delta
 		_notices.modulate.a = 1.0 if FadeIn.instant else clampf((_defeat_time - DEFEAT_WAIT) / DEFEAT_FADE, 0.0, 1.0)
@@ -210,6 +221,32 @@ func announce(text: String, detail := "") -> void:
 	_banner_time = BANNER_TIME if detail.is_empty() else LONG_BANNER_TIME
 	_banner_left = _banner_time
 	_banner.queue_redraw()
+
+
+## Llegó un mini jefe.
+func welcome_elite(enemy: Enemy) -> void:
+	_elite_index = Enemy.ELITES.find(enemy.type)
+	_elite_left = ELITE_TIME
+
+
+## Quién llegó, y una flecha con una calavera hacia cada mini jefe que no se ve.
+func _draw_elites(layer: Control) -> void:
+	var corner := Game.camera_for(player.position)
+	for elite in enemies.elites:
+		var place := elite.position - corner
+		if not elite.alive or Rect2(Vector2.ZERO, Game.VIEW_SIZE).has_point(place):
+			continue
+		var edge := POINTER_AREA.position.max(place.min(POINTER_AREA.end))
+		var way := edge.direction_to(place)
+		var beat := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.008)
+		layer.draw_circle(edge - way * 16.0, 19.0 * beat, Color(0.05, 0.03, 0.03, 0.75))
+		_draw_arrow(layer, edge + way * 4.0, way, elite.glow)
+		_piece(layer, HUDAtlas.ICON_SKULL, edge - way * 16.0 - HUDAtlas.ICON_SKULL.size, elite.glow.lightened(0.3))
+	if _elite_left > 0.0:
+		var fade := clampf(minf(_elite_left / 0.5, (ELITE_TIME - _elite_left) / 0.2), 0.0, 1.0)
+		var color := Enemy.ELITE_GLOWS[_elite_index].lightened(0.25)
+		_text_outlined(layer, ELITE_LINE, "MINI JEFE: " + Enemy.ELITE_NAMES[_elite_index], 32, Color(color, fade))
+		_text_outlined(layer, ELITE_LINE + 28.0, Enemy.ELITE_HINTS[_elite_index], 20, Color(BONE, fade))
 
 
 func _is_health_low() -> bool:
@@ -450,5 +487,5 @@ func _text_right(layer: Control, at: Vector2, text: String, font_size: int) -> v
 func _text_outlined(layer: Control, baseline: float, text: String, font_size: int, color: Color) -> void:
 	var width := Fonts.plate.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var at := Vector2(CENTER - width / 2.0, baseline)
-	layer.draw_string_outline(Fonts.plate, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(4, font_size / 5), Color(0.05, 0.03, 0.03, 0.9))
+	layer.draw_string_outline(Fonts.plate, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, maxi(4, font_size / 5), Color(0.05, 0.03, 0.03, 0.9 * color.a))
 	layer.draw_string(Fonts.plate, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

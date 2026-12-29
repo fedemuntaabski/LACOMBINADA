@@ -434,12 +434,22 @@ func _decide(game: Game, pilot: Pilot, time: float) -> Vector2:
 	return best
 
 
-## Si va derecho al círculo de un saltador, dobla.
+## Si va derecho al círculo de un saltador o a lo que marcó un mini jefe, dobla.
 func _dodge_leapers(game: Game, here: Vector2, way: Vector2, speed: float) -> Vector2:
 	for enemy in game.enemies.enemies:
 		if enemy is LeaperZombie and _leap_danger(enemy, here + way.normalized() * speed * LOOK_AHEAD[0]) > 0.0:
 			var away: Vector2 = enemy.landing.direction_to(here)
 			return Vector2(signf(snappedf(away.x, 0.8)), signf(snappedf(away.y, 0.8)))
+	# Con «contra» también juega versiones viejas, que no tienen la lista
+	var elites: Variant = game.enemies.get("elites")
+	if elites == null:
+		return way
+	for elite: Enemy in elites:
+		if elite.attack != null and elite.attack.threatens(here + way.normalized() * speed * LOOK_AHEAD[0], 25.0):
+			for i in 8:
+				var other := Vector2.from_angle(i * PI / 4.0).round()
+				if not elite.attack.threatens(here + other.normalized() * speed * LOOK_AHEAD[0], 25.0):
+					return other
 	return way
 
 

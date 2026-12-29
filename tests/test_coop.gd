@@ -342,7 +342,7 @@ func test_hunt_travels() -> void:
 			host.time_left = 0.05
 		_run(0.6)
 		check_equal(guest.current, EventManager.NONE, "termina para los dos")
-		check_equal(_games[1].loot.scrap.size() - scrap, GameConfig.EVENT_HUNT_SCRAP if caught else 0, "la chatarra también se ve")
+		check_equal(_games[1].loot.scrap.size() - scrap, GameConfig.EVENT_HUNT_SCRAP + GameConfig.ELITE_SCRAP if caught else 0, "la chatarra también se ve")
 	check_equal(endings, [true, false] as Array[bool], "y se entera de cómo terminó")
 
 
@@ -412,6 +412,77 @@ func test_elites_travel() -> void:
 	manager.spill_acid(_games[0].player.position + Vector2(200, 0))
 	_run(0.5)
 	check(not _games[1].enemies._acid_puddles.is_empty(), "y ven los charcos que dejan")
+
+
+## Con mensajes perdidos, el invitado ve lo que marca cada mini jefe, en el mismo lugar, y cómo termina.
+func test_elite_attacks_travel() -> void:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	for game in _games:
+		for truck in game.trucks:
+			truck.weapons.weapons.clear()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	for type: Enemy.Type in [Enemy.Type.ARMORED, Enemy.Type.BROOD_CARRIER, Enemy.Type.BUFFER]:
+		var elite := manager.create_elite(type, _games[0].player.position + Vector2(-330, 0))
+		manager.add_enemy(elite)
+		var was_warned := false
+		var was_rushing := false
+		var gap := INF
+		for i in 80:
+			_run(0.05)
+			var mirror := _mirror_of(elite)
+			if mirror == null:
+				continue
+			if mirror.attack.is_warning():
+				was_warned = true
+				gap = mirror.attack.target.distance_to(elite.attack.target)
+			was_rushing = was_rushing or mirror.rushing
+		var mirror := _mirror_of(elite)
+		check(was_warned and gap < 2.0, "%s: el invitado ve el aviso donde va" % Enemy.NAMES[type])
+		check_equal(was_rushing, type == Enemy.Type.ARMORED, "%s: embiste" % Enemy.NAMES[type])
+		check(mirror != null and mirror.position.distance_to(elite.position) < 40.0 and not mirror.rushing, "%s: termina en el mismo lugar" % Enemy.NAMES[type])
+		check(_games[1].enemies.elites.size() == 1 and _games[1].hud._elite_index == Enemy.ELITES.find(type), "%s: el aviso de que llegó" % Enemy.NAMES[type])
+		if type == Enemy.Type.BROOD_CARRIER:
+			check_equal(_games[1].enemies._acid_puddles.size(), EliteAttack.BOMBS, "charcos en el invitado")
+		manager.clear_all()
+		_run(1.5)
+		check_equal(_games[1].enemies.elites.size(), 0, "al irse se olvida")
+
+
+## La invocadora viaja como una bruja con otra marca: tiene que llegar bien, sana o lastimada, y con sus tandas.
+func test_summoner_travels() -> void:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	for game in _games:
+		for truck in game.trucks:
+			truck.weapons.weapons.clear()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	var summoner := manager.create(Enemy.Type.SUMMONER, _games[0].player.position + Vector2(400, 0))
+	var witch := manager.create(Enemy.Type.BUFFER, _games[0].player.position + Vector2(-400, 0))
+	manager.add_enemy(summoner)
+	manager.add_enemy(witch)
+	var full := 0
+	var empty := 0
+	for i in 60:
+		_run(0.1)
+		if i == 30:
+			summoner.health *= 0.5
+			witch.health *= 0.5
+		var mirror := _mirror_of(summoner)
+		check(mirror == null or mirror is SummonerZombie, "es la invocadora")
+		if mirror is SummonerZombie:
+			full += int(mirror._charge > GameConfig.SUMMONER_TIME * 0.9)
+			empty += int(mirror._charge < GameConfig.SUMMONER_TIME * 0.2 and i > 10)
+	check(_mirror_of(summoner) != null and _mirror_of(summoner).tint == SummonerZombie.SKIN, "llega, y de su color")
+	check(_mirror_of(witch) is BufferZombie, "la bruja sigue siendo la común")
+	check(full > 0 and empty > 0, "el círculo se carga y vuelve a empezar con cada tanda")
+	check_equal(_games[1].enemies.enemies.size(), 2 + GameConfig.SUMMONER_MAX_BROOD, "se ven las crías")
 
 
 func test_leaps_travel() -> void:

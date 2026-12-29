@@ -1,6 +1,7 @@
 class_name LeaperZombie
 extends Enemy
-## Corre hasta estar cerca, se agazapa y salta adonde estaba la camioneta. Después queda agotado un rato.
+## Corre hasta estar cerca, se agazapa y salta adonde estaba la camioneta. Después queda agotado un rato. El mini jefe
+## encadena varios saltos antes de cansarse.
 
 ## Se agazapó para caer en `target`.
 signal leapt(enemy: Enemy, target: Vector2)
@@ -13,6 +14,8 @@ const WARNING := Color(1.0, 0.16, 0.08)
 const TIRED_COLOR := Color(0.72, 0.72, 0.8)
 ## Cuánto se achica la sombra en lo más alto del salto.
 const SHADOW_FADE := 0.5
+## Hasta dónde llega un salto encadenado, comparado con la distancia a la que empieza a saltar.
+const CHAIN_REACH := 1.5
 
 var state := State.RUNNING
 ## Las camionetas de la partida: al caer les pega a todas las que alcanza.
@@ -25,7 +28,10 @@ var leap_radius := GameConfig.LEAPER_LEAP_RADIUS
 
 var _leap_damage := 0.0
 var _state_timer := 0.0
+## Cuánto se agazapa antes de este salto.
+var _crouch_time := GameConfig.LEAPER_CROUCH_TIME
 var _takeoff := Vector2.ZERO
+var _leaps_left := 0
 
 
 func _init(corner: Vector2, scales := Vector3.ONE) -> void:
@@ -52,13 +58,21 @@ func step(delta: float, player_position: Vector2) -> void:
 	if state == State.RUNNING:
 		super(delta, player_position)
 		if get_position().distance_squared_to(player_position) <= GameConfig.LEAPER_LEAP_RANGE * GameConfig.LEAPER_LEAP_RANGE:
-			_crouch(player_position)
-			leapt.emit(self, landing)
+			_leaps_left = GameConfig.ELITE_LEAPS if is_elite else 1
+			_leap_at(player_position)
 		return
+	if state == State.TIRED and _leaps_left > 0:
+		_leap_at(player_position)
 	_cool_down(delta)
 	_advance(delta)
 	if state == State.LEAPING:
 		position = _takeoff.lerp(landing, _progress())
+
+
+func _leap_at(target: Vector2) -> void:
+	_leaps_left -= 1
+	_crouch(position + (target - position).limit_length(GameConfig.LEAPER_LEAP_RANGE * CHAIN_REACH))
+	leapt.emit(self, landing)
 
 
 ## Se agazapó en la computadora del anfitrión.
@@ -87,7 +101,8 @@ func _crouch(target: Vector2) -> void:
 	_direction = Figure.direction_of(landing - position, _direction)
 	marks_ground = true
 	airborne = false
-	_enter(State.CROUCHING, GameConfig.LEAPER_CROUCH_TIME)
+	_crouch_time = GameConfig.LEAPER_CROUCH_TIME if state == State.RUNNING or not is_elite else GameConfig.ELITE_LEAP_CROUCH
+	_enter(State.CROUCHING, _crouch_time)
 
 
 func _enter(next: State, duration: float) -> void:
@@ -139,7 +154,7 @@ func _progress() -> float:
 func draw_ground(item: CanvasItem) -> void:
 	if not is_warning():
 		return
-	var total := GameConfig.LEAPER_CROUCH_TIME + GameConfig.LEAPER_LEAP_TIME
+	var total := _crouch_time + GameConfig.LEAPER_LEAP_TIME
 	var left := _state_timer + (GameConfig.LEAPER_LEAP_TIME if state == State.CROUCHING else 0.0)
 	DrawUtil.disc(item, landing, leap_radius, Color(WARNING, 0.16))
 	DrawUtil.disc(item, landing, leap_radius * clampf(1.0 - left / total, 0.0, 1.0), Color(WARNING, 0.22))

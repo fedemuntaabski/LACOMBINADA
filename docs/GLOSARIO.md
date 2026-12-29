@@ -95,6 +95,8 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Side objective** / **bounty** | Un encargo corto, con premio, que no es obligatorio | Las misiones, `scripts/mission/` |
 | **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los ataques de los jefes |
 | **Elite** / **mini-boss** | Un enemigo común en versión más grande y fuerte, con más premio y sin barra de jefe | El blindado, la bruja, el portador y el saltador (`ELITE_...`) |
+| **Summoner** | Un enemigo que trae a otros en vez de pelear él: hay que ir a buscarlo | La bruja invocadora (`SUMMONER_...`) |
+| **Backline** / **cover** | Los que pelean de atrás, tapados por los demás | Las dos brujas, `scripts/enemy/witch.gd` (`WITCH_...`) |
 | **Variant** | Un enemigo común que a veces sale con otro color y otros números | El rabioso, el coloso y el tóxico (`VARIANT_...`) |
 | **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
 | **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: los zombis pegan un poco más, y a cambio hay una ventaja al azar |

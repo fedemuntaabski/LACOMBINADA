@@ -3,7 +3,8 @@ extends Enemy
 ## Avanza detrás de un escudo de chapa que frena lo que le viene de frente. Gira despacio: conviene rodearlo.
 ##
 ## De costado y de atrás los golpes le entran enteros; las explosiones, el fuego y los rayos, en parte. Al romperse
-## el escudo queda aturdido un momento y después corre furioso. El del mini jefe, además, revienta y golpea alrededor.
+## el escudo queda aturdido un momento y después corre furioso. El del mini jefe, además, revienta y golpea alrededor, y él
+## embiste cada tanto (ver EliteAttack).
 
 ## Lo más duro que puede ser el escudo: de chapa, reforzado con púas y de guerra.
 const MAX_LEVEL := 2
@@ -87,6 +88,11 @@ func step(delta: float, player_position: Vector2) -> void:
 		_cool_down(delta)
 		_step_stun(delta)
 		return
+	if attack != null and attack.step(delta, player_position):
+		_cool_down(delta)
+		_animate_walk(Vector2.from_angle(facing), GameConfig.ELITE_CHARGE_SPEED * delta if rushing else 0.0)
+		_redraw_if_turned()
+		return
 	if not has_shield():
 		super(delta, player_position)
 		return
@@ -104,6 +110,13 @@ func step(delta: float, player_position: Vector2) -> void:
 	set_position((here + way * advance).clamp(_low_limit, _high_limit))
 	_animate_walk(way, speed * delta)
 	_redraw_if_turned()
+
+
+## El mini jefe embiste.
+func promote() -> void:
+	super()
+	attack = EliteAttack.new(self)
+	marks_ground = true
 
 
 ## Un golpe que viaja en la dirección `way`. Si le pega al escudo no pasa: devuelve si llegó al cuerpo.
@@ -160,6 +173,8 @@ func _wear_shield(amount: float) -> void:
 func _break_shield() -> void:
 	shield = 0.0
 	_stun_timer = GameConfig.ARMORED_STUN_TIME
+	if attack != null:
+		attack.cancel()
 	_base_speed *= GameConfig.ARMORED_FURY_SPEED
 	_refresh_speed()
 	if effects != null and view.has_point(position):
