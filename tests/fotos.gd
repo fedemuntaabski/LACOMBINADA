@@ -25,7 +25,7 @@ func _ready() -> void:
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
 		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 188, 120),
-		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "final": _final, "completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
+		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "transformacion": _unleashing, "desatado": _bouncing, "desatado_corre": _bouncing_run, "dividido": _splitting, "dividido_delatado": _split_told, "desbordado": _arms, "desbordado_aviso": _arms_warning, "imantado": _magnet, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "final": _final, "completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
 		print("FOTOS ", " ".join(scenes.keys()))
@@ -483,7 +483,7 @@ func _new_plates() -> Game:
 	var boss: ScrapperBoss = game.enemies.boss
 	boss.take_damage(1e9)
 	boss._guard = 0.0
-	boss.take_damage(boss.max_health * 0.25)
+	boss.take_damage(boss.max_health * 0.2)
 	boss._throws = GameConfig.SCRAPPER_SPIRAL_EVERY - 1
 	boss._throw_cooldown = 0.0
 	_run(game, roundi(GameConfig.SCRAPPER_AIM_TIME * 45.0))
@@ -498,11 +498,66 @@ func _guard() -> Game:
 	return game
 
 
+## Un jefe recién transformado, listo para su último ataque.
+func _unleashed(moment: float, first_wave: int, center: Vector2) -> Game:
+	var game := _veteran(moment, first_wave, 0, center)
+	for i in 2:
+		game.enemies.boss.take_damage(1e9)
+	return game
+
+
+func _unleashing() -> Game:
+	var game := _unleashed(NOON, GameConfig.BRUISER_BOSS_WAVE, CENTER + Vector2(-230, 0))
+	_run(game, 20)
+	return game
+
+
+## `seconds` del último ataque, contados desde que termina de transformarse.
+func _last_attack(moment: float, first_wave: int, center: Vector2, seconds: float, direction := Vector2.ZERO) -> Game:
+	var game := _unleashed(moment, first_wave, center)
+	game.player.xp_to_next_level = 100000  # que no se abra la elección de una mejora
+	_run(game, roundi(GameConfig.BOSS_LAST_GUARD * 60.0))
+	while game.enemies.boss.special_time < 0.0:
+		_run(game, 1)
+	_run(game, roundi(seconds * 60.0), direction)
+	return game
+
+
+func _bouncing() -> Game:
+	return _last_attack(NOON, GameConfig.BRUISER_BOSS_WAVE, CENTER + Vector2(-330, 60), GameConfig.BRUISER_ROUTE_AIM * 0.7)
+
+
+func _bouncing_run() -> Game:
+	return _last_attack(SUNSET, GameConfig.BRUISER_BOSS_WAVE, CENTER + Vector2(-330, 60), GameConfig.BRUISER_ROUTE_AIM + 0.75, Vector2.LEFT)
+
+
+func _splitting() -> Game:
+	return _last_attack(NOON, GameConfig.STALKER_BOSS_WAVE, CENTER + Vector2(-330, 40), GameConfig.STALKER_SPLIT_HIDE * 0.8)
+
+
+func _split_told() -> Game:
+	return _last_attack(NIGHT, GameConfig.STALKER_BOSS_WAVE, CENTER + Vector2(-330, 40), GameConfig.STALKER_SPLIT_HIDE + GameConfig.STALKER_SPLIT_AIM * 0.6)
+
+
+func _arms_warning() -> Game:
+	return _last_attack(NOON, GameConfig.INFECTOR_BOSS_WAVE, CENTER + Vector2(230, 0), GameConfig.INFECTOR_ARMS_AIM * 0.7)
+
+
+func _arms() -> Game:
+	return _last_attack(SUNSET, GameConfig.INFECTOR_BOSS_WAVE, CENTER + Vector2(230, 0), GameConfig.INFECTOR_ARMS_AIM + 1.6)
+
+
+func _magnet() -> Game:
+	return _last_attack(NOON, GameConfig.SCRAPPER_BOSS_WAVE, CENTER + Vector2(-300, 0), GameConfig.SCRAPPER_MAGNET_AIM + 1.5, Vector2(0, -1))
+
+
 func _infector_death() -> Game:
 	var game := _game(NOON, 10)
 	var boss := _add(game, Enemy.Type.BOSS_INFECTOR, CENTER + Vector2(230, 0))
 	_run(game, 40)
-	boss.take_damage(99999.0)
+	while boss.alive:
+		boss._guard = 0.0
+		boss.take_damage(99999.0)
 	_run(game, 69)
 	return game
 

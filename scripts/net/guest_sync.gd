@@ -174,11 +174,17 @@ func _read_event(packet: Packet) -> void:
 			if game.enemies.boss is ScrapperBoss and not packet.broken:
 				game.enemies.boss.add_volley(center, angle, pattern)
 		Event.BLAST:
-			var kind := mini(packet.read_byte(), Boss.Blast.Kind.SPORE) as Boss.Blast.Kind
+			var kind := mini(packet.read_byte(), Boss.Blast.Kind.SHEET) as Boss.Blast.Kind
 			var center := packet.read_point()
 			var fuse := packet.read_ratio() * Boss.MAX_FUSE
 			if game.enemies.boss != null and not packet.broken:
 				game.enemies.boss.add_blast(kind, center, fuse)
+		Event.SPECIAL:
+			var center := packet.read_point()
+			var angle := packet.read_angle()
+			if game.enemies.boss != null and not packet.broken:
+				# Lo que tardó en llegar ya pasó
+				game.enemies.boss.begin_special(center, angle, session.link.delay(CoopSession.HOST))
 		Event.CHOOSE:
 			game.open_choice(packet.read_short())
 		Event.PICKED:

@@ -205,6 +205,14 @@ func howl(center: Vector2) -> void:
 		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(40, 420), 0.6, Color(0.75, 0.5, 1.0, 0.5), 0.0, i * 0.2)
 
 
+## El Acechador aparece o se deshace en humo.
+func vanish(center: Vector2, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(150, 40), 0.25, Color(color, 0.8))
+	for i in 7:
+		var direction := Vector2.from_angle(i * TAU / 7.0 + randf_range(-0.3, 0.3))
+		_smoke(center + direction * 14.0, direction * randf_range(30, 90), Vector2(34, 74), randf_range(0.35, 0.6), Color(color.darkened(0.45), 0.6))
+
+
 ## Al Chatarrero se le vuelan las chapas.
 func plates_off(center: Vector2) -> void:
 	for i in 22:

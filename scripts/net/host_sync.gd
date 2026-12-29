@@ -98,6 +98,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.enemies.bomb_thrown.connect(_on_bomb_thrown)
 	game.enemies.volley_thrown.connect(_on_volley_thrown)
 	game.enemies.blast_set.connect(_on_blast_set)
+	game.enemies.special_started.connect(_on_special_started)
 	game.enemies.leapt.connect(_on_leapt)
 	game.missions.started.connect(_on_mission_started)
 	game.missions.finished.connect(_on_mission_finished)
@@ -257,6 +258,12 @@ func _on_blast_set(kind: int, center: Vector2, fuse: float) -> void:
 	_events.add_byte(kind)
 	_events.add_point(center)
 	_events.add_ratio(fuse / Boss.MAX_FUSE)
+
+
+func _on_special_started(center: Vector2, angle: float) -> void:
+	_events.add_byte(Event.SPECIAL)
+	_events.add_point(center)
+	_events.add_angle(angle)
 
 
 func _on_leapt(enemy: Enemy, target: Vector2) -> void:

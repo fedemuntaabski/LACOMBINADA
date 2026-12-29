@@ -1,7 +1,8 @@
 class_name InfectorBoss
 extends Boss
 ## El Infectador: nube tóxica, bombas que dejan pozas y explosión al morir. Furioso, tira varias y llama ayuda.
-## La segunda vez también rodea con un cerco de bombas; desde la tercera suelta esporas que persiguen.
+## Transformado, se planta y hace girar chorros de ácido con huecos para pasar.
+## La segunda vez también rodea con un cerco de bombas y, furioso, suelta esporas que persiguen; desde la tercera, siempre.
 
 ## Tiró una bomba que va a caer ahí.
 signal bomb_thrown(center: Vector2)
@@ -47,6 +48,8 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	xp_rarity = XPOrb.Rarity.UNIQUE
 	figure = Figure.infector
 	marks_ground = true
+	_last_skin = Color(0.85, 1.38, 0.55)
+	_aura = Color(0.45, 1.0, 0.12)
 	_strength = scales.z
 	_spawn(corner, scales)
 
@@ -64,10 +67,12 @@ func step(delta: float, player_position: Vector2) -> void:
 			if effects != null:
 				effects.toxic_explosion(position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
 			_strike(GameConfig.INFECTOR_DEATH_EXPLOSION_DAMAGE, position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
-	else:
+	elif not is_busy():
+		if _is_special_due():
+			_start_special(position, position.angle_to_point(player_position) + PI / GameConfig.INFECTOR_ARMS)
 		if _bomb_cooldown <= 0.0 and distance < GameConfig.INFECTOR_BOMB_RANGE:
 			_throw_bombs(player_position)
-		if rank > 1:
+		if rank > 1 or (rank > 0 and enraged):
 			_spore_cooldown -= delta
 			if _spore_cooldown <= 0.0:
 				_spore_cooldown = _pause(GameConfig.INFECTOR_SPORE_COOLDOWN)
@@ -128,6 +133,41 @@ func _throw_ring(target: Vector2) -> void:
 		bomb_thrown.emit(center)
 
 
+func special_length() -> float:
+	return GameConfig.INFECTOR_ARMS_AIM + GameConfig.INFECTOR_ARMS_TIME
+
+
+## Si en ese lugar del chorro falta la gota: cada uno tiene el hueco más afuera que el anterior.
+static func is_gap(arm: int, drop: int) -> bool:
+	return drop / 2 == arm + 1
+
+
+## Dónde está una gota en el segundo `time` del ataque. Las de afuera vienen atrasadas: el chorro se dobla.
+func drop_place(arm: int, drop: int, time: float) -> Vector2:
+	var turned := deg_to_rad(GameConfig.INFECTOR_ARMS_TURN) * maxf(0.0, time - GameConfig.INFECTOR_ARMS_AIM)
+	return special_center + Vector2.from_angle(special_angle + arm * TAU / GameConfig.INFECTOR_ARMS + turned - drop * 0.11) \
+			* (GameConfig.INFECTOR_TOXIC_CLOUD_RADIUS + drop * GameConfig.INFECTOR_ARMS_GAP)
+
+
+func _step_special(_delta: float) -> void:
+	position = special_center
+	if special_time < GameConfig.INFECTOR_ARMS_AIM:
+		return
+	for i in players.size():
+		if players[i].alive and threatens(players[i].position):
+			_graze(i, GameConfig.INFECTOR_ARMS_DAMAGE, GameConfig.INFECTOR_ARMS_WAIT)
+
+
+func threatens(point: Vector2, ahead := 0.0, margin := 0.0) -> bool:
+	if special_time < 0.0:
+		return false
+	for arm in GameConfig.INFECTOR_ARMS:
+		for drop in GameConfig.INFECTOR_ARMS_DROPS:
+			if not is_gap(arm, drop) and point.distance_to(drop_place(arm, drop, special_time + ahead)) < GameConfig.INFECTOR_ARMS_RADIUS + 8.0 + margin:
+				return true
+	return false
+
+
 func add_bomb(center: Vector2) -> void:
 	var pool := ToxicPool.new()
 	pool.position = center
@@ -137,6 +177,7 @@ func add_bomb(center: Vector2) -> void:
 ## Se está muriendo en la computadora del anfitrión.
 func mirror_death() -> void:
 	alive = false
+	special_time = -1.0
 	_dying = true
 
 
@@ -168,6 +209,8 @@ func _update_pools(delta: float) -> void:
 
 func draw_ground(item: CanvasItem) -> void:
 	super(item)
+	if special_time >= 0.0:
+		_draw_arms(item)
 	for blast in blasts:
 		_draw_spore(item, blast)
 	for pool in pools:
@@ -192,6 +235,31 @@ func draw_ground(item: CanvasItem) -> void:
 	item.draw_set_transform(Vector2.ZERO)
 
 
+## Primero el lugar de cada gota y para dónde van a girar; después, el ácido.
+func _draw_arms(item: CanvasItem) -> void:
+	var run := special_time - GameConfig.INFECTOR_ARMS_AIM
+	for arm in GameConfig.INFECTOR_ARMS:
+		for drop in GameConfig.INFECTOR_ARMS_DROPS:
+			if is_gap(arm, drop):
+				continue
+			var place := drop_place(arm, drop, special_time)
+			if run < 0.0:
+				_draw_warning(item, place, GameConfig.INFECTOR_ARMS_RADIUS, 1.0 + run / GameConfig.INFECTOR_ARMS_AIM)
+				if drop == 0 or is_gap(arm, drop - 1):
+					continue
+				var way := (place - special_center).orthogonal().normalized()
+				if way.dot(drop_place(arm, drop, GameConfig.INFECTOR_ARMS_AIM + 0.1) - place) < 0.0:
+					way = -way
+				_draw_chevron(item, place + way * (GameConfig.INFECTOR_ARMS_RADIUS + 10.0 + fposmod(special_time * 40.0, 16.0)), way.angle(), 21.0, Color(0.85, 1.0, 0.4, 0.8))
+				item.draw_set_transform(Vector2.ZERO)
+				continue
+			# Salen de adentro hacia afuera, y al final se secan todas juntas
+			var age := run - drop * 0.05
+			if age > 0.0:
+				DrawUtil.disc(item, place, GameConfig.INFECTOR_ARMS_RADIUS * minf(1.0, age / 0.2), Color(0.55, 1.0, 0.15, 0.35))
+				DrawUtil.puddle(item, place, GameConfig.INFECTOR_ARMS_RADIUS * 1.12, age, minf(1.0, (GameConfig.INFECTOR_ARMS_TIME - run) / 0.3))
+
+
 ## Bola de gas que late cada vez más rápido.
 func _draw_spore(item: CanvasItem, blast: Blast) -> void:
 	var beat := 0.5 + 0.5 * sin(blast.fuse * blast.fuse * -6.0)
@@ -209,7 +277,12 @@ func _draw() -> void:
 		figure.draw(self, _direction, _frame, Vector2.ZERO, Color.WHITE.lerp(SWOLLEN, progress))
 		draw_set_transform(Vector2.ZERO)
 		return
-	_draw_figure(FURY if enraged else Color.WHITE)
-	var top := figure.head
+	_draw_aura()
+	# Transformado respira hinchado
+	var breath := 0.05 * sin(_aura_time * 6.0) if unleashed else 0.0
+	_transform_body(Vector2.ZERO, Vector2(1.0 + breath, 1.0 - breath))
+	_draw_figure(_body_color())
+	draw_set_transform(Vector2.ZERO)
+	var top := _head()
 	_draw_guard()
 	_draw_boss_bar(top - 14.0, top - 19.0, Color.from_rgba8(80, 180, 40), "☣ %s ☣" % title(), Color.from_rgba8(100, 200, 50))

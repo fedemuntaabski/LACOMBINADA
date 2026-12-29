@@ -294,7 +294,7 @@ func test_boss_blasts_hit_only_where_they_warn() -> void:
 		check(boss.blasts.is_empty(), "una sola vez")
 
 
-## Cuando vuelven traen ataques que la primera vez no tenían.
+## Cuando vuelven traen ataques que la primera vez no tenían. No se los deja llegar a la transformación, que está siempre.
 func test_boss_ranks_bring_new_attacks() -> void:
 	var player := create_player(CENTER)
 	player.god_mode = true
@@ -315,12 +315,153 @@ func test_boss_ranks_bring_new_attacks() -> void:
 					pools = maxi(pools, boss.pools.size())
 				elif boss is ScrapperBoss and i == 1200:
 					boss.take_damage(boss.max_health)
-				elif boss is ScrapperBoss and i > 1400 and i % 60 == 0 and boss._plates == 0 and not boss._has_covered:
+				elif boss is ScrapperBoss and i > 1400 and i % 60 == 0 and boss.health > boss.max_health * GameConfig.SCRAPPER_PLATES_HEALTH:
 					boss.take_damage(boss.max_health * 0.1)
 			if boss is ScrapperBoss and boss._has_covered:
 				tricks["chapas"] = true
 			seen[visit] = tricks.size() + int(boss is InfectorBoss and pools > 4)
-		check(seen[0] < seen[1] and seen[1] < seen[2], "oleada %d: cada vuelta suma ataques %s" % [first, seen])
+		check(seen[0] < seen[1] and seen[1] <= seen[2], "oleada %d: cada vuelta suma ataques %s" % [first, seen])
+
+
+## Ningún golpe se saltea una fase, ni la primera vez que viene: se enfurece, se transforma y recién ahí se lo puede matar.
+func test_boss_phases_cannot_be_skipped() -> void:
+	for which: Enemy.Type in Boss.FIRST_WAVES:
+		var boss := Boss.create(Boss.FIRST_WAVES[which], CENTER)
+		add_child(boss)
+		boss.take_damage(1e9)
+		check(boss.alive and boss.enraged and not boss.unleashed, "%s: primero se enfurece" % boss.title())
+		var usual := boss.title()
+		boss.take_damage(1e9)
+		check(boss.alive and boss.unleashed and boss.is_guarded(), "%s: después se transforma" % usual)
+		check(boss.title() != usual, "y cambia de nombre: " + boss.title())
+		check(boss.health < boss.max_health * GameConfig.BOSS_LAST_HEALTH, "con un cuarto de la vida")
+		var health := boss.health
+		var place := boss.position
+		boss.take_damage(1e9)
+		check_equal(boss.health, health, "mientras cambia no recibe daño")
+		while boss.is_guarded():
+			boss.step(FRAME, CENTER + Vector2(400, 0))
+		check(boss.position.distance_to(place) < 5.0, "y se queda quieto")
+		for i in 2:
+			boss.step(FRAME, CENTER + Vector2(400, 0))
+		check(boss.special_time >= 0.0, "%s: apenas termina estrena su ataque" % boss.title())
+		boss.take_damage(1e9)
+		check(not boss.alive and boss.special_time < 0.0, "y ya se lo puede matar")
+
+
+## Un jefe ya transformado y listo para su último ataque.
+func _unleashed(which: Enemy.Type, center: Vector2, player: Player) -> Boss:
+	var boss := Boss.create(Boss.FIRST_WAVES[which], center)
+	add_child(boss)
+	boss.position = center
+	boss.take_damage(1e9)
+	boss.take_damage(1e9)
+	boss._guard = 0.0
+	boss.players = [player]
+	boss.prey = [player]
+	for i in 3:
+		if boss.special_time < 0.0:
+			boss.step(FRAME, player.position)
+	check(boss.special_time >= 0.0, boss.title() + " empieza")
+	return boss
+
+
+## Los cuatro últimos ataques: al que se queda quieto le pegan, pero no lo matan; el que maneja se salva.
+func test_last_attacks_hit_and_can_be_dodged() -> void:
+	for which: Enemy.Type in Boss.FIRST_WAVES:
+		for dodges: bool in [false, true]:
+			var player := create_player(CENTER)
+			var boss := _unleashed(which, CENTER + Vector2(-230, 30), player)
+			var warning := 0.0
+			for i in 60 * 12:
+				if dodges:
+					player.set_movement(_way_out(boss, player.position))
+					player.step(FRAME)
+				boss.step(FRAME, player.position)
+				if player.health == player.max_health:
+					warning += FRAME
+				if boss.special_time < 0.0:
+					break
+			check(boss.special_time < 0.0, "%s termina" % boss.title())
+			var lost := player.max_health - player.health
+			if dodges:
+				check_equal(lost, 0.0, "%s: daño al que esquiva" % boss.title())
+			else:
+				check(lost > 0.0, "%s: le pega al que se queda" % boss.title())
+				check(lost < player.max_health * 0.75, "%s: no lo mata: %.0f" % [boss.title(), lost])
+				check(warning > 0.75, "%s: avisa antes: %.2f s" % [boss.title(), warning])
+
+
+## Hacia dónde se maneja para salvarse de cada uno, mirando solo lo que se ve en el piso.
+func _way_out(boss: Boss, here: Vector2) -> Vector2:
+	var best := Vector2.ZERO
+	var best_gap := -INF
+	for i in 9:
+		var way := Vector2.ZERO if i == 8 else Vector2.from_angle(i * PI / 4.0)
+		var worst := INF
+		for ahead: float in [0.15, 0.35, 0.6]:
+			var next := Player.clamped_to_world(here + way * GameConfig.PLAYER_SPEED * ahead)
+			for blast in boss.blasts:
+				worst = minf(worst, next.distance_to(blast.position) - blast.radius)
+			if boss is BruiserBoss:
+				for leg in range(boss._leg, mini(boss._leg + 2, boss._route.size() - 1)):
+					var from: Vector2 = boss.position if leg == boss._leg else boss._route[leg]
+					worst = minf(worst, Boss.distance_to_line(next, from, boss._route[leg + 1]) - GameConfig.BRUISER_ROUTE_REACH)
+			elif boss is StalkerBoss:
+				if boss.special_time > GameConfig.STALKER_SPLIT_HIDE:
+					worst = minf(worst, Boss.distance_to_line(next, boss.copy_start(0), boss.copy_end(0)) - GameConfig.STALKER_SPLIT_WIDTH)
+			elif boss is InfectorBoss:
+				worst = minf(worst, next.distance_to(boss.position) - 130.0)
+				for arm in GameConfig.INFECTOR_ARMS:
+					for drop in GameConfig.INFECTOR_ARMS_DROPS:
+						if not InfectorBoss.is_gap(arm, drop):
+							worst = minf(worst, next.distance_to(boss.drop_place(arm, drop, boss.special_time + ahead)) - GameConfig.INFECTOR_ARMS_RADIUS - 8.0)
+			else:
+				worst = minf(worst, next.distance_to(boss.position) - GameConfig.SCRAPPER_MAGNET_RADIUS - 60.0)
+		if minf(worst, 80.0) > best_gap + 0.01:
+			best_gap = minf(worst, 80.0)
+			best = way.round()
+	return best
+
+
+## La corrida que rebota no se sale del mapa, aunque arranque en una esquina o derecho contra un borde.
+func test_bouncing_run_stays_inside() -> void:
+	for place: Vector2 in [Vector2(40, 40), CENTER, Vector2(Arena.size.x - 40, 500)]:
+		for i in 16:
+			var boss := BruiserBoss.new(place)
+			add_child(boss)
+			boss.begin_special(boss.position, i * TAU / 16.0)
+			var length := 0.0
+			for j in boss._route.size():
+				check(boss._route[j].distance_to(boss.clamped_to_world(boss._route[j])) < 2.0, "adentro: %s" % boss._route[j])
+				length += boss._route[j].distance_to(boss._route[j - 1]) if j > 0 else 0.0
+			check_near(length, GameConfig.BRUISER_ROUTE_LENGTH, 2.0, "recorre lo que dice")
+			check(boss._route.size() <= 12, "sin quedar temblando en una esquina: %d" % boss._route.size())
+
+
+## El imán arrastra, pero hasta el vehículo más lento le gana.
+func test_magnet_pulls_less_than_any_vehicle() -> void:
+	var player := create_player(CENTER)
+	player.god_mode = true
+	var boss := _unleashed(Enemy.Type.BOSS_SCRAPPER, CENTER + Vector2(-400, 0), player)
+	while boss.special_time >= 0.0:
+		boss.step(FRAME, player.position)
+	check_near(CENTER.x - player.position.x, GameConfig.SCRAPPER_MAGNET_PULL * GameConfig.SCRAPPER_MAGNET_TIME, 5.0, "lo arrastra")
+	for type: Vehicle.Type in Vehicle.Type.values():
+		check(Vehicle.of(type).speed > GameConfig.SCRAPPER_MAGNET_PULL * 1.5, "%d se puede escapar" % type)
+
+
+## Furioso, el Infectador que vuelve por primera vez ya suelta esporas.
+func test_infector_spores_from_the_second_visit() -> void:
+	for visit in 2:
+		var boss := Boss.create(GameConfig.INFECTOR_BOSS_WAVE + visit * GameConfig.BOSS_REPEAT_WAVES, CENTER)
+		add_child(boss)
+		boss.take_damage(1e9)
+		var spores := [0]
+		boss.blast_set.connect(func(_kind: int, _center: Vector2, _fuse: float) -> void: spores[0] += 1)
+		for i in 400:
+			boss.step(FRAME, CENTER + Vector2(300, 0))
+		check_equal(spores[0] > 0, visit == 1, "esporas en la visita %d" % (visit + 1))
 
 
 ## Las chapas nuevas aguantan los golpes por él, y rotas no vuelven.

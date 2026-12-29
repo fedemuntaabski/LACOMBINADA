@@ -721,6 +721,14 @@ const BOSS_RANK_HASTE := 0.07
 const BOSS_RANK_HASTE_MIN := 0.6
 ## Desde la segunda visita: cuánto dura sin recibir daño al enfurecerse (segundos)
 const BOSS_FURY_GUARD := 1.6
+## Con qué parte de la vida se transforma por segunda vez y estrena su último ataque, en todas las visitas (0.25 = un cuarto)
+const BOSS_LAST_HEALTH := 0.25
+## Cuánto dura la transformación: se queda quieto y no recibe daño (segundos)
+const BOSS_LAST_GUARD := 1.5
+## Cuánto más grande se ve transformado. Solo se ve: tocarlo sigue siendo igual de fácil o difícil
+const BOSS_LAST_SIZE := 1.18
+## Cuánto pasa entre un último ataque y el siguiente (segundos)
+const BOSS_LAST_COOLDOWN := 4.0
 
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
@@ -762,7 +770,7 @@ const BRUISER_RING_FACTOR := 1.75
 const BRUISER_RING_FUSE := 0.95
 ## Réplica del terremoto: daño
 const BRUISER_RING_DAMAGE := 11.0
-## Desde la tercera visita, grietas que deja la embestida: radio
+## Desde la segunda visita, grietas que deja la embestida: radio
 const BRUISER_CRACK_RADIUS := 70.0
 ## Grietas de la embestida: cuánto tardan en reventar (segundos)
 const BRUISER_CRACK_FUSE := 1.0
@@ -770,6 +778,18 @@ const BRUISER_CRACK_FUSE := 1.0
 const BRUISER_CRACK_DAMAGE := 9.0
 ## Grietas de la embestida: píxeles entre una y la siguiente
 const BRUISER_CRACK_GAP := 150.0
+## Último ataque, corrida que rebota en los bordes: cuánto muestra el recorrido antes de salir (segundos)
+const BRUISER_ROUTE_AIM := 1.2
+## Corrida que rebota: velocidad
+const BRUISER_ROUTE_SPEED := 780.0
+## Corrida que rebota: píxeles que recorre en total
+const BRUISER_ROUTE_LENGTH := 2700.0
+## Corrida que rebota: daño cada vez que pasa por encima
+const BRUISER_ROUTE_DAMAGE := 22.0
+## Corrida que rebota: a cuánta distancia del centro de la franja lastima
+const BRUISER_ROUTE_REACH := 62.0
+## Corrida que rebota: lo menos que se inclina al rebotar, para que no vaya y vuelva por la misma línea (grados)
+const BRUISER_ROUTE_TILT := 24.0
 
 # ---------- JEFE - EL INFECTADOR (INFECTOR)
 
@@ -819,7 +839,7 @@ const INFECTOR_RING_EVERY := 4
 const INFECTOR_RING_PLACES := 6
 ## Cerco: a qué distancia caen las bombas
 const INFECTOR_RING_RADIUS := 175.0
-## Desde la tercera visita, espora que persigue: velocidad
+## Espora que persigue, desde la segunda visita cuando está furioso y desde la tercera siempre: velocidad
 const INFECTOR_SPORE_SPEED := 135.0
 ## Espora: cuánto tarda en reventar (segundos)
 const INFECTOR_SPORE_FUSE := 3.4
@@ -831,6 +851,22 @@ const INFECTOR_SPORE_RADIUS := 95.0
 const INFECTOR_SPORE_DAMAGE := 12.0
 ## Espora: cada cuánto suelta una (segundos)
 const INFECTOR_SPORE_COOLDOWN := 6.0
+## Último ataque, chorros de ácido que giran a su alrededor: cuántos
+const INFECTOR_ARMS := 3
+## Chorros: cuánto avisan antes de salir (segundos)
+const INFECTOR_ARMS_AIM := 1.1
+## Chorros: cuánto giran (segundos)
+const INFECTOR_ARMS_TIME := 4.0
+## Chorros: qué tan rápido giran (grados por segundo)
+const INFECTOR_ARMS_TURN := 42.0
+## Chorros: gotas de cada uno (dos seguidas faltan: es el hueco para pasar)
+const INFECTOR_ARMS_DROPS := 8
+## Chorros: distancia entre una gota y la siguiente, y radio de cada una
+const INFECTOR_ARMS_GAP := 62.0
+const INFECTOR_ARMS_RADIUS := 36.0
+## Chorros: daño de cada toque, y cuánto tarda en poder volver a tocar (segundos)
+const INFECTOR_ARMS_DAMAGE := 13.0
+const INFECTOR_ARMS_WAIT := 0.9
 
 # ---------- JEFE - EL ACECHADOR (STALKER)
 
@@ -882,7 +918,7 @@ const STALKER_CLAW_RADIUS := 60.0
 const STALKER_CLAW_FUSE := 0.8
 ## Zarpazos: daño
 const STALKER_CLAW_DAMAGE := 9.0
-## Desde la tercera visita, sombras que saltan con él: cuántas
+## Desde la segunda visita, sombras que saltan con él: cuántas
 const STALKER_SHADOW_COUNT := 3
 ## Sombras: a qué distancia de la camioneta caen
 const STALKER_SHADOW_REACH := 215.0
@@ -892,6 +928,21 @@ const STALKER_SHADOW_GAP := 0.35
 const STALKER_SHADOW_RADIUS := 85.0
 ## Sombras: daño
 const STALKER_SHADOW_DAMAGE := 11.0
+## Último ataque, se divide en copias que rodean la camioneta y pega una sola: cuántas se ven, contándolo a él
+const STALKER_SPLIT_COPIES := 5
+## Copias: cuántas veces seguidas lo hace
+const STALKER_SPLIT_ROUNDS := 3
+## Copias: a qué distancia aparecen
+const STALKER_SPLIT_REACH := 270.0
+## Copias: cuánto pasa hasta que se delata el verdadero (segundos)
+const STALKER_SPLIT_HIDE := 0.7
+## Copias: cuánto avisa el verdadero antes de cruzar (segundos)
+const STALKER_SPLIT_AIM := 0.7
+## Copias: cuánto tarda en cruzar (segundos)
+const STALKER_SPLIT_DASH := 0.22
+## Copias: daño, y a cuánta distancia del centro de la franja lastima
+const STALKER_SPLIT_DAMAGE := 18.0
+const STALKER_SPLIT_WIDTH := 48.0
 
 # ---------- JEFE - EL CHATARRERO (SCRAPPER)
 
@@ -945,6 +996,23 @@ const SCRAPPER_SPIRAL_TURN := 15.0
 const SCRAPPER_PLATES_HEALTH := 0.3
 ## Chapas nuevas: cuánto aguantan, como parte de su vida entera
 const SCRAPPER_PLATES_AMOUNT := 0.08
+## Último ataque, imán que arrastra a las camionetas y al final revienta: cuánto avisa (segundos)
+const SCRAPPER_MAGNET_AIM := 0.8
+## Imán: cuánto dura (segundos)
+const SCRAPPER_MAGNET_TIME := 2.8
+## Imán: píxeles por segundo que arrastra. Menos de lo que anda el más lento, para que siempre se pueda salir
+const SCRAPPER_MAGNET_PULL := 80.0
+## Imán: radio y daño del estallido del final
+const SCRAPPER_MAGNET_RADIUS := 170.0
+const SCRAPPER_MAGNET_DAMAGE := 22.0
+## Chapas que caen mientras tira el imán: cada cuánto (segundos)
+const SCRAPPER_DROP_GAP := 0.42
+## Chapas que caen: cuánto avisan (segundos), radio y daño
+const SCRAPPER_DROP_FUSE := 0.85
+const SCRAPPER_DROP_RADIUS := 58.0
+const SCRAPPER_DROP_DAMAGE := 10.0
+## Chapas que caen: una de cada dos cae hasta a esta distancia de la camioneta, y la otra encima
+const SCRAPPER_DROP_SPREAD := 150.0
 
 # ---------- EN EQUIPO
 

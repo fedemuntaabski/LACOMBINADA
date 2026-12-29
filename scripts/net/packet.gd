@@ -57,6 +57,11 @@ func add_angle(angle: float) -> void:
 	add_short(roundi(fposmod(angle, TAU) / TAU * 65535.0))
 
 
+## El ángulo tal como lo va a leer el que lo reciba.
+static func rounded_angle(angle: float) -> float:
+	return roundi(fposmod(angle, TAU) / TAU * 65535.0) / 65535.0 * TAU
+
+
 func add_point(point: Vector2) -> void:
 	var x := clampi(roundi(point.x / Arena.size.x * POINT_STEPS), 0, 4095)
 	var y := clampi(roundi(point.y / Arena.size.y * POINT_STEPS), 0, 4095)
