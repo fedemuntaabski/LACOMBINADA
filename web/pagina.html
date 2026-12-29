@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="description" content="Sobreviví con tu camioneta a las oleadas de zombis.">
 <title>$GODOT_PROJECT_NAME</title>
-<link rel="preload" href="index.wasm.gz?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
-<link rel="preload" href="index.pck.gz?v=VERSION_DEL_JUEGO" as="fetch" crossorigin>
+<link rel="preload" href="index.wasm.gz?v=HUELLA(index.wasm.gz)" as="fetch" crossorigin>
+<link rel="preload" href="index.pck.gz?v=HUELLA(index.pck.gz)" as="fetch" crossorigin>
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0f0a14; color: #cfc7b3; font: 18px Arial, sans-serif; touch-action: none; }
 canvas { display: block; outline: none; }
@@ -25,12 +25,15 @@ $GODOT_HEAD_INCLUDE
 	<p id="aviso" role="status">Cargando…</p>
 </div>
 <script>
+// Cada archivo se pide con la huella de su contenido: al publicar una versión nueva se baja solo lo que cambió.
+const VERSION = 'VERSION_DEL_JUEGO';
+const HUELLAS = { 'index.wasm.gz': 'HUELLA(index.wasm.gz)', 'index.pck.gz': 'HUELLA(index.pck.gz)' };
 // El motor y los recursos viajan comprimidos y se descomprimen acá: así pesan poco aunque el hosting no comprima.
 const fetchOriginal = window.fetch;
 window.fetch = async (recurso, opciones) => {
 	const url = String(recurso.url ?? recurso);
 	if (!/\.(wasm|pck)$/.test(url)) return fetchOriginal(recurso, opciones);
-	const respuesta = await fetchOriginal(url + '.gz?v=VERSION_DEL_JUEGO', opciones);
+	const respuesta = await fetchOriginal(url + '.gz?v=' + HUELLAS[url.split('/').pop() + '.gz'], opciones);
 	if (!respuesta.ok) return respuesta;
 	return new Response(respuesta.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': url.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' } });
 };
@@ -43,13 +46,30 @@ Object.defineProperty(window, 'devicePixelRatio', {
 	get: () => Math.min(densidadReal(), Math.sqrt(2560 * 1440 / Math.max(1, window.innerWidth * window.innerHeight))),
 });
 </script>
+<!-- red.js lleva la versión del juego entero: con ella se encuentran solo los que tienen la misma -->
 <script src="red.js?v=VERSION_DEL_JUEGO"></script>
-<script src="$GODOT_URL?v=VERSION_DEL_JUEGO"></script>
+<script src="$GODOT_URL?v=HUELLA(index.js)"></script>
 <script>
 const carga = document.getElementById('carga');
 const barra = document.getElementById('barra');
 const aviso = document.getElementById('aviso');
 const fallo = (texto) => { barra.hidden = true; aviso.textContent = texto; };
+// Con el juego ya andando, guardado.js lo deja en el disco para la próxima vez. Si algo de esto falla, el juego anda igual.
+const guardarJuego = async () => {
+	if (!navigator.serviceWorker) return;
+	await navigator.serviceWorker.register('guardado.js', { updateViaCache: 'none' });
+	const { active } = await navigator.serviceWorker.ready;
+	active.postMessage({ version: VERSION, archivos: {
+		'index.wasm.gz?v=HUELLA(index.wasm.gz)': 'HUELLA(index.wasm.gz)',
+		'index.pck.gz?v=HUELLA(index.pck.gz)': 'HUELLA(index.pck.gz)',
+		'index.js?v=HUELLA(index.js)': 'HUELLA(index.js)',
+		'red.js?v=VERSION_DEL_JUEGO': 'HUELLA(red.js)',
+		'index.audio.worklet.js': 'HUELLA(index.audio.worklet.js)',
+		'index.audio.position.worklet.js': 'HUELLA(index.audio.position.worklet.js)',
+	} });
+	// Que el navegador no lo borre cuando le falta lugar. Firefox lo pregunta con un cartel, así que ahí no se pide.
+	if (!navigator.userAgent.includes('Firefox')) await navigator.storage?.persist?.();
+};
 const configuracion = $GODOT_CONFIG;
 const faltan = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 if (faltan.length || !window.DecompressionStream) {
@@ -61,8 +81,10 @@ if (faltan.length || !window.DecompressionStream) {
 	}).then(() => {
 		carga.remove();
 		document.getElementById('canvas').focus();
+		guardarJuego().catch((error) => console.warn('No se pudo guardar el juego:', error));
 	}, (error) => {
 		console.error(error);
+		window.caches?.delete('lacombinada').catch(() => {}); // por si lo guardado se dañó: al recargar baja todo de nuevo
 		fallo('No se pudo cargar el juego. Recargá la página para probar de nuevo.');
 	});
 }
