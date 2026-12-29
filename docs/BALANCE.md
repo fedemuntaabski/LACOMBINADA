@@ -57,14 +57,16 @@ Nota de cada arma contra una horda, donde 100 es lo normal. Junta la vida que sa
 
 | | Recién conseguida | Por la mitad | Evolucionada |
 |---|---|---|---|
-| Pistola | 67 → 79 | 145 → 115 | 158 → 126 |
-| Ametralladora | 83 → 92 | 80 → 97 | 105 → 110 |
-| Granadas | 114 → 108 | 118 → 108 | 113 → 106 |
-| Lanzallamas | 134 → 122 | 119 → 107 | 112 → 104 |
-| Escopeta | 99 → 122 | 79 → 98 | 65 → 82 |
-| Francotirador | 61 → 65 | 83 → 102 | 92 → 107 |
-| Sierras | 109 → 102 | 94 → 95 | 89 → 85 |
-| Minas | 129 → 106 | 90 → 82 | 93 → 93 |
+| Pistola | 67 → 77 | 145 → 117 | 158 → 134 |
+| Ametralladora | 83 → 91 | 80 → 98 | 105 → 108 |
+| Granadas | 114 → 107 | 118 → 108 | 113 → 107 |
+| Lanzallamas | 134 → 122 | 119 → 107 | 112 → 106 |
+| Escopeta | 99 → 122 | 79 → 97 | 65 → 84 |
+| Francotirador | 61 → 63 | 83 → 101 | 92 → 104 |
+| Sierras | 109 → 110 | 94 → 95 | 89 → 84 |
+| Minas | 129 → 105 | 90 → 81 | 93 → 89 |
+
+Medido con la versión publicada, 12 veces cada una. La pistola evolucionada (134) sigue siendo la mejor, y la escopeta y las sierras evolucionadas (84), las más flojas; antes la distancia era de 158 a 65.
 
 - **Pistola:** rebota una vez en lugar de dos, y evolucionada suma una bala en lugar de dos. Multi-Objetivo la hacía la mejor por lejos.
 - **Ametralladora:** daño 12 → 15; evolucionada, 0,75 → 0,72 por bala.
@@ -114,7 +116,20 @@ Ninguno regala la partida ni la arruina. **Todo acelerado** era el único que se
 - **Infector (oleada 10):** vida 5500 → 4600. Ahí perdía el 42 % de los que llegaban, mucho más que en las oleadas vecinas.
 - **Jefes que vuelven:** vida ×2 → ×1,8. En la 15 y la 20 pasaba lo mismo.
 
-Al Infector ahora le gana el 77 % de los que llegan; antes, el 58 %.
+Con la versión publicada, 100 partidas de a dos con el conductor normal:
+
+| Oleada | Siguen vivos al terminarla | Le ganan al jefe |
+|---|---|---|
+| 5 | 100 % | 100 % |
+| 8 | 95 % | 96 % |
+| 10 | 74 % | 83 % (antes 58 %) |
+| 13 | 54 % | 81 % |
+| 15 | 40 % | 92 % |
+| 18 | 27 % | 81 % |
+| 20 | 11 % | 56 % |
+| 25 | 2 % | |
+
+Se pierde de a poco y casi siempre contra un jefe; entre uno y otro hay respiro. La 20 es el escalón más alto que queda, y llega uno de cada cuatro.
 
 ### Resultado
 
@@ -122,7 +137,7 @@ Oleada promedio con vehículos mezclados. La versión que probó Fede daba 9,9.
 
 | | Oleada promedio | Ganan |
 |---|---|---|
-| Normal, de a dos | 15,7 (14,6 a 16,9) | 3 % |
+| Normal, de a dos | 15,0 (14,1 a 15,9), con 100 partidas | 2 % |
 | Normal, de a tres | 13,8 (12,3 a 15,3) | 0 % |
 | Normal, de a cuatro | 13,5 (12,5 a 14,5) | 0 % |
 | Novato, de a dos | 7,2 (6,1 a 8,4) | 0 % |
