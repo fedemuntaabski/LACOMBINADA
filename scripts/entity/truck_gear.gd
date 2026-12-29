@@ -1,6 +1,6 @@
 class_name TruckGear
 extends RefCounted
-## El equipo especial de la camioneta que actúa solo: rayos, fuego del escape y chapa reactiva.
+## El equipo especial de la camioneta que actúa solo: rayos, fuego del escape, chapa reactiva y lo propio de cada vehículo.
 ##
 ## Lo demás (imán, paragolpes, motores) son datos que consultan la camioneta y los administradores.
 
@@ -10,6 +10,9 @@ const FIRE_REACH := 34.0
 const FIRE_TICK := 0.25
 ## Hasta dónde salta el rayo de un zombi al siguiente.
 const JUMP_REACH := 170.0
+## Cuánto empujan el derrape y la coraza explosiva, en píxeles.
+const SWEEP_PUSH := 60.0
+const NITRO_FIRE_TIME := 0.03
 
 var player: Player
 var enemies: EnemyManager
@@ -23,6 +26,11 @@ var _last_fire := Vector2.INF
 var _fire_timer := 0.0
 var _tesla_timer := 0.0
 var _struck: Array[Enemy] = []
+var _nitro_timer := 0.0
+var _drift_wait := 0.0
+var _last_rotation := 0.0
+## Las reacciones de la camioneta que ya se mostraron.
+var _reactions := 0
 
 
 func step(delta: float) -> void:
@@ -34,6 +42,51 @@ func step(delta: float) -> void:
 		_tesla_timer += delta
 		if _tesla_timer >= GameConfig.TESLA_COOLDOWN and _discharge():
 			_tesla_timer = 0.0
+	if player.has_special(UpgradeOption.Type.VEHICLE_TOOLBOX) and not mirrored:
+		player.heal(GameConfig.TOOLBOX_REPAIR * delta)
+	if player.nitro_left > 0.0 and effects != null:
+		_nitro_timer += delta
+		if _nitro_timer >= NITRO_FIRE_TIME:
+			_nitro_timer = 0.0
+			effects.nitro(player.position + exhaust_point().rotated(player.rotation), Vector2.DOWN.rotated(player.rotation))
+	if player.has_special(UpgradeOption.Type.VEHICLE_DRIFT):
+		_step_drift(delta)
+	if player.reactions != _reactions:
+		_reactions = player.reactions
+		_react()
+
+
+## Al cambiar de dirección barre lo que tiene alrededor.
+func _step_drift(delta: float) -> void:
+	_drift_wait -= delta
+	var turned := absf(angle_difference(_last_rotation, player.rotation)) > 0.5
+	_last_rotation = player.rotation
+	if not turned or _drift_wait > 0.0 or not player.is_moving():
+		return
+	_drift_wait = GameConfig.DRIFT_COOLDOWN
+	_sweep(GameConfig.DRIFT_RADIUS, GameConfig.DRIFT_DAMAGE)
+	if effects != null:
+		effects.drift(player.position, GameConfig.DRIFT_RADIUS)
+
+
+## El golpe que esquivó la moto, o el estallido de la coraza del blindado.
+func _react() -> void:
+	if player.has_special(UpgradeOption.Type.VEHICLE_BURST_ARMOR):
+		_sweep(GameConfig.BURST_ARMOR_RADIUS, GameConfig.BURST_ARMOR_DAMAGE)
+		if effects != null:
+			effects.add_explosion(player.position, GameConfig.BURST_ARMOR_RADIUS)
+			Sound.play_explosion()
+	elif effects != null:
+		effects.dodge(player.position, Vector2.DOWN.rotated(player.rotation))
+
+
+## Lastima y aparta a todos los que estén a esa distancia.
+func _sweep(radius: float, damage: float) -> void:
+	damage *= enemies.health_scale()
+	for enemy in enemies.enemies:
+		if enemy.alive and enemy.position.distance_squared_to(player.position) < (radius + enemy.size / 2.0) ** 2:
+			enemy.push(player.position.direction_to(enemy.position) * SWEEP_PUSH)
+			enemy.take_damage(damage)
 
 
 func _step_shield(delta: float) -> void:

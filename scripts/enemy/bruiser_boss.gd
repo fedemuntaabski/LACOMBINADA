@@ -1,6 +1,7 @@
 class_name BruiserBoss
 extends Boss
 ## El Aplastador: avisa, embiste desde lejos y hace temblar el piso de cerca. Furioso, encadena embestidas.
+## La segunda vez el terremoto tiene una réplica en anillo; desde la tercera la embestida deja grietas que revientan.
 
 enum State { WALKING, AIMING, CHARGING, EARTHQUAKE, COOLDOWN }
 
@@ -24,6 +25,8 @@ var _charge_direction := Vector2.ZERO
 var _cracks_center := Vector2.ZERO
 var _cracks_timer := 0.0
 var _dust_timer := 0.0
+## Cuánto recorrió desde la última grieta.
+var _crack_distance := 0.0
 
 
 func _init(corner: Vector2, scales := Vector3.ONE) -> void:
@@ -66,6 +69,14 @@ func step(delta: float, player_position: Vector2) -> void:
 ## Qué tan lejos llega el terremoto: más, si está furioso.
 func earthquake_radius() -> float:
 	return GameConfig.BRUISER_EARTHQUAKE_RADIUS * (1.3 if enraged else 1.0)
+
+
+## La réplica empieza donde terminó el golpe: adentro ya no pega.
+func add_blast(kind: Blast.Kind, center: Vector2, fuse: float) -> void:
+	super(kind, center, fuse)
+	if kind == Blast.Kind.RING:
+		blasts[-1].inner = earthquake_radius()
+		blasts[-1].radius = earthquake_radius() * GameConfig.BRUISER_RING_FACTOR
 
 
 ## Hacia dónde embiste, o cero si no está por hacerlo.
@@ -111,6 +122,11 @@ func _charge(delta: float) -> void:
 	position += _charge_direction * GameConfig.BRUISER_CHARGE_SPEED * delta
 	_animate_walk(_charge_direction, GameConfig.BRUISER_CHARGE_SPEED * delta * 0.6)
 	_raise_dust(delta)
+	if rank > 1:
+		_crack_distance += GameConfig.BRUISER_CHARGE_SPEED * delta
+		if _crack_distance >= GameConfig.BRUISER_CRACK_GAP:
+			_crack_distance = 0.0
+			set_blast(Blast.Kind.CRACK, position, GameConfig.BRUISER_CRACK_FUSE)
 	if _strike(GameConfig.BRUISER_CHARGE_DAMAGE, position, size):
 		_end_charge(0.8)
 	elif position != clamped_to_world(position):
@@ -136,7 +152,7 @@ func _end_charge(pause: float) -> void:
 		_start_aiming()
 		return
 	_rest(pause)
-	_charge_cooldown = GameConfig.BRUISER_CHARGE_COOLDOWN
+	_charge_cooldown = _pause(GameConfig.BRUISER_CHARGE_COOLDOWN)
 
 
 ## El golpe llega a la mitad de la animación.
@@ -150,9 +166,11 @@ func _shake(delta: float) -> void:
 		if effects != null:
 			effects.earthquake(position, earthquake_radius())
 		_strike(GameConfig.BRUISER_EARTHQUAKE_DAMAGE, position, earthquake_radius())
+		if rank > 0 and not mirrored:
+			set_blast(Blast.Kind.RING, position, GameConfig.BRUISER_RING_FUSE)
 	if _state_timer <= 0.0:
 		_rest(0.3)
-		_earthquake_cooldown = GameConfig.BRUISER_EARTHQUAKE_COOLDOWN
+		_earthquake_cooldown = _pause(GameConfig.BRUISER_EARTHQUAKE_COOLDOWN)
 
 
 func _rest(pause: float) -> void:
@@ -161,12 +179,14 @@ func _rest(pause: float) -> void:
 
 
 func write_state(packet: Packet) -> void:
+	super(packet)
 	packet.add_byte(state)
 	packet.add_ratio(time_left() / 2.0)
 	packet.add_angle(charge_direction().angle())
 
 
 func read_state(packet: Packet) -> void:
+	super(packet)
 	var new_state := mini(packet.read_byte(), State.COOLDOWN) as State
 	var left := packet.read_ratio() * 2.0
 	mirror_state(new_state, left, packet.read_angle())
@@ -204,6 +224,7 @@ func bar_top() -> float:
 
 
 func draw_ground(item: CanvasItem) -> void:
+	super(item)
 	if _cracks_timer > 0.0:
 		var side := earthquake_radius() * 2.0
 		item.draw_texture_rect_region(BossAtlas.TEXTURE, Rect2(_cracks_center - Vector2(side, side) / 2.0, Vector2(side, side)), BossAtlas.CRACKS,
@@ -232,4 +253,5 @@ func _draw() -> void:
 		jump = sin(minf(1.0, (1.0 - _state_timer / EARTHQUAKE_TIME) * 2.0) * PI) * JUMP
 	figure.draw_shadow(self, Vector2.ZERO, 1.0 - jump / JUMP * 0.45)
 	figure.draw(self, _direction, _frame, Vector2(0, -jump), color)
-	_draw_boss_bar(bar_top(), bar_top() - 5.0, Color.from_rgba8(180, 20, 20), "★ APLASTADOR ★", Color.from_rgba8(218, 165, 32))
+	_draw_guard()
+	_draw_boss_bar(bar_top(), bar_top() - 5.0, Color.from_rgba8(180, 20, 20), "★ %s ★" % title(), Color.from_rgba8(218, 165, 32))

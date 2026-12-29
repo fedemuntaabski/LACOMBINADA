@@ -6,8 +6,8 @@ signal chosen
 
 const CARD := Vector2(272, 372)
 const GAP := 20.0
-const TOP := 178.0
-const PLAY_BUTTON := Rect2(490, 584, 300, 62)
+const TOP := 174.0
+const PLAY_BUTTON := Rect2(490, 590, 300, 62)
 
 var _selected := Settings.vehicle
 var _is_over_play := false
@@ -68,5 +68,9 @@ func _draw() -> void:
 	for i in Vehicle.ALL.size():
 		var vehicle := Vehicle.ALL[i]
 		VehicleCard.draw(self, _card_rect(i), vehicle, vehicle.name, Color.WHITE, i == _selected)
+	var names := PackedStringArray()
+	for type in Vehicle.ALL[_selected].own:
+		names.append(UpgradeOption.OWN_SPECIALS[type][0])
+	DrawUtil.text_centered(self, Fonts.plate, SCREEN_SIZE.x / 2.0, 572.0, "Mejoras que solo le salen a este:  " + "  ·  ".join(names), 18, UpgradeMenu.OWN_COLOR)
 	DrawUtil.button(self, PLAY_BUTTON, "SALIR A JUGAR", _is_over_play, 28)
 	_draw_back_hint()

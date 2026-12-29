@@ -179,6 +179,26 @@ func heavy_landing(center: Vector2, radius: float) -> void:
 	add_shake(4.0)
 
 
+## Revienta algo que un jefe había marcado en el piso. Pueden ser varios seguidos: tiembla poco.
+func ground_burst(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.26, Color(1.0, 0.6, 0.35, 0.8))
+	for i in 7:
+		var direction := Vector2.from_angle(i * TAU / 7.0 + randf_range(-0.2, 0.2))
+		_smoke(center + direction * radius * 0.25, direction * randf_range(50, 140), Vector2(18, 52), randf_range(0.4, 0.8), DUST)
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, direction * randf_range(90, 260), Vector2(9, 5), randf_range(0.4, 0.8), Color(0.3, 0.28, 0.26), randf() * TAU)
+	shake = maxf(shake, minf(shake + 1.2, MAX_EXPLOSION_SHAKE))
+
+
+## La réplica del terremoto: polvo en todo el anillo, y nada adentro.
+func ground_ring(center: Vector2, inner: float, radius: float) -> void:
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(inner * 2.0, radius * 2.15), 0.3, Color(1.0, 0.65, 0.4, 0.75), 0.0, i * 0.07)
+	for i in 26:
+		var direction := Vector2.from_angle(i * TAU / 26.0 + randf_range(-0.1, 0.1))
+		_smoke(center + direction * randf_range(inner, radius), direction * randf_range(30, 90), Vector2(28, 80), randf_range(0.5, 0.9), DUST)
+	add_shake(5.0)
+
+
 ## El Acechador llama a los suyos.
 func howl(center: Vector2) -> void:
 	for i in 3:
@@ -207,11 +227,54 @@ func small_fire(center: Vector2, size: float) -> void:
 			Vector2(size * 0.95, size * 0.4), randf_range(0.35, 0.6))
 
 
+## Un tiro que rebota en un escudo: destello blanco y chispas que salen para el otro lado. `facing` es hacia dónde apunta la chapa.
+func deflect(center: Vector2, facing: float, way: Vector2) -> void:
+	var out := way.bounce(Vector2.from_angle(facing)).angle()
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(34, 16), 0.1, Color(1.0, 0.97, 0.85), randf() * TAU)
+	# La bala desviada
+	_spark(center, out + randf_range(-0.35, 0.35), 620.0, 34.0, 0.16)
+	for i in 4:
+		_spark(center, out + randf_range(-0.9, 0.9), randf_range(180, 420), randf_range(12, 20), randf_range(0.12, 0.26))
+
+
+## El escudo de un blindado vuela en pedazos.
+func shield_break(center: Vector2, facing: float, paint: Color) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(30, 190), 0.28, Color(1.0, 0.95, 0.8, 0.8))
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(80, 120), 0.12, FLASH, randf() * TAU)
+	for i in 14:
+		var angle := facing + randf_range(-1.5, 1.5)
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(angle) * randf_range(120, 420),
+				Vector2(randf_range(16, 30), 12), randf_range(0.6, 1.1), paint, randf() * TAU)
+		_spark(center, angle, randf_range(220, 520), 22.0, 0.3)
+	add_shake(1.6)
+
+
 ## El paragolpes se lleva puesto a un zombi.
 func ram(center: Vector2, angle: float, blood: Color) -> void:
 	for i in 3:
 		hit(center, angle, blood)
 	add_shake(1.1)
+
+
+## La llamarada del nitro.
+func nitro(center: Vector2, way: Vector2) -> void:
+	_fire(center, way.rotated(randf_range(-0.25, 0.25)) * randf_range(120, 260), Vector2(34, 12), randf_range(0.22, 0.4))
+	_spark(center, way.angle() + randf_range(-0.4, 0.4), randf_range(200, 420), 16.0, 0.25)
+
+
+## El auto dobla de golpe: polvo en círculo hasta donde pega.
+func drift(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.5, radius * 2.1), 0.24, Color(1.0, 0.75, 0.4, 0.55))
+	for i in 9:
+		var way := Vector2.from_angle(i * TAU / 9.0 + randf_range(-0.2, 0.2))
+		_smoke(center + way * radius * 0.45, way.rotated(1.1) * randf_range(90, 170), Vector2(18, 56), randf_range(0.4, 0.7), DUST)
+
+
+## Un golpe que pasó de largo: el aire que levanta la moto al correrse.
+func dodge(center: Vector2, way: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(50, 150), 0.22, Color(0.9, 1.0, 1.0, 0.7))
+	for i in 5:
+		_spark(center + way.orthogonal() * (i - 2) * 12.0, way.angle(), randf_range(260, 460), 26.0, 0.25)
 
 
 ## Un rayo entre dos puntos, quebrado en tramos.
@@ -229,6 +292,19 @@ func lightning(from: Vector2, to: Vector2) -> void:
 		start = end
 	_pool.emit(ParticlePool.Kind.GLOW, to, Vector2.ZERO, Vector2(70, 30), 0.2, Color(0.5, 0.8, 1.0))
 	flash(to, 200.0, 0.9, 0.2)
+
+
+## Un rayo que cae del cielo.
+func sky_lightning(center: Vector2, radius: float) -> void:
+	lightning(center + Vector2(randf_range(-90, 90), -560), center)
+	lightning(center + Vector2(randf_range(-40, 40), -300), center)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.6, radius * 1.6), 0.25, Color(0.6, 0.85, 1.0))
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.1), 0.26, Color(0.65, 0.88, 1.0, 0.85))
+	for i in 12:
+		_spark(center, randf() * TAU, randf_range(200, 520), 24.0, randf_range(0.2, 0.4))
+	_mark(ParticlePool.Kind.SCORCH, center, radius * 1.2, Color(0.04, 0.035, 0.05, 0.7), 12.0)
+	flash(center, radius * 6.0, 1.6, 0.3)
+	add_shake(1.4)
 
 
 ## La chapa reactiva frena un golpe.
@@ -289,10 +365,42 @@ func brood_burst(center: Vector2) -> void:
 	add_shake(1.5)
 
 
-## Chispa violeta que sube dentro del aura del potenciador.
+## Chispa violeta que sube dentro del círculo de la bruja.
 func aura_mote(center: Vector2, radius: float) -> void:
 	_pool.emit(ParticlePool.Kind.GLOW, center + Vector2.from_angle(randf() * TAU) * radius * sqrt(randf()), Vector2(0, -26), Vector2(15, 3),
 			randf_range(0.8, 1.4), Color(0.75, 0.4, 1.0, 0.8))
+
+
+## Una chispa que sube al lado de un mini jefe.
+func ember(center: Vector2, size: float, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-0.8, 0.8), randf_range(-0.2, 0.7)) * size, Vector2(randf_range(-12, 12), -55),
+			Vector2(17, 3), randf_range(0.5, 0.9), Color(color, 0.95))
+
+
+## Cae un mini jefe.
+func elite_death(center: Vector2, size: float, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(size * 7.0, size * 3.0), 0.35, color)
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(size, size * 6.0), 0.42, Color(color, 0.85), 0.0, i * 0.1)
+	for i in 22:
+		_spark(center, i * TAU / 22.0 + randf_range(-0.1, 0.1), randf_range(220, 560), 28.0, randf_range(0.3, 0.55))
+	for i in 8:
+		_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.from_angle(randf() * TAU) * randf_range(60, 220), Vector2(34, 8), randf_range(0.5, 0.9), color)
+	flash(center, size * 11.0, 1.4, 0.45)
+	add_shake(5.0)
+
+
+## Onda que recorre el círculo de la bruja cuando hechiza.
+func aura_pulse(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.1), 0.5, Color(0.8, 0.45, 1.0, 0.7))
+
+
+## Murió la bruja: el hilo que la unía a un zombi se corta en pedazos.
+func spell_broken(from: Vector2, to: Vector2) -> void:
+	for i in 4:
+		_pool.emit(ParticlePool.Kind.GLOW, from.lerp(to, (i + 0.5) / 4.0), Vector2.from_angle(randf() * TAU) * randf_range(30, 90),
+				Vector2(26, 4), randf_range(0.3, 0.6), Color(0.85, 0.45, 1.0))
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, to, Vector2.ZERO, Vector2(56, 10), 0.3, Color(0.85, 0.5, 1.0, 0.9))
 
 
 ## Llamas del lanzallamas mientras dispara.

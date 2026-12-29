@@ -18,6 +18,9 @@ var players: Array[Player] = []
 ## Dónde va a caer: queda fijo desde que se agazapa.
 var landing := Vector2.ZERO
 
+## Cuánto abarca al caer.
+var leap_radius := GameConfig.LEAPER_LEAP_RADIUS
+
 var _leap_damage := 0.0
 var _state_timer := 0.0
 var _takeoff := Vector2.ZERO
@@ -33,6 +36,12 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	figure = Figure.leaper
 	_leap_damage = GameConfig.LEAPER_LEAP_DAMAGE * scales.z
 	_spawn(corner, scales)
+
+
+func promote() -> void:
+	super()
+	_leap_damage *= GameConfig.ELITE_DAMAGE
+	leap_radius *= GameConfig.ELITE_SIZE
 
 
 func step(delta: float, player_position: Vector2) -> void:
@@ -115,7 +124,7 @@ func _land() -> void:
 	# El golpe es el del salto: que no se sume el del contacto en el mismo instante
 	reset_damage_cooldown()
 	for player in players:
-		if player.alive and landing.distance_to(player.position) <= GameConfig.LEAPER_LEAP_RADIUS:
+		if player.alive and landing.distance_to(player.position) <= leap_radius:
 			player.damage(boosted(_leap_damage), NAMES[type])
 
 
@@ -129,8 +138,8 @@ func draw_ground(item: CanvasItem) -> void:
 		return
 	var total := GameConfig.LEAPER_CROUCH_TIME + GameConfig.LEAPER_LEAP_TIME
 	var left := _state_timer + (GameConfig.LEAPER_LEAP_TIME if state == State.CROUCHING else 0.0)
-	DrawUtil.disc(item, landing, GameConfig.LEAPER_LEAP_RADIUS, Color(WARNING, 0.16))
-	DrawUtil.disc(item, landing, GameConfig.LEAPER_LEAP_RADIUS * clampf(1.0 - left / total, 0.0, 1.0), Color(WARNING, 0.22))
+	DrawUtil.disc(item, landing, leap_radius, Color(WARNING, 0.16))
+	DrawUtil.disc(item, landing, leap_radius * clampf(1.0 - left / total, 0.0, 1.0), Color(WARNING, 0.22))
 
 
 func _draw() -> void:
@@ -139,13 +148,13 @@ func _draw() -> void:
 			figure.draw_shadow(self)
 			# Se aplasta sin despegar los pies del piso
 			draw_set_transform(Vector2(0, figure.feet * 0.25), 0.0, Vector2(1.12, 0.75))
-			figure.draw(self, _direction, _frame)
+			figure.draw(self, _direction, _frame, Vector2.ZERO, tint)
 			draw_set_transform(Vector2.ZERO)
 		State.LEAPING:
 			var lift := sin(_progress() * PI)
 			figure.draw_shadow(self, Vector2.ZERO, 1.0 - lift * SHADOW_FADE)
 			draw_set_transform(Vector2(0, -lift * GameConfig.LEAPER_LEAP_HEIGHT))
-			figure.draw(self, _direction, _frame)
+			figure.draw(self, _direction, _frame, Vector2.ZERO, tint)
 			_draw_health_bar()
 			draw_set_transform(Vector2.ZERO)
 			return

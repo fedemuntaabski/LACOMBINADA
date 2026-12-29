@@ -18,7 +18,7 @@ ENEMIGOS = {  # nombre: (prefijo de sus constantes, experiencia, peso en el sort
     "Lento": ("SLOW_ZOMBIE", "XP_SLOW_ZOMBIE", "SLOW_ZOMBIE_SPAWN_CHANCE", None),
     "Explosivo": ("EXPLOSIVE_ZOMBIE", "XP_EXPLOSIVE_ZOMBIE", "EXPLOSIVE_ZOMBIE_SPAWN_CHANCE", None),
     "Escupidor": ("SPITTER_ZOMBIE", "XP_SPITTER_ZOMBIE", "SPITTER_ZOMBIE_SPAWN_CHANCE", "SPITTER_MIN_WAVE"),
-    "Potenciador": ("BUFFER_ZOMBIE", "XP_BUFFER_ZOMBIE", "BUFFER_ZOMBIE_SPAWN_CHANCE", "BUFFER_MIN_WAVE"),
+    "Bruja": ("BUFFER_ZOMBIE", "XP_BUFFER_ZOMBIE", "BUFFER_ZOMBIE_SPAWN_CHANCE", "BUFFER_MIN_WAVE"),
     "Portador": ("BROOD_CARRIER", "XP_BROOD_CARRIER", "BROOD_CARRIER_SPAWN_CHANCE", "BROOD_CARRIER_MIN_WAVE"),
     "Saltador": ("LEAPER_ZOMBIE", "XP_LEAPER_ZOMBIE", "LEAPER_ZOMBIE_SPAWN_CHANCE", "LEAPER_MIN_WAVE"),
     "Blindado": ("ARMORED_ZOMBIE", "XP_ARMORED_ZOMBIE", "ARMORED_ZOMBIE_SPAWN_CHANCE", "ARMORED_MIN_WAVE"),
@@ -101,10 +101,19 @@ def zombis(v, oleada):
             "xp": v[xp] * _escala(v, "XP", oleada) * mean(_escala(v, q, oleada) for q in ("HEALTH", "SPEED", "DAMAGE")),
             "parte": v[peso] * (v["BOSS_KIN_FACTOR"] if nombre in abundan else 1),
         }
+    if "Blindado" in lista:  # el escudo, como si siempre se le pegara de frente
+        lista["Blindado"]["vida"] += escudo(v, oleada)
     total = sum(z["parte"] for z in lista.values()) or 1
     for z in lista.values():
         z["parte"] /= total
     return lista
+
+
+def escudo(v, oleada):
+    """Cuánto aguanta el escudo del zombi blindado, como en armored_zombie.gd."""
+    desde = v["ARMORED_SHIELD_UPGRADE_WAVE"]
+    nivel = 0 if oleada < desde else min(1 + (oleada - desde) // max(1, v["ARMORED_SHIELD_UPGRADE_EVERY"]), 2)
+    return v["ARMORED_SHIELD_HEALTH"] * _escala(v, "HEALTH", oleada) ** v["ARMORED_SHIELD_GROWTH"] * v["ARMORED_SHIELD_LEVEL_FACTOR"] ** nivel
 
 
 def oleadas(v):
@@ -143,7 +152,8 @@ def jefes(v, oleada):
         if pasadas >= 0 and pasadas % v["BOSS_REPEAT_WAVES"] == 0:
             veces = pasadas // v["BOSS_REPEAT_WAVES"]
             vida, dano = v["BOSS_REPEAT_HEALTH"] ** veces, v["BOSS_REPEAT_DAMAGE"] ** veces
-            lista.append((jefe, v[jefe + "_BOSS_HEALTH"] * vida, v[f"XP_{jefe}_BOSS"] * (vida + 1 + dano) / 3))
+            total = v[jefe + "_BOSS_HEALTH"] * vida * v["BOSS_RANK_HEALTH"] ** veces
+            lista.append((jefe, total, v[f"XP_{jefe}_BOSS"] * (vida + 1 + dano) / 3))
     return lista[:1]
 
 
@@ -173,7 +183,7 @@ def avisos(v):
 
     for nombre, numero in v.items():
         puede_ser_cero = nombre.endswith(("_CHANCE", "_BONUS", "_PENALTY", "_INITIAL_SPAWN", "_DAMAGE", "_AMOUNT", "_INCREMENT", "_ANGLE")) \
-            or nombre in ("DAY_START", "FUEL_CONSUMPTION_RATE", "STATION_PER_TRUCK", "SCRAP_MAX_ON_MAP", "MAX_MULTI_TARGET_UPGRADES")
+            or nombre in ("DAY_START", "FUEL_CONSUMPTION_RATE", "SCRAP_MAX_ON_MAP", "MAX_MULTI_TARGET_UPGRADES")
         error(numero < 0, f"{nombre} no puede ser negativo")
         error(numero == 0 and not puede_ser_cero, f"{nombre} no puede ser cero")
     error(v["SCRAP_SPAWN_INTERVAL_MIN"] > v["SCRAP_SPAWN_INTERVAL_MAX"], "Chatarra: el intervalo mínimo es mayor que el máximo")
@@ -204,8 +214,9 @@ def avisos(v):
                           ("el terremoto", "BRUISER_EARTHQUAKE_DAMAGE"), ("la explosión del Infectador", "INFECTOR_DEATH_EXPLOSION_DAMAGE"),
                           ("el salto del Acechador", "STALKER_LEAP_DAMAGE"), ("la chatarra del Chatarrero", "SCRAPPER_SHOT_DAMAGE")):
         aviso(v[golpe] >= v["PLAYER_MAX_HEALTH"] * 0.5, f"Un solo golpe de {nombre} saca {v[golpe] / v['PLAYER_MAX_HEALTH']:.0%} de la vida")
-    # Un solo surtidor, vaciándolo cada vez que se llena, tendría que alcanzar justo
-    llega = v["STATION_FUEL"] / (v["STATION_COOLDOWN"] + v["STATION_FUEL"] / v["STATION_FLOW"])
+    # Vaciando cada surtidor apenas aparece, tendría que alcanzar. Se cuenta también el viaje hasta el próximo
+    viaje = v["STATION_MIN_DISTANCE"] / v["PLAYER_SPEED"]
+    llega = v["STATION_FUEL"] / (v["STATION_RESPAWN_TIME"] + viaje + v["STATION_BUILD_TIME"] + v["STATION_FUEL"] / v["STATION_FLOW"])
     aviso(llega * v["STATION_COUNT"] < v["FUEL_CONSUMPTION_RATE"], f"Entre todos los surtidores dan menos combustible ({llega * v['STATION_COUNT']:.1f} por segundo) del que se gasta ({v['FUEL_CONSUMPTION_RATE']:.1f})")
     dura = v["PLAYER_MAX_FUEL"] / max(v["FUEL_CONSUMPTION_RATE"], 0.01)
     aviso(dura < 45, f"El tanque lleno dura {dura:.0f} segundos: hay que parar a cargar muy seguido")

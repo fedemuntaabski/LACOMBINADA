@@ -63,6 +63,21 @@ func test_sniper_pierces_each_enemy_once() -> void:
 		check_near(enemy.health, 99989.0, 0.01, "un solo impacto por enemigo")
 
 
+func test_piercing_bullet_stops_at_a_shield() -> void:
+	var armored := ArmoredZombie.new(CENTER + Vector2(80, -19))
+	add_child(armored)
+	armored.step(1.0 / 60.0, CENTER)
+	var bullet := Projectile.new(CENTER, CENTER + Vector2(400, 0), 10.0, 400.0)
+	bullet.pierce = 3
+	for i in 60:
+		bullet.step(1.0 / 240.0)
+		if bullet.active and bullet.check_hits([armored]):
+			break
+	check(bullet.blocked and not bullet.active, "rebota y se termina")
+	check_equal(armored.health, armored.max_health, "vida del blindado")
+	check(armored.shield < armored.max_shield, "le pega al escudo")
+
+
 func test_shotgun_fires_every_pellet() -> void:
 	var enemies: Array[Enemy] = [SlowZombie.new(CENTER)]
 	add_child(enemies[0])
@@ -197,11 +212,12 @@ func test_cards_offer_something_unique_once() -> void:
 				check(UpgradeManager.apply(option, player, manager), "se aplica " + option.title)
 				taken[option.title] = true
 				break
-	check_equal(player.specials.size(), GameConfig.MAX_VEHICLE_SPECIALS, "especiales de la camioneta")
+	check_equal(player.specials.size(), GameConfig.MAX_VEHICLE_SPECIALS + player.vehicle.own.size(), "especiales de la camioneta")
+	check_equal(manager.weapons.size(), GameConfig.MAX_WEAPONS + GameConfig.TURRET_WEAPONS, "la torreta suma un arma")
 	check(manager.weapons.all(func(weapon: Weapon) -> bool: return weapon.special or weapon.level < GameConfig.SPECIAL_WEAPON_LEVEL), "especiales de las armas")
 
 
-func test_weapons_come_first() -> void:
+func test_always_a_weapon_and_a_vehicle_card() -> void:
 	var player := create_player(CENTER)
 	var manager := WeaponManager.new()
 	add_child(manager)
@@ -212,14 +228,14 @@ func test_weapons_come_first() -> void:
 		for option in UpgradeManager.generate_options(player, manager):
 			vehicle += int(option.is_vehicle_upgrade())
 			weapon_unique += int(option.type == UpgradeOption.Type.NEW_WEAPON)
-			with_special += int(option.type in UpgradeOption.VEHICLE_SPECIALS)
-		check(vehicle <= 1, "a lo sumo una tarjeta de la camioneta")
+			with_special += int(option.type in UpgradeOption.VEHICLE_SPECIALS or option.is_own())
+		check_equal(vehicle, 1, "siempre una tarjeta de la camioneta")
 		check(weapon_unique >= 1, "siempre un arma nueva mientras entren más")
 	check_near(with_special / 1000.0, GameConfig.VEHICLE_SPECIAL_CHANCE, 0.06, "cada cuánto aparece una especial de la camioneta")
 
 
 func test_special_descriptions_fit_the_card() -> void:
-	for texts: Array in UpgradeOption.VEHICLE_SPECIALS.values() + UpgradeOption.WEAPON_SPECIALS:
+	for texts: Array in UpgradeOption.VEHICLE_SPECIALS.values() + UpgradeOption.OWN_SPECIALS.values() + UpgradeOption.WEAPON_SPECIALS:
 		for line in UpgradeMenu.wrap_text(texts[1], Fonts.regular, 15, UpgradeMenu.CARD_SIZE.x - 36.0):
 			check(not line.ends_with("..."), "entra completa: " + texts[1])
 	for type in UpgradeOption.WEAPON_SPECIALS.size():
@@ -237,19 +253,91 @@ func test_evolution_needs_level_and_special_and_comes_once() -> void:
 		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL
 		check(_offered_evolution(player, manager) == null, "sin la especial no aparece")
 		weapon.special = true
-		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL - 1
+		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL - 2
 		check(_offered_evolution(player, manager) == null, "sin el nivel no aparece")
-		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL
+		weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL - 1
 		for i in 30:
 			check(_offered_evolution(player, manager) != null, "aparece asegurada")
 		var option := _offered_evolution(player, manager)
 		var multi := weapon.multi_target_upgrades
 		check(UpgradeManager.apply(option, player, manager), "se aplica " + option.title)
-		check_equal(weapon.level, GameConfig.EVOLUTION_WEAPON_LEVEL + 1, "suma un nivel")
+		check_equal(weapon.level, GameConfig.EVOLUTION_WEAPON_LEVEL, "queda en el último nivel")
 		check_equal(weapon.get_name(), option.title, "cambia de nombre")
 		check_equal(weapon.multi_target_upgrades, multi, "no gasta multi-objetivo")
 		check(not UpgradeManager.apply(option, player, manager), "no se repite")
 		check(_offered_evolution(player, manager) == null, "no vuelve a aparecer")
+
+
+## Con todo conseguido solo quedan blindaje y velocidad.
+func test_only_stats_when_everything_is_done() -> void:
+	var player := create_player(CENTER)
+	var manager := WeaponManager.new()
+	add_child(manager)
+	var stats: Array[UpgradeOption.Type] = [UpgradeOption.Type.VEHICLE_HEALTH, UpgradeOption.Type.VEHICLE_SPEED, UpgradeOption.Type.VEHICLE_BOTH]
+	var is_done := false
+	for i in 200:
+		player.level += 1
+		var options := UpgradeManager.generate_options(player, manager)
+		check_equal(options.size(), 3, "siempre tres")
+		if options.all(func(option: UpgradeOption) -> bool: return option.type in stats):
+			is_done = true
+			break
+		for option in options:
+			if option.type not in stats:
+				check(UpgradeManager.apply(option, player, manager), "se aplica %s" % option.title)
+				break
+	check(is_done, "en algún momento se consigue todo")
+	for weapon in manager.weapons:
+		check(weapon.evolved, "todas las armas terminadas")
+	for type in player.vehicle.own:
+		check(player.has_special(type), "todo lo propio del vehículo")
+	var health := player.max_health
+	var speed := player.speed
+	UpgradeManager.apply(UpgradeOption.new(UpgradeOption.Type.VEHICLE_BOTH, "", ""), player, manager)
+	check(player.max_health > health and player.speed > speed, "la puesta a punto suma las dos cosas")
+
+
+func test_weapon_special_is_sure_after_a_while() -> void:
+	var player := create_player(CENTER)
+	var manager := WeaponManager.new()
+	add_child(manager)
+	manager.weapons[0].level = GameConfig.SPECIAL_WEAPON_SURE_LEVEL
+	for i in 40:
+		var options := UpgradeManager.generate_options(player, manager)
+		check(options.any(func(option: UpgradeOption) -> bool: return option.type == UpgradeOption.Type.WEAPON_SPECIAL), "aparece segura")
+
+
+## Jugando de verdad: cualquier arma llega a evolucionar, en el último nivel, y ahí no se le ofrece nada más.
+func test_weapons_end_evolved_at_the_last_level() -> void:
+	var player := create_player(CENTER)
+	var manager := WeaponManager.new()
+	add_child(manager)
+	for i in 400:
+		var options := UpgradeManager.generate_options(player, manager)
+		check_equal(options.size(), 3, "siempre hay tres tarjetas")
+		for option in options:
+			var weapon := manager.get_weapon(option.weapon_type)
+			if weapon != null and not option.is_vehicle_upgrade():
+				check(not weapon.evolved, "al máximo no se mejora más")
+		player.level += 1
+		UpgradeManager.apply(options.pick_random(), player, manager)
+	for weapon in manager.weapons:
+		check(weapon.evolved and weapon.level == GameConfig.EVOLUTION_WEAPON_LEVEL, "%s terminó en el nivel %d" % [weapon.get_name(), weapon.level])
+
+
+func test_own_upgrades_only_for_their_vehicle() -> void:
+	for vehicle in Vehicle.ALL:
+		var player := create_player(CENTER)
+		player.vehicle = vehicle
+		var manager := WeaponManager.new()
+		add_child(manager)
+		player.level = GameConfig.OWN_FIRST_LEVEL
+		for i in 40:
+			var own := UpgradeManager.generate_options(player, manager).filter(func(option: UpgradeOption) -> bool: return option.is_own())
+			check_equal(own.size(), 1, "%s: segura en el nivel %d" % [vehicle.name, player.level])
+			check(own.is_empty() or own[0].type in vehicle.own, "%s: y es suya" % vehicle.name)
+		var strange: UpgradeOption.Type = UpgradeOption.Type.VEHICLE_NITRO if vehicle.type != Vehicle.Type.CAR else UpgradeOption.Type.VEHICLE_DODGE
+		check(not UpgradeManager.apply(UpgradeOption.new(strange, "", ""), player, manager), "%s: la de otro no se puede" % vehicle.name)
 
 
 func _offered_evolution(player: Player, manager: WeaponManager) -> UpgradeOption:

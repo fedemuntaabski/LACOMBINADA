@@ -61,6 +61,8 @@ func _play(game_seed: int, crew: int, vehicle: Vehicle.Type) -> Dictionary:
 	game.set_process(false)
 	game.enemies._random.seed = game_seed
 	game.missions.set_seed(game_seed)
+	game.events.set_seed(game_seed)
+	game.events.effects = null
 	game.enemies.effects = null
 	for truck in game.trucks:
 		truck.weapons.effects = null
@@ -81,7 +83,7 @@ func _play(game_seed: int, crew: int, vehicle: Vehicle.Type) -> Dictionary:
 		truck.player.hurt.connect(func(amount: float, source: StringName) -> void: wounds[source] = wounds.get(source, 0.0) + amount)
 	var direction := Vector2.ZERO
 	var frame := 0
-	while not game.is_lost() and time < MAX_TIME:
+	while not game.is_over() and time < MAX_TIME:
 		if game.upgrade_menu.visible:
 			for truck in game.trucks:
 				if truck.slot != game.my_slot:
@@ -117,8 +119,8 @@ func _play(game_seed: int, crew: int, vehicle: Vehicle.Type) -> Dictionary:
 		"semilla": game_seed, "oleada": game.enemies.current_wave, "tiempo": roundi(time), "nivel": game.player.level,
 		"bajas": game.enemies.total_kills, "a_la_vez": crowd / maxi(1, frame), "punteria": snappedf(game.weapons.accuracy(), 0.1),
 		"sin_combustible": roundi(no_fuel_time), "poco_combustible": roundi(low_fuel_time), "inicios": wave_starts, "niveles": levels,
-		"jefes": bosses, "jefe_vivo": last_boss if game.enemies.boss != null else 0, "heridas": wounds,
-		"primera_arma": Weapon.NAMES[first_weapon], "mejoras": choices, "sobrevivio": not game.is_lost(),
+		"jefes": bosses, "jefe_vivo": last_boss if game.enemies.boss != null or (last_boss == GameConfig.FINAL_WAVE and not game.is_won) else 0, "heridas": wounds,
+		"primera_arma": Weapon.NAMES[first_weapon], "mejoras": choices, "sobrevivio": not game.is_lost(), "gano": game.is_won,
 	}
 	game.queue_free()
 	await get_tree().process_frame
@@ -171,6 +173,7 @@ func _decide(game: Game, truck: Truck) -> Vector2:
 			score -= maxf(0.0, _driver.wall - wall) * 0.012
 			if reads_warning:
 				score -= _acid_danger(game.enemies, next, ahead) * 2.5
+				score -= _lightning_danger(game.events, next) * 2.0
 			for enemy in game.enemies.enemies:
 				var step := minf(enemy.speed * ahead, enemy.position.distance_to(player.position))
 				var distance := next.distance_to(enemy.position + enemy.position.direction_to(player.position) * step) - enemy.size / 2.0
@@ -198,14 +201,27 @@ func _acid_danger(manager: EnemyManager, next: Vector2, ahead: float) -> float:
 	return danger
 
 
+## Los círculos donde va a caer un rayo.
+func _lightning_danger(events: EventManager, next: Vector2) -> float:
+	var danger := 0.0
+	for strike in events._strikes:
+		if int(strike.w) == EventManager.Strike.LIGHTNING and next.distance_to(Vector2(strike.x, strike.y)) < GameConfig.EVENT_STORM_RADIUS + 50.0:
+			danger += 1.0
+	return danger
+
+
 ## El círculo donde va a caer un saltador.
 func _leap_danger(leaper: LeaperZombie, next: Vector2) -> float:
-	return 1.0 if leaper.is_warning() and next.distance_to(leaper.landing) < GameConfig.LEAPER_LEAP_RADIUS + 25.0 else 0.0
+	return 1.0 if leaper.is_warning() and next.distance_to(leaper.landing) < leaper.leap_radius + 25.0 else 0.0
 
 
 ## Los ataques que el jefe está avisando: la franja de la embestida, el círculo del terremoto y las bombas.
 func _boss_danger(boss: Boss, now: Vector2, next: Vector2) -> float:
 	var danger := 0.0
+	for blast in boss.blasts:
+		var distance := next.distance_to(blast.position)
+		if distance < blast.radius + 25.0 and distance > blast.inner - 25.0:
+			danger += 0.8
 	if boss is BruiserBoss:
 		var way: Vector2 = boss.charge_direction()
 		if way != Vector2.ZERO and (now - boss.position).dot(way) > 0.0:
@@ -239,12 +255,13 @@ func _goal(game: Game, truck: Truck) -> Vector2:
 	if player.health < player.max_health * 0.65 and not game.loot.scrap.is_empty():
 		return _closest(game.loot.scrap, player.position)
 	var station := game.loot.best_station(player.position)
-	var is_filling := station.is_ready() and player.fuel < player.max_fuel * 0.9 \
-			and player.position.distance_to(station.position) < GameConfig.STATION_REACH
-	if player.fuel < player.max_fuel * 0.45 or is_filling:
-		return station.position
+	if station != null:
+		var is_filling := station.is_built() and player.fuel < player.max_fuel * 0.9 \
+				and player.position.distance_to(station.position) < GameConfig.STATION_REACH
+		if player.fuel < player.max_fuel * 0.45 or is_filling:
+			return station.position
 	var mission := game.missions.current
-	if mission != null and mission.kind == Mission.Kind.ZONE and _driver.plans:
+	if mission != null and mission.has_place() and _driver.plans:
 		return mission.place
 	var orbs: Array[Vector2] = []
 	for orb in game.loot.orbs:

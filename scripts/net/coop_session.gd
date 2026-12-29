@@ -17,13 +17,12 @@ signal closed
 
 enum State { IDLE, SEARCHING, CONNECTING, WAITING, PLAYING }
 ## Primer byte de cada mensaje. El segundo es el número de partida: lo que quedó en camino de la anterior se descarta.
-enum Message { LOBBY, START, EVENTS, SNAPSHOT, READY, PICK, DRIVE, VEHICLE, CHAT, EMOTE }
+enum Message { LOBBY, START, EVENTS, SNAPSHOT, READY, PICK, DRIVE, VEHICLE, CHAT, EMOTE, READY_UP }
 
 const MAX_CREW := 4
 const HOST := 0
-## En una sala pública, cuánto se espera por si llega alguien más: con dos, y ya completa.
-const START_WAIT := 12.0
-const FULL_WAIT := 3.0
+## Cuenta que corre recién cuando todos dieron listo: da tiempo a arrepentirse.
+const START_COUNT := 3.0
 ## Lo más que se guarda mientras se arma la partida.
 const MAX_BACKLOG := 400
 ## Largo de un mensaje de la charla, y cuántos se ven.
@@ -47,6 +46,8 @@ var slot := HOST
 var crew: Array[int] = [HOST]
 ## Con qué vehículo sale cada lugar.
 var vehicles := PackedByteArray([0, 0, 0, 0])
+## Quiénes dieron listo, un bit por lugar. Lo decide el anfitrión y se lo cuenta a los demás.
+var ready_mask := 0
 ## Los últimos renglones de la charla de la sala: quién y qué.
 var chat: Array[String] = []
 var chat_slots: Array[int] = []
@@ -95,10 +96,49 @@ func leave() -> void:
 	_reset(State.IDLE)
 
 
-## El anfitrión arranca la partida, o una revancha con los mismos.
-func start() -> void:
-	if not is_host() or crew.size() < 2:
+## Quien juega en esta computadora da listo, o lo saca. Sirve en la sala y, al perder, para la revancha.
+func toggle_ready() -> void:
+	if not _can_get_ready():
 		return
+	if is_host():
+		_set_ready(slot, not is_ready(slot))
+	else:
+		_send_byte(Message.READY_UP, int(not is_ready(slot)))
+
+
+## En la sala, o con la partida ya perdida: en el medio de una no se puede arrancar otra.
+func _can_get_ready() -> bool:
+	return state == State.WAITING or state == State.PLAYING and sync != null and sync.game.is_over()
+
+
+func is_ready(who: int) -> bool:
+	return ready_mask & 1 << who != 0
+
+
+## A quiénes se espera, para mostrar en pantalla.
+func waiting_for() -> String:
+	var names := PackedStringArray()
+	for who in crew:
+		if not is_ready(who):
+			names.append("VOS" if who == slot else Truck.NAMES[who])
+	return ", ".join(names)
+
+
+func _set_ready(who: int, is_on: bool) -> void:
+	if is_ready(who) == is_on:
+		return
+	ready_mask ^= 1 << who
+	_refresh_countdown()
+
+
+## Con todos listos corre la cuenta; si cambia algo se corta o empieza de nuevo.
+func _refresh_countdown() -> void:
+	countdown = START_COUNT if crew.size() > 1 and ready_mask == _crew_mask() else -1.0
+	_tell_lobby()
+
+
+## Arranca la partida, o la revancha con los que quedan.
+func _start() -> void:
 	link.close_room()
 	round_number = (round_number + 1) & 0xff
 	var packet := Packet.new()
@@ -211,11 +251,11 @@ func _process(delta: float) -> void:
 		if message.size() < 2:
 			break
 		_receive(message)
-	if state == State.WAITING and is_host() and countdown >= 0.0:
+	if is_host() and countdown >= 0.0:
 		var before := ceili(countdown)
 		countdown = maxf(0.0, countdown - delta)
 		if countdown == 0.0:
-			start()
+			_start()
 		elif ceili(countdown) != before:
 			_tell_lobby()
 
@@ -226,6 +266,7 @@ func _reset(new_state: State) -> void:
 	crew = [HOST]
 	code = ""
 	countdown = -1.0
+	ready_mask = 0
 	problem = ""
 	vehicles.fill(0)
 	vehicles[HOST] = Settings.vehicle
@@ -245,7 +286,7 @@ func _receive(message: PackedByteArray) -> void:
 			if is_host() and from not in crew and from < MAX_CREW:
 				crew.append(from)
 				crew.sort()
-				_on_crew_changed()
+				_refresh_countdown()
 		NetLink.Kind.LEFT:
 			_on_left(from)
 		NetLink.Kind.DATA:
@@ -282,10 +323,10 @@ func _on_left(who: int) -> void:
 		return
 	crew.erase(who)
 	vehicles[who] = 0
+	ready_mask &= ~(1 << who)
 	if state == State.PLAYING:
 		crew_left.emit(who)
-	else:
-		_on_crew_changed()
+	_refresh_countdown()
 
 
 func _close(reason: String) -> void:
@@ -295,23 +336,12 @@ func _close(reason: String) -> void:
 	closed.emit()
 
 
-func _on_crew_changed() -> void:
-	# Las privadas las arranca el anfitrión cuando quiere
-	if code.is_empty():
-		if crew.size() < 2:
-			countdown = -1.0
-		elif crew.size() == MAX_CREW:
-			countdown = FULL_WAIT
-		elif countdown < 0.0:
-			countdown = START_WAIT
-	_tell_lobby()
-
-
 func _tell_lobby() -> void:
 	var packet := Packet.new()
 	packet.add_byte(Message.LOBBY)
 	packet.add_byte(round_number)
 	packet.add_byte(_crew_mask())
+	packet.add_byte(ready_mask)
 	packet.add_byte(ceili(countdown) if countdown >= 0.0 else 255)
 	_add_vehicles(packet)
 	link.send(NetLink.EVERYONE, true, packet.bytes)
@@ -352,13 +382,20 @@ func _on_data(from: int, message: PackedByteArray) -> void:
 	if type == Message.LOBBY or type == Message.START:
 		if is_host() or packet.is_finished():
 			return
-		_read_crew(packet.read_byte())
-		if type == Message.START and slot in crew:
-			round_number = round_
-			state = State.PLAYING
-			_read_vehicles(packet)
-			_begin()
+		var mask := packet.read_byte()
+		if type == Message.START:
+			# El que entró justo cuando arrancaba no está en la lista: espera en la sala
+			if mask & 1 << slot:
+				_read_crew(mask)
+				round_number = round_
+				state = State.PLAYING
+				_read_vehicles(packet)
+				_begin()
 		else:
+			_read_crew(mask)
+			if state == State.WAITING:
+				round_number = round_
+			ready_mask = packet.read_byte() & mask
 			var seconds := packet.read_byte()
 			countdown = -1.0 if seconds == 255 else float(seconds)
 			_read_vehicles(packet)
@@ -368,6 +405,10 @@ func _on_data(from: int, message: PackedByteArray) -> void:
 		if is_host() and state == State.WAITING and from in crew and not packet.broken:
 			vehicles[from] = mini(which, Vehicle.Type.size() - 1)
 			_tell_lobby()
+	elif type == Message.READY_UP:
+		var is_on := packet.read_byte() == 1
+		if is_host() and round_ == round_number and from in crew and not packet.broken and _can_get_ready():
+			_set_ready(from, is_on)
 	elif type == Message.CHAT:
 		_on_chat(from, packet.read_byte(), message)
 	elif type == Message.EMOTE:
@@ -412,6 +453,7 @@ func _on_emote(from: int, packet: Packet) -> void:
 func _begin() -> void:
 	state = State.PLAYING
 	countdown = -1.0
+	ready_mask = 0
 	sync = null
 	_clear_backlog()
 	started.emit()

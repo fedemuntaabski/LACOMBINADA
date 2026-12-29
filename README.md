@@ -10,14 +10,17 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 
 - **Cuatro vehículos** para elegir: cambian el blindaje, la velocidad, lo que gastan y el arma con la que salen.
 - **Ocho armas** para combinar de a cuatro: pistola, ametralladora, escopeta, lanzagranadas, lanzallamas, francotirador, lanzasierras y minas de chatarra.
-- **Evoluciones.** Un arma con su mejora especial y en el nivel 6 puede convertirse en otra cosa: cada una tiene la suya.
-- **Ocho tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes.
-- **Cuatro jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas. Cada uno trae a los suyos.
-- **Misiones** cortas durante la partida, con premio de experiencia, blindaje o combustible.
-- **Quince mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. Las armas tienen prioridad: las de la camioneta salen de vez en cuando y entran tres.
-- **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos.
+- **Evoluciones.** Cada arma tiene una mejora especial, que aparece seguro. Con ella, al llegar al nivel 10 se convierte en otra cosa y ya no sube más.
+- **Ocho tipos de zombi**, en oleadas cada vez más grandes que llegan por todos los bordes. El blindado avanza detrás de un escudo: hay que rodearlo o romperlo. La bruja hace más rápidos y fuertes a los que están en su círculo, y un hilo de luz muestra a cuáles.
+- **Cuatro jefes** que avisan sus ataques en el piso, se enfurecen a la mitad de la vida y vuelven más fuertes cada diez oleadas, con ataques nuevos en cada vuelta. Cada uno trae a los suyos.
+- **Mini jefes.** Desde la oleada 6, el blindado, la bruja, el portador y el saltador también vienen en versión gigante: pegan más, aguantan más y dejan mucha más experiencia.
+- **Un final.** La oleada 25 es la última: llegan los cuatro jefes, de a uno, con mini jefes y horda. Si la limpiás, ganás.
+- **Misiones** cortas durante la partida, con una flecha que marca adónde ir. El premio cambia: experiencia, blindaje, algo de combustible, más daño, disparo más rápido, escudo, zombis congelados o un bombardeo.
+- **Eventos.** Cada tanto cambian las reglas por un rato: furia (todos pegan más, vos y ellos), tormenta con rayos, estampida, y otros.
+- **Mejoras especiales** que cambian la forma de jugar: atropellar zombis, dejar un rastro de fuego, balas que rebotan. En cada nivel hay siempre una tarjeta del vehículo, y cada vehículo tiene además mejoras que son solo suyas. Cuando ya conseguiste todo, quedan las de blindaje y velocidad.
+- **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. Cada noche trae una ventaja y una desventaja, distintas cada vez.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
-- **Surtidores.** Hay tanques vacíos por el mapa. Te quedás al lado un momento, se arman, y de ahí en más te llenan el tanque cada vez que están cargados.
+- **Surtidores.** Hay uno solo a la vez. Te quedás al lado un momento, se arma, te carga medio tanque y se rompe. Al rato aparece otro, lejos.
 - **Liviano.** Son 6,8 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |
@@ -36,7 +39,7 @@ Hace falta un teclado.
 | Hacer un gesto | G, y después el número o un clic |
 | Escribir en la sala de espera | T, y Enter para mandar |
 | Pausa y estadísticas | Esc |
-| Reiniciar después de perder | R |
+| Volver a empezar después de perder o ganar (en equipo, cuando todos la aprietan) | R |
 
 En el piso aparece chatarra, que repara. Cuando queda poco combustible, una flecha señala el mejor surtidor. Si las explosiones te molestan, en **Opciones** se puede bajar o apagar el temblor de la pantalla.
 
@@ -46,8 +49,8 @@ Desde **Jugar en equipo**, en la versión del navegador:
 
 | Opción | Qué hace |
 |---|---|
-| Buscar partida | Te suma a una sala abierta. Si no hay ninguna, abre una y espera. Empieza sola a los 12 segundos de que haya dos |
-| Crear sala privada | Da un código de cinco letras y un enlace para mandarles a tus amigos. Empieza cuando quiere quien la creó |
+| Buscar partida | Te suma a una sala abierta. Si no hay ninguna, abre una y espera. Empieza cuando todos dan **listo** |
+| Crear sala privada | Da un código de cinco letras y un enlace para mandarles a tus amigos. También empieza cuando todos dan **listo** |
 | Entrar con un código | Para sumarse a una sala privada |
 
 - Lo que junta uno le da experiencia a todos: suben de nivel a la vez y cada uno elige su mejora, con 15 segundos para decidir.
@@ -126,6 +129,8 @@ Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py` e
 | Descarga antes de jugar | 6,4 MB | 6,8 MB |
 
 Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
+
+Con los eventos, los mini jefes y los jefes nuevos, que son posteriores a esa tabla, jugando sigue en 0,7 ms. Con 100 zombis y 4 armas sube a 3,3 ms, y el 99 % de los cuadros tarda menos de 5,8 ms.
 
 En equipo, a cada invitado le llegan entre 1 y 2 KB por segundo al empezar, y 6 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado. Los zombis cercanos se actualizan quince veces por segundo y los lejanos, cinco.
 

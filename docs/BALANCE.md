@@ -4,6 +4,55 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Jefes que cambian, mini jefes, eventos y un solo surtidor (28 de diciembre de 2026)
+
+Fede encontró demasiados surtidores, premios repetidos, jefes fáciles en las rondas altas, un blindado que solo era una esponja y una bruja que no se entendía. Pidió eventos, noches con ventaja y desventaja, mejoras propias de cada vehículo y más experiencia cada cinco rondas.
+
+### Qué cambió
+
+- **Surtidores:** de tres a uno (uno más cada dos vehículos). Carga 45 en vez de 90, se rompe, y a los 10 segundos aparece otro, lejos.
+- **Misiones:** el combustible es uno de ocho premios y da 15.
+- **Eventos:** el primero a los 50 segundos, y después cada 40. Duran 20. En Furia todos pegan 60 % más.
+- **Noche:** una ventaja y una desventaja al azar (`NIGHT_...`).
+- **Armas:** la evolución pasa del nivel 6 al 10, y ahí termina el arma. Su especial aparece seguro desde el nivel 5.
+- **Vehículos:** siempre hay una tarjeta del vehículo. Las especiales salen el 40 % de las veces, antes 15 %. Desde el nivel 4 y desde el 9 aparece seguro una mejora propia, hasta que se elige: son dos aseguradas.
+- **Experiencia:** 25 % más desde la oleada 5, 50 % desde la 10, y así cada cinco. Con esto se llega a la oleada 10 en nivel 23 en vez de 21.
+- **Blindado:** 80 de vida y 110 de escudo, que se endurece más rápido que la vida. De frente frena las balas; de costado y de atrás no.
+- **Mini jefes:** desde la oleada 6, uno por oleada sin jefe y otro más cada seis. Tienen 4 veces la vida, pegan 50 % más y dejan 6 veces la experiencia.
+- **Jefes:** la primera vez son los de siempre. En cada vuelta suman un ataque, 15 % más de vida además del doble que ya sumaban, y descansan menos. También tienen 4 % más de vida por cada nivel que el personaje esté por encima de 12 más la oleada.
+
+- **Final:** la oleada 25 es la última. Trae 140 zombis, 4 mini jefes y los cuatro jefes de a uno, con todos sus ataques pero con el 45 % de la vida de su segunda visita. Cada jefe que cae repara medio blindaje y da 8 segundos de respiro.
+- **Todo conseguido:** las tres tarjetas pasan a ser blindaje, velocidad, o la mitad de cada una.
+
+### Cómo quedó
+
+60 partidas por conductor, solo y en camioneta. Antes no había final: las partidas seguían, y las más largas llegaron a la oleada 30.
+
+| | Novato | Normal | Experto |
+|---|---:|---:|---:|
+| Oleada promedio, antes | 5,9 | 14,5 | 14,9 |
+| Oleada promedio, ahora | 5,8 | 13,7 | 12,5 |
+| Pierden antes del primer jefe, antes | 20 % | 0 % | 0 % |
+| Pierden antes del primer jefe, ahora | 25 % | 0 % | 2 % |
+| Ganan la partida | 0 % | 10 % | 3 % |
+
+| Conductor normal: segundos, y cuántas veces le gana | Antes | Ahora |
+|---|---:|---:|
+| Oleada 10, Infectador | 34 s, 90 % | 38 s, 86 % |
+| Oleada 15, Aplastador II | 22 s, 83 % | 30 s, 91 % |
+| Oleada 18, Acechador II | 19 s, 100 % | 31 s, 100 % |
+| Oleada 20, Infectador II | 33 s, 85 % | 43 s, 53 % |
+| Oleada 23, Chatarrero II | 43 s, 69 % | 76 s, 78 % (9 partidas) |
+
+La oleada final se midió aparte, con 24 partidas por conductor que arrancaban ahí con 38 mejoras y el blindaje lleno: la ganan el 87 % de los normales y el 67 % de los expertos, en unos dos minutos. De las 8 partidas completas que llegaron, la ganaron las 8.
+
+El experto llega menos lejos que antes, sobre todo porque el Infectador lo castiga. No se simuló en equipo ni con los otros vehículos.
+
+Lo que se probó y no quedó:
+
+- 60 % más de vida por vuelta en los jefes: al Chatarrero II el normal no le ganaba nunca. Con 30 % y el cerco de bombas del Infectador cada tres tandas, al Infectador II le ganaba el 36 a 40 %.
+- La oleada final con 200 zombis y jefes al 60 %: la ganaba 1 de cada 4.
+
 ## Vehículos, surtidores, misiones y evoluciones (28 de diciembre de 2026)
 
 Fede pidió vehículos para elegir, otro sistema de combustible, misiones, armas que evolucionan, zombis y jefes nuevos, y un mapa un poco más grande en equipo. La meta fue que la dificultad quedara donde estaba.

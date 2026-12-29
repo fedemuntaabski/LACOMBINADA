@@ -2,7 +2,7 @@ class_name BroodCarrier
 extends Enemy
 ## Al morir se infla medio segundo y revienta en varios zombis rápidos.
 
-signal burst(center: Vector2, scales: Vector3)
+signal burst(center: Vector2, scales: Vector3, count: int)
 
 const BURST_TIME := 0.5
 const SWOLLEN := Color(1.7, 1.05, 0.85)
@@ -11,6 +11,7 @@ var _has_burst := false
 var _death_timer := 0.0
 ## Vida, velocidad y daño de los zombis que lleva adentro.
 var _brood_scales := Vector3.ONE
+var _brood_count := GameConfig.BROOD_CARRIER_SPAWN_COUNT
 
 
 func _init(corner: Vector2, scales := Vector3.ONE) -> void:
@@ -27,6 +28,11 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	_spawn(corner, scales)
 
 
+func promote() -> void:
+	super()
+	_brood_count *= GameConfig.ELITE_BROOD
+
+
 func step(delta: float, player_position: Vector2) -> void:
 	super(delta, player_position)
 	if alive or _has_burst:
@@ -37,7 +43,7 @@ func step(delta: float, player_position: Vector2) -> void:
 		_has_burst = true
 		if effects != null:
 			effects.brood_burst(position)
-		burst.emit(position, _brood_scales)
+		burst.emit(position, _brood_scales, _brood_count)
 
 
 ## Se está hinchando en la computadora del anfitrión.
@@ -65,5 +71,5 @@ func _draw() -> void:
 	var swelling := 1.0 + progress * 0.3 + sin(_death_timer * 50.0) * 0.05 * progress
 	figure.draw_shadow(self)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(swelling, 2.0 - swelling + progress * 0.3))
-	figure.draw(self, _direction, _frame, Vector2.ZERO, Color.WHITE.lerp(SWOLLEN, progress))
+	figure.draw(self, _direction, _frame, Vector2.ZERO, Color.WHITE.lerp(SWOLLEN, progress) * tint)
 	draw_set_transform(Vector2.ZERO)

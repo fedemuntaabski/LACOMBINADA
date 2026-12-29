@@ -123,6 +123,7 @@ def resumir(partidas, tiro):
         "punteria": round(mean(p["punteria"] for p in partidas)),
         "a_la_vez": round(mean(p["a_la_vez"] for p in partidas)),
         "temprano": round(100 * sum(o < 5 for o in oleadas) / len(oleadas)),
+        "ganan": round(100 * sum(p["gano"] for p in partidas) / len(partidas)),
         "poco_combustible": _parte(partidas, "poco_combustible"),
         "sin_combustible": _parte(partidas, "sin_combustible"),
         "duraciones": {n: round(median(d)) for n, d in sorted(duraciones.items()) if len(d) * 3 >= len(partidas)},

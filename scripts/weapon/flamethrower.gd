@@ -68,6 +68,6 @@ func _burn(origin: Vector2, enemies: Array[Enemy]) -> void:
 			var side := 1.0
 			if evolved and turn > deg_to_rad(_core_angle / 2.0):
 				side = GameConfig.FLAMETHROWER_EVOLUTION_SIDE_DAMAGE
-			enemy.take_damage(damage * side * (1.0 - distance / attack_range * 0.2))
-			if special:
+			var reached := enemy.hit_from(damage * side * (1.0 - distance / attack_range * 0.2), enemy.position - origin)
+			if special and reached:
 				enemy.ignite(damage * side * GameConfig.NAPALM_DAMAGE_FACTOR, GameConfig.NAPALM_DURATION)

@@ -7,13 +7,22 @@ extends Node2D
 enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER }
 
 ## En el orden de Type.
-const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Potenciador", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero"]
+const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero"]
+
+## Los que tienen una versión mini jefe. Con los tipos comunes entran en cuatro bits: así viajan por la red.
+const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type.LEAPER]
+## El resplandor de cada uno, en el mismo orden.
+const ELITE_GLOWS: Array[Color] = [Color(1.0, 0.55, 0.15), Color(0.85, 0.35, 1.0), Color(1.0, 0.2, 0.12), Color(0.45, 1.0, 0.35)]
 
 ## Brillo de un instante al recibir un golpe.
 const HIT_COLOR := Color(1.5, 1.38, 1.3)
 const HIT_TIME := 0.07
 const CHILLED_COLOR := Color(0.62, 0.86, 1.3)
 const BURNING_COLOR := Color(1.4, 0.92, 0.62)
+## El violeta de los que hechizó una bruja, y su flecha.
+const BUFFED_COLOR := Color(1.12, 0.78, 1.5)
+const BUFF_ARROW := Color(0.93, 0.5, 1.0)
+const BUFF_ARROW_EDGE := Color(0.16, 0.03, 0.24)
 ## Cada cuánto quema el fuego, en segundos.
 const BURN_TICK := 0.3
 ## Cuánto se abren para rodear la camioneta, según lo lejos que estén.
@@ -23,6 +32,8 @@ const DRAW_MARGIN := 200.0
 
 ## Parte del mundo que se ve: lo de afuera no hace falta redibujarlo.
 static var view := Rect2(Vector2.ZERO, Arena.SOLO)
+## Cuánto más lastima cualquier golpe a los zombis: lo cambian la noche, los eventos y los premios.
+static var weakness := 1.0
 
 var type := Type.FAST
 var health := 0.0
@@ -45,16 +56,27 @@ var xp_rarity := XPOrb.Rarity.NORMAL
 ## Cuánto multiplica la experiencia por ser más fuerte que el original.
 var xp_multiplier := 1.0
 var is_boss := false
+## Es un mini jefe.
+var is_elite := false
+var glow := Color.WHITE
 
 var blood := Color(0.5, 0.06, 0.05)
+
+## Con qué color se tiñe: un golpe, frío, fuego o hechizo. Va en cada dibujo y no en `modulate`, que corta la pasada
+## de dibujo en cada zombi que lo tenga distinto al anterior. Los jefes, que son pocos, sí usan `modulate`.
+var tint := Color.WHITE
 
 ## Tiene un destello o un aumento que hay que hacer avanzar con `update_buff`.
 var timers_running := false
 
 ## En la computadora de un invitado los zombis son un reflejo: se mueven con `follow` y los golpes solo se ven.
 var mirrored := false
+## Qué bruja lo hechizó: al morir ella se le corta.
+var buff_source := 0
 ## Número con el que viaja por la red, de 1 a 255. Cero si todavía no tiene.
 var net_id := 0
+## Adónde va si no persigue a nadie: el marcado de las misiones. INF si es uno cualquiera.
+var errand := Vector2.INF
 
 var _damage_cooldown := 0.0
 var _base_speed := 0.0
@@ -123,9 +145,9 @@ func step(delta: float, player_position: Vector2) -> void:
 
 func take_damage(amount: float) -> void:
 	if not mirrored:
-		health -= amount
+		health -= amount * weakness
 	if _flash_timer <= 0.0:
-		modulate = HIT_COLOR
+		_set_tint(HIT_COLOR)
 	_flash_timer = HIT_TIME
 	timers_running = true
 	if health <= 0.0:
@@ -134,12 +156,58 @@ func take_damage(amount: float) -> void:
 	queue_redraw()
 
 
+## Lo convierte en mini jefe. Se usa apenas nace.
+func promote() -> void:
+	is_elite = true
+	glow = ELITE_GLOWS[ELITES.find(type)]
+	toughen(GameConfig.ELITE_HEALTH, GameConfig.ELITE_SPEED)
+	damage *= GameConfig.ELITE_DAMAGE
+	xp = roundi(xp * GameConfig.ELITE_XP)
+	xp_rarity = XPOrb.Rarity.UNIQUE
+	size *= GameConfig.ELITE_SIZE
+	scale = Vector2.ONE * GameConfig.ELITE_SIZE
+	_low_limit = Vector2(size, size) / 2.0
+	_high_limit = Arena.size - _low_limit
+
+
+## Su tipo tal como viaja: los mini jefes van a continuación de los comunes.
+func type_code() -> int:
+	return Type.size() + ELITES.find(type) if is_elite else type
+
+
+## Más vida y más velocidad que los de su tipo. Se usa apenas nace.
+func toughen(health_factor: float, speed_factor: float) -> void:
+	max_health *= health_factor
+	health = max_health
+	_base_speed *= speed_factor
+	_refresh_speed()
+
+
+## Un golpe que viaja en la dirección `way`. Devuelve si llegó al cuerpo: un escudo lo puede frenar,
+## salvo que lo atraviese (`pierces`).
+func hit_from(amount: float, _way: Vector2, _pierces := false) -> bool:
+	take_damage(amount)
+	return true
+
+
 func apply_buff(speed_bonus: float, damage_bonus: float, duration: float) -> void:
 	_speed_boost = 1.0 + speed_bonus
 	_refresh_speed()
 	_damage_boost = 1.0 + damage_bonus
+	if _buff_timer <= 0.0:
+		queue_redraw()
 	_buff_timer = duration
 	timers_running = true
+	_refresh_color()
+
+
+func end_buff() -> void:
+	_buff_timer = 0.0
+	_speed_boost = 1.0
+	_damage_boost = 1.0
+	_refresh_speed()
+	_refresh_color()
+	queue_redraw()
 
 
 ## Lo hace más lento un rato. A los jefes, la mitad.
@@ -161,7 +229,7 @@ func ignite(damage_per_second: float, duration: float) -> void:
 ## Empujón de un golpe. Los jefes no se mueven.
 func push(way: Vector2) -> void:
 	if not is_boss and not mirrored:
-		position = clamped_to_world(position + way)
+		position = clamped_to_world(position + (way * 0.3 if is_elite else way))
 
 
 func update_buff(delta: float) -> void:
@@ -172,9 +240,7 @@ func update_buff(delta: float) -> void:
 	if _buff_timer > 0.0:
 		_buff_timer -= delta
 		if _buff_timer <= 0.0:
-			_speed_boost = 1.0
-			_damage_boost = 1.0
-			_refresh_speed()
+			end_buff()
 	if _chill_timer > 0.0:
 		_chill_timer -= delta
 		if _chill_timer <= 0.0:
@@ -206,10 +272,19 @@ func _refresh_speed() -> void:
 
 func _refresh_color() -> void:
 	if _flash_timer <= 0.0:
-		modulate = BURNING_COLOR if _burn_timer > 0.0 else CHILLED_COLOR if _chill_timer > 0.0 else Color.WHITE
+		_set_tint(BURNING_COLOR if _burn_timer > 0.0 else CHILLED_COLOR if _chill_timer > 0.0 \
+				else BUFFED_COLOR if _buff_timer > 0.0 else Color.WHITE)
 
 
-## Daño de un ataque con el aumento del potenciador.
+func _set_tint(color: Color) -> void:
+	if is_boss:
+		modulate = color
+	elif color != tint:
+		tint = color
+		queue_redraw()
+
+
+## Daño de un ataque con el aumento de la bruja.
 func boosted(attack_damage: float) -> float:
 	return attack_damage * _damage_boost
 
@@ -220,6 +295,10 @@ func contact_damage() -> float:
 
 func is_chilled() -> bool:
 	return _chill_timer > 0.0
+
+
+func is_buffed() -> bool:
+	return _buff_timer > 0.0
 
 
 func is_burning() -> bool:
@@ -300,11 +379,36 @@ func _draw() -> void:
 
 
 func _draw_figure(color := Color.WHITE) -> void:
+	if is_elite:
+		_draw_glow()
 	figure.draw_shadow(self)
-	figure.draw(self, _direction, _frame, Vector2.ZERO, color)
+	figure.draw(self, _direction, _frame, Vector2.ZERO, color * tint)
 
 
+## Como los de DrawUtil, pero teñidos.
+func _rect(area: Rect2, color: Color) -> void:
+	DrawUtil.rect(self, area, color * tint)
+
+
+func _oval(area: Rect2, color: Color) -> void:
+	DrawUtil.oval(self, area, color * tint)
+
+
+## Un resplandor a los pies, con picos que giran a cada paso.
+func _draw_glow() -> void:
+	var radius := size / scale.x * 0.95
+	for i in 3:
+		_oval(Rect2(-radius * (1.0 + i * 0.22), figure.feet - radius * 0.62 * (1.0 + i * 0.22), radius * 2.0 * (1.0 + i * 0.22),
+				radius * 1.24 * (1.0 + i * 0.22)), Color(glow, 0.2 - i * 0.05))
+	for i in 8:
+		var way := Vector2.from_angle(i * TAU / 8.0 + _frame * TAU / 48.0) * Vector2(1.0, 0.62)
+		DrawUtil.disc(self, Vector2(0, figure.feet) + way * radius * 1.35, 3.0, Color(glow, 0.85) * tint)
+
+
+## Lo que va sobre la cabeza: la barra, si está lastimado, y la flecha, si lo hechizó una bruja.
 func _draw_health_bar() -> void:
+	if _buff_timer > 0.0:
+		_draw_buff_arrow(figure.head - 18.0)
 	if health >= max_health:
 		return
 	var ratio := health / max_health
@@ -313,9 +417,11 @@ func _draw_health_bar() -> void:
 		color = Color(1, 0, 0)
 	elif ratio <= 0.5:
 		color = Color(1, 1, 0)
-	var corner := Vector2(-size / 2.0, figure.head - 8.0)
-	DrawUtil.rect(self, Rect2(corner, Vector2(size, 4)), Color.from_rgba8(64, 64, 64))
-	DrawUtil.rect(self, Rect2(corner, Vector2(size * ratio, 4)), color)
+	# El dibujo ya viene agrandado
+	var width := size / scale.x
+	var corner := Vector2(-width / 2.0, figure.head - 8.0)
+	_rect(Rect2(corner, Vector2(width, 4)), Color.from_rgba8(64, 64, 64))
+	_rect(Rect2(corner, Vector2(width * ratio, 4)), color)
 
 
 ## Barra de los jefes, siempre visible, con el nombre arriba. `top` y `label_y` son alturas locales.
@@ -325,3 +431,17 @@ func _draw_boss_bar(top: float, label_y: float, bar_color: Color, label: String,
 	draw_rect(Rect2(bar.position + Vector2.ONE, Vector2((bar.size.x - 2.0) * health / max_health, 6.0)), bar_color)
 	draw_rect(bar, Color.from_rgba8(218, 165, 32), false, 2.0)
 	DrawUtil.text_centered(self, Fonts.bold, 0.0, label_y, label, 12, label_color)
+	if _buff_timer > 0.0:
+		_draw_buff_arrow(label_y - 16.0)
+
+
+## Flecha hacia arriba: está más rápido y más fuerte. Sube y baja con los pasos.
+func _draw_buff_arrow(bottom: float) -> void:
+	bottom -= _frame % 3 * 1.5
+	for i in 2:
+		var color := BUFF_ARROW_EDGE if i == 0 else BUFF_ARROW
+		var edge := 2.0 - i * 2.0
+		_rect(Rect2(-3.0 - edge, bottom - 8.0 - edge, 6.0 + edge * 2.0, 8.0 + edge * 2.0), color)
+		for row in 4:
+			var half := 9.0 - row * 2.5 + edge
+			_rect(Rect2(-half, bottom - 10.0 - row * 3.0 - edge, half * 2.0, 3.0 + edge * 2.0), color)

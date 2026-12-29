@@ -16,13 +16,16 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "ventajas": _night_deal,
+		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
+		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
+		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch, "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
 		"dia": _battle.bind(NOON), "atardecer": _battle.bind(SUNSET), "noche": _battle.bind(NIGHT),
 		"pistola": _weapon.bind(Weapon.Type.PISTOL, 3, 230), "ametralladora": _weapon.bind(Weapon.Type.LIGHT_MACHINE_GUN, 36, 205),
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
 		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 230, 120),
-		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "mapa": _map, "arena": _arena, "equipo": _crew,
+		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "final": _final, "completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
 		print("FOTOS ", " ".join(scenes.keys()))
@@ -124,6 +127,7 @@ func _lobby() -> Node:
 	session.vehicles = PackedByteArray([0, 2, 3, 1])
 	session.chat = ["¡Hola! ¿Arrancamos?", "Dale, yo voy con la moto así junto toda la experiencia", "Banquen que cambio el vehículo"]
 	session.chat_slots = [0, 1, 2]
+	session.ready_mask = 0b101
 	var backdrop := Backdrop.new()
 	backdrop.add_child(session)
 	add_child(backdrop)
@@ -144,15 +148,15 @@ func _emotes() -> Game:
 	return game
 
 
-## Uno sin armar, uno andando y uno que se está llenando.
+## Uno sin armar, uno andando y uno a medio vaciar.
 func _stations() -> Game:
 	var game := _battle(NOON)
-	for i in 3:
-		var station := game.loot.stations[i]
-		station.position = game.player.position + Vector2(-330 + i * 330, -190 if i == 1 else 150)
-		station.built = 0.4 if i == 0 else 1.0
+	game.loot.stations[0].position = game.player.position + Vector2(-330, 150)
+	game.loot.stations[0].built = 0.4
+	for i in 2:
+		game.loot.add_item(LootManager.Kind.STATION, game.player.position + Vector2(i * 330, -190 + i * 340))
+		game.loot.stations[-1].built = 1.0
 	game.loot.stations[2].charge = 0.35
-	game.loot.stations[2].resting = true
 	game.player.fuel = 22.0
 	game.loot.queue_redraw()
 	return game
@@ -166,12 +170,116 @@ func _mission() -> Game:
 	return game
 
 
+## Lejos de todo lo que hay que hacer: las flechas llevan.
+func _guides() -> Game:
+	var game := _battle(NOON)
+	game.missions.start(Mission.Kind.ZONE)
+	game.player.position = Vector2(700, 380)
+	game.missions.current.place = Vector2(1560, 800)
+	game.events.start(EventManager.Kind.SUPPLIES)
+	game.events.place = Vector2(240, 860)
+	game.loot.scrap = [Vector2(240, 860), Vector2(290, 860)]
+	_run(game, 40)
+	return game
+
+
+func _target() -> Game:
+	var game := _battle(SUNSET)
+	game.missions.start(Mission.Kind.TARGET)
+	game.missions._target.position = game.player.position + Vector2(330, 60)
+	_run(game, 20)
+	return game
+
+
+func _event(kind: EventManager.Kind) -> Game:
+	var game := _battle(NOON)
+	game.enemies.send_stampede(12)
+	game.events.start(kind)
+	for i in 5:
+		_run(game, 20, Vector2.LEFT if i % 2 else Vector2.RIGHT)
+	return game
+
+
+func _night_deal() -> Game:
+	var game := _battle(NIGHT)
+	game.events.set_night(EventManager.Boon.DAMAGE, EventManager.Bane.HORDE)
+	game.events.damage_time = 12.0
+	_run(game, 30)
+	return game
+
+
+## Cada vehículo con sus mejoras propias puestas.
+func _own(type: Vehicle.Type) -> Game:
+	var game := _game(NOON, 7)
+	game.player.vehicle = Vehicle.of(type)
+	game.player.god_mode = false
+	for own in game.player.vehicle.own:
+		game.player.add_special(own)
+	for i in 14:
+		_add(game, Enemy.Type.FAST, game.player.position + Vector2.from_angle(i * 0.45) * 150.0, 4000.0)
+	game.player.nitro_wait = 0.1
+	_run(game, 14, Vector2.UP)
+	seed(4)
+	game.player.damage(6.0)
+	_run(game, 5, Vector2.RIGHT)
+	return game
+
+
+func _own_cards() -> Game:
+	var game := _battle(NOON)
+	var cards: Array[UpgradeOption] = []
+	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_TURRET, UpgradeOption.Type.VEHICLE_BURST_ARMOR, UpgradeOption.Type.VEHICLE_DODGE]:
+		cards.append(UpgradeOption.new(type, UpgradeOption.OWN_SPECIALS[type][0], UpgradeOption.OWN_SPECIALS[type][1]))
+	game.upgrade_menu.open(cards, 4)
+	return game
+
+
 func _leapers() -> Game:
 	var game := _game(NOON, 6)
 	for i in 4:
 		_add(game, Enemy.Type.LEAPER, CENTER + Vector2(-260 + i * 40, -120 + i * 80), 9000.0)
 		_add(game, Enemy.Type.ARMORED, CENTER + Vector2(170 + i * 45, -150 + i * 85), 9000.0)
 	_run(game, 46)
+	return game
+
+
+func _elites() -> Game:
+	var game := _game(SUNSET, 7)
+	for i in Enemy.ELITES.size():
+		var elite := _add(game, Enemy.ELITES[i], CENTER + Vector2(-420 + i * 280, 170 if i % 2 else -170), 9000.0)
+		elite.promote()
+		_add(game, Enemy.ELITES[i], elite.position + Vector2(95, 30), 9000.0)
+		_add(game, Enemy.Type.FAST, elite.position + Vector2(-70, 50), 9000.0)
+	_run(game, 40)
+	return game
+
+
+func _victory() -> Game:
+	var game := _battle(NOON)
+	game.enemies.current_wave = GameConfig.FINAL_WAVE
+	game.is_won = true
+	_run(game, 70)
+	return game
+
+
+func _final() -> Game:
+	var game := _game(NOON, GameConfig.FINAL_WAVE)
+	game.enemies.boss = Boss.create_final(Enemy.Type.BOSS_SCRAPPER, CENTER + Vector2(260, -60))
+	game.enemies.add_enemy(game.enemies.boss)
+	_run(game, 30)
+	return game
+
+
+## Las tarjetas cuando ya no queda nada por conseguir.
+func _all_done() -> Game:
+	var game := _battle(NOON)
+	for i in 200:
+		game.player.level = mini(game.player.level + 1, 52)
+		for option in UpgradeManager.generate_options(game.player, game.weapons):
+			if option.type not in [UpgradeOption.Type.VEHICLE_HEALTH, UpgradeOption.Type.VEHICLE_SPEED, UpgradeOption.Type.VEHICLE_BOTH]:
+				UpgradeManager.apply(option, game.player, game.weapons)
+				break
+	game.open_choice(game.player.level)
 	return game
 
 
@@ -198,7 +306,7 @@ func _scrapper() -> Game:
 func _evolution() -> Game:
 	var game := _battle(NOON)
 	var weapon := game.weapons.get_weapon(Weapon.Type.SHOTGUN)
-	weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL
+	weapon.level = GameConfig.EVOLUTION_WEAPON_LEVEL - 1
 	weapon.special = true
 	game.upgrade_menu.open(UpgradeManager.generate_options(game.player, game.weapons), 14)
 	return game
@@ -228,6 +336,43 @@ func _bosses() -> Game:
 	return game
 
 
+## Los tres escudos, cada uno más golpeado que el otro y mirando para distintos lados; uno se rompe y otro ya lo perdió.
+func _armored() -> Game:
+	var game := _game(NOON, 8)
+	game.weapons.weapons.clear()
+	game.weapons.add_weapon(Weapon.Type.LIGHT_MACHINE_GUN)
+	for i in 9:
+		game.enemies.current_wave = [8, GameConfig.ARMORED_SHIELD_UPGRADE_WAVE, 30][i % 3]
+		var zombie: ArmoredZombie = _add(game, Enemy.Type.ARMORED, CENTER + Vector2.from_angle(i * TAU / 9.0 + 0.2) * Vector2(300, 215))
+		zombie.max_shield = 4000.0
+		zombie.shield = 4000.0 * [1.0, 0.95, 0.7, 0.45, 0.6, 0.25, 0.9, 0.2, 0.4][i]
+	game.enemies.current_wave = 8
+	_run(game, 30)
+	game.enemies.enemies[1].hit_from(9999.0, -Vector2.from_angle(game.enemies.enemies[1].facing))
+	_run(game, 45)
+	game.enemies.enemies[4].hit_from(9999.0, -Vector2.from_angle(game.enemies.enemies[4].facing))
+	_run(game, 6)
+	return game
+
+
+## Una bruja con su grupo, y unos zombis sin hechizar para comparar.
+func _witch() -> Game:
+	var game := _game(NOON, 8)
+	game.weapons.weapons.clear()
+	var center := CENTER + Vector2(260, -20)
+	_add(game, Enemy.Type.BUFFER, center)
+	for i in 7:
+		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.SPITTER, Enemy.Type.FAST, Enemy.Type.ARMORED][i % 5],
+				center + Vector2.from_angle(i * TAU / 7.0) * (75 + i % 3 * 25))
+	for i in 5:
+		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW][i % 2], CENTER + Vector2(-330 + i * 45, -150 + i * 75))
+	_run(game, 50)
+	# El tablero recién se entera de la oleada en el primer cuadro: que no tape el cartel de la bruja
+	game.hud._announced_wave = 8
+	game.hud._banner_left = 3.0
+	return game
+
+
 func _charge() -> Game:
 	var game := _game(SUNSET, 5)
 	_add(game, Enemy.Type.BOSS_BRUISER, CENTER + Vector2(-520, 60))._charge_cooldown = 0.0
@@ -248,6 +393,89 @@ func _infector() -> Game:
 	for i in 5:
 		_add(game, Enemy.Type.SPITTER, CENTER + Vector2(-190, -160 + i * 80))
 	_run(game, 170)
+	return game
+
+
+## Un jefe que ya volvió `rank` veces.
+func _veteran(moment: float, first_wave: int, rank: int, center: Vector2) -> Game:
+	var game := _game(moment, first_wave + rank * GameConfig.BOSS_REPEAT_WAVES)
+	game.enemies.boss = Boss.create(game.enemies.current_wave, center)
+	game.enemies.add_enemy(game.enemies.boss)
+	return game
+
+
+func _aftershock() -> Game:
+	var game := _veteran(NOON, GameConfig.BRUISER_BOSS_WAVE, 1, CENTER + Vector2(-110, 20))
+	game.enemies.boss._charge_cooldown = 9.0
+	_run(game, 64)
+	return game
+
+
+func _crack_trail() -> Game:
+	var game := _veteran(SUNSET, GameConfig.BRUISER_BOSS_WAVE, 2, CENTER + Vector2(-480, 60))
+	game.enemies.boss._charge_cooldown = 0.0
+	_run(game, roundi(GameConfig.BRUISER_AIM_TIME * 60.0))
+	_run(game, 62, Vector2(0, -1))
+	return game
+
+
+func _claws() -> Game:
+	var game := _veteran(NOON, GameConfig.STALKER_BOSS_WAVE, 1, CENTER + Vector2(-330, 40))
+	var boss: StalkerBoss = game.enemies.boss
+	boss._leap_cooldown = 0.0
+	while boss.blasts.is_empty():
+		_run(game, 1)
+	_run(game, 30, Vector2.RIGHT)
+	return game
+
+
+func _shadows() -> Game:
+	var game := _veteran(NIGHT, GameConfig.STALKER_BOSS_WAVE, 2, CENTER + Vector2(-330, 40))
+	game.enemies.boss._leap_cooldown = 0.0
+	_run(game, roundi((GameConfig.STALKER_AIM_TIME + GameConfig.STALKER_LEAP_TIME) * 60.0) + 6)
+	return game
+
+
+func _bomb_ring() -> Game:
+	var game := _veteran(NOON, GameConfig.INFECTOR_BOSS_WAVE, 1, CENTER + Vector2(330, 0))
+	game.enemies.boss._throws = GameConfig.INFECTOR_RING_EVERY - 1
+	game.enemies.boss._bomb_cooldown = 0.0
+	_run(game, roundi(GameConfig.INFECTOR_BOMB_FUSE * 45.0))
+	return game
+
+
+func _spores() -> Game:
+	var game := _veteran(SUNSET, GameConfig.INFECTOR_BOSS_WAVE, 2, CENTER + Vector2(380, 0))
+	game.enemies.boss._spore_cooldown = 0.0
+	_run(game, 90)
+	return game
+
+
+func _spiral() -> Game:
+	var game := _veteran(SUNSET, GameConfig.SCRAPPER_BOSS_WAVE, 1, CENTER + Vector2(-250, -40))
+	game.enemies.boss._throws = GameConfig.SCRAPPER_SPIRAL_EVERY - 1
+	game.enemies.boss._throw_cooldown = 0.0
+	_run(game, roundi(GameConfig.SCRAPPER_AIM_TIME * 60.0) + 62)
+	return game
+
+
+func _new_plates() -> Game:
+	var game := _veteran(NOON, GameConfig.SCRAPPER_BOSS_WAVE, 2, CENTER + Vector2(-230, -20))
+	var boss: ScrapperBoss = game.enemies.boss
+	boss.take_damage(1e9)
+	boss._guard = 0.0
+	boss.take_damage(boss.max_health * 0.25)
+	boss._throws = GameConfig.SCRAPPER_SPIRAL_EVERY - 1
+	boss._throw_cooldown = 0.0
+	_run(game, roundi(GameConfig.SCRAPPER_AIM_TIME * 45.0))
+	return game
+
+
+## Recién enfurecido: el resplandor de cuando no recibe daño.
+func _guard() -> Game:
+	var game := _veteran(NOON, GameConfig.BRUISER_BOSS_WAVE, 1, CENTER + Vector2(-230, 0))
+	game.enemies.boss.take_damage(1e9)
+	_run(game, 14)
 	return game
 
 
@@ -300,6 +528,24 @@ func _defeat() -> Game:
 	var game := _battle(NIGHT)
 	game.player.health = 0.0
 	game.player.alive = false
+	return game
+
+
+## Perdieron los tres y falta que uno dé listo.
+func _rematch() -> Game:
+	var session := CoopSession.new(NetLink.new())
+	session.set_process(false)
+	session.state = CoopSession.State.PLAYING
+	session.crew = [0, 1, 2]
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.session = session
+	game.crew = [0, 1, 2]
+	game.add_child(session)
+	add_child(game)
+	game.set_process(false)
+	for truck in game.trucks:
+		truck.player.damage(9999.0)
+	session.ready_mask = 0b101
 	return game
 
 

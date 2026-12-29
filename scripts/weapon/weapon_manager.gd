@@ -9,6 +9,8 @@ var weapons: Array[Weapon] = [Weapon.create(Weapon.Type.PISTOL)]
 var effects: EffectLayer
 ## Cuánto más rápido disparan todas (1 = normal).
 var fire_rate := 1.0
+## Cuántas armas entran.
+var room := GameConfig.MAX_WEAPONS
 ## Son de otra camioneta: disparan sin sonido.
 var quiet := false:
 	set(value):
@@ -41,7 +43,7 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 		projectile.step(delta)
 		if projectile.active and projectile.check_hits(enemies) and not projectile is Grenade:
 			_count_hit(projectile)
-			if effects != null:
+			if effects != null and not projectile.blocked:
 				effects.hit(projectile.position, projectile.velocity.angle(), projectile.last_hit.blood)
 		if effects != null:
 			_show_trail(projectile, delta)
@@ -94,7 +96,7 @@ func add_weapon(type: Weapon.Type) -> bool:
 
 
 func can_add_weapon() -> bool:
-	return weapons.size() < GameConfig.MAX_WEAPONS
+	return weapons.size() < room
 
 
 ## El arma de ese tipo, o null si no la tiene.

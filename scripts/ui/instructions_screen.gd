@@ -7,11 +7,11 @@ const CONTROLS: Array[String] = [
 	"Las armas apuntan y disparan solas",
 ]
 const GOALS: Array[String] = [
-	"Aguantá la mayor cantidad de oleadas",
+	"Llegá a la oleada %d y limpiala: es la última, con los cuatro jefes" % GameConfig.FINAL_WAVE,
 	"Eliminá zombis para ganar experiencia y subir de nivel",
-	"Un arma con su mejora especial evoluciona en el nivel %d" % GameConfig.EVOLUTION_WEAPON_LEVEL,
-	"Quedate al lado de un surtidor: primero se arma y después te llena el tanque",
-	"Cumplí las misiones para ganar premios, y juntá chatarra para reparar",
+	"Un arma con su mejora especial evoluciona en el nivel %d, y ahí termina" % GameConfig.EVOLUTION_WEAPON_LEVEL,
+	"Quedate al lado del surtidor para armarlo: carga una vez, se rompe y aparece otro lejos",
+	"Seguí la flecha para cumplir las misiones, y juntá chatarra para reparar",
 ]
 const TEAM: Array[String] = [
 	"Hasta cuatro vehículos: suben de nivel juntos y ESC no frena la partida",

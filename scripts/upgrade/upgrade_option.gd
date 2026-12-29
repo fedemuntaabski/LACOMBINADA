@@ -8,6 +8,9 @@ enum Type {
 	VEHICLE_BUMPER, VEHICLE_MAGNET, VEHICLE_FIRE_TRAIL, VEHICLE_SHIELD, VEHICLE_TESLA, VEHICLE_ADRENALINE, VEHICLE_GAS_ENGINE,
 	WEAPON_SPECIAL,
 	WEAPON_EVOLUTION,
+	VEHICLE_TOOLBOX, VEHICLE_TURRET, VEHICLE_AMMO_BELT, VEHICLE_NITRO, VEHICLE_DRIFT, VEHICLE_DODGE, VEHICLE_STREAK,
+	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
+	VEHICLE_BOTH,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -19,6 +22,18 @@ const VEHICLE_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_TESLA: ["Batería de alto voltaje", "Cada %d segundos, un rayo que salta entre %d zombis" % [GameConfig.TESLA_COOLDOWN, GameConfig.TESLA_JUMPS]],
 	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de blindaje disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
 	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "Gastás la mitad de combustible"],
+}
+## Las que le salen a un solo vehículo (Vehicle.own).
+const OWN_SPECIALS: Dictionary[Type, Array] = {
+	Type.VEHICLE_TOOLBOX: ["Taller a bordo", "El blindaje se va arreglando solo mientras andás"],
+	Type.VEHICLE_TURRET: ["Torreta en la caja", "Podés llevar un arma más que cualquier otro"],
+	Type.VEHICLE_AMMO_BELT: ["Cinta de munición", "Todas las armas disparan un %d %% más rápido" % ((GameConfig.AMMO_BELT_RATE - 1.0) * 100.0 + 0.5)],
+	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión en el que nada te lastima" % GameConfig.NITRO_COOLDOWN],
+	Type.VEHICLE_DRIFT: ["Derrape", "Al doblar barrés a los zombis que tenés cerca"],
+	Type.VEHICLE_DODGE: ["Esquive", "El %d %% de los golpes pasa de largo" % (GameConfig.DODGE_CHANCE * 100.0 + 0.5)],
+	Type.VEHICLE_STREAK: ["Racha", "Mientras no te peguen disparás cada vez más rápido"],
+	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan, el blindaje revienta hacia afuera"],
+	Type.VEHICLE_BULLDOZER: ["Topadora", "Atropellar pega mucho más y casi no te lastima"],
 }
 ## Lo mismo para cada arma, en el orden de Weapon.Type.
 const WEAPON_SPECIALS: Array[Array] = [
@@ -59,7 +74,12 @@ func _init(option_type: Type, option_title: String, option_description: String,
 
 
 func is_vehicle_upgrade() -> bool:
-	return type == Type.VEHICLE_HEALTH or type == Type.VEHICLE_SPEED or type in VEHICLE_SPECIALS
+	return type == Type.VEHICLE_HEALTH or type == Type.VEHICLE_SPEED or type == Type.VEHICLE_BOTH or type in VEHICLE_SPECIALS or is_own()
+
+
+## De las que tiene un solo vehículo.
+func is_own() -> bool:
+	return type in OWN_SPECIALS
 
 
 func is_evolution() -> bool:
@@ -68,4 +88,4 @@ func is_evolution() -> bool:
 
 ## Las que se consiguen una sola vez y cambian la forma de jugar.
 func is_special() -> bool:
-	return type == Type.WEAPON_SPECIAL or type in VEHICLE_SPECIALS
+	return type == Type.WEAPON_SPECIAL or type in VEHICLE_SPECIALS or is_own()

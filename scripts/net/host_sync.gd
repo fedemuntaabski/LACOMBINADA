@@ -70,9 +70,13 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.enemies.acid_landed.connect(_on_acid_landed)
 	game.enemies.bomb_thrown.connect(_on_bomb_thrown)
 	game.enemies.volley_thrown.connect(_on_volley_thrown)
+	game.enemies.blast_set.connect(_on_blast_set)
 	game.enemies.leapt.connect(_on_leapt)
 	game.missions.started.connect(_on_mission_started)
 	game.missions.finished.connect(_on_mission_finished)
+	game.events.started.connect(_on_event_started)
+	game.events.night_changed.connect(_on_night_changed)
+	game.events.strike_warned.connect(_on_strike_warned)
 	session.crew_left.connect(_on_crew_left)
 
 
@@ -86,9 +90,9 @@ func process(delta: float) -> void:
 		_choice_time += delta
 		if _choice_time > GameConfig.COOP_CHOICE_TIME + CHOICE_GRACE:
 			game.skip_undecided()
-	if game.is_lost() and not _is_over:
+	if game.is_over() and not _is_over:
 		_is_over = true
-		_events.add_byte(Event.OVER)
+		_events.add_byte(Event.WON if game.is_won else Event.OVER)
 		_is_urgent = true
 	_event_timer += delta
 	if _is_urgent or _event_timer >= EVENT_WAIT:
@@ -201,11 +205,18 @@ func _on_bomb_thrown(center: Vector2) -> void:
 	_events.add_point(center)
 
 
-func _on_volley_thrown(center: Vector2, angle: float, is_ring: bool) -> void:
+func _on_volley_thrown(center: Vector2, angle: float, pattern: int) -> void:
 	_events.add_byte(Event.VOLLEY)
 	_events.add_point(center)
 	_events.add_angle(angle)
-	_events.add_byte(int(is_ring))
+	_events.add_byte(pattern)
+
+
+func _on_blast_set(kind: int, center: Vector2, fuse: float) -> void:
+	_events.add_byte(Event.BLAST)
+	_events.add_byte(kind)
+	_events.add_point(center)
+	_events.add_ratio(fuse / Boss.MAX_FUSE)
 
 
 func _on_leapt(enemy: Enemy, target: Vector2) -> void:
@@ -226,6 +237,26 @@ func _on_mission_started(mission: Mission) -> void:
 func _on_mission_finished(_mission: Mission, success: bool) -> void:
 	_events.add_byte(Event.MISSION_FINISHED)
 	_events.add_byte(int(success))
+
+
+func _on_event_started(kind: EventManager.Kind, place: Vector2) -> void:
+	_events.add_byte(Event.EVENT_STARTED)
+	_events.add_byte(kind)
+	_events.add_point(place)
+
+
+## Sin ventaja ni desventaja viaja como 255: amaneció.
+func _on_night_changed(boon: int, bane: int) -> void:
+	_events.add_byte(Event.NIGHT)
+	_events.add_byte(boon & 0xff)
+	_events.add_byte(bane & 0xff)
+
+
+func _on_strike_warned(kind: EventManager.Strike, place: Vector2, delay: float) -> void:
+	_events.add_byte(Event.STRIKE)
+	_events.add_byte(kind)
+	_events.add_point(place)
+	_events.add_short(int(delay * 1000.0))
 
 
 ## Todo lo que pasó desde el último va en un solo mensaje.
@@ -261,6 +292,7 @@ func _send_snapshot() -> void:
 		var mission := game.missions.current
 		packet.add_short(int(mission.progress * 10.0) if mission != null else 0)
 		packet.add_short(int(mission.time_left * 10.0) if mission != null else 0)
+		packet.add_point(mission.place if mission != null else Vector2.ZERO)
 	for truck in game.trucks:
 		_add_truck(packet, truck)
 	_number_enemies()
@@ -336,7 +368,8 @@ func _add_group(packet: Packet) -> void:
 func _add_truck(packet: Packet, truck: Truck) -> void:
 	var player := truck.player
 	packet.add_byte(truck.slot | (TruckFlag.ALIVE if player.alive else 0) | (TruckFlag.MOVING if player.is_moving() else 0)
-			| (TruckFlag.SHIELD if player.shield_ready else 0) | (TruckFlag.GRACE if player.grace > 0.0 else 0))
+			| (TruckFlag.SHIELD if player.shield_ready else 0) | (TruckFlag.GRACE if player.grace > 0.0 else 0)
+			| (TruckFlag.REACTION if player.reactions % 2 == 1 else 0))
 	packet.add_point(player.position)
 	packet.add_byte(roundi(fposmod(player.rotation, TAU) / TAU * 8.0) & 7)
 	packet.add_short(ceili(player.health * 10.0))
@@ -357,11 +390,11 @@ func _add_enemy(packet: Packet, enemy: Enemy) -> void:
 	var is_wounded := enemy.health < enemy.max_health
 	if is_wounded:
 		flags |= Flag.WOUNDED
-	packet.add_byte(enemy.type | flags)
+	packet.add_byte(enemy.type_code() | flags)
 	packet.add_point(enemy.position)
 	if is_wounded:
 		packet.add_ratio(enemy.health / enemy.max_health)
-	if enemy is Boss:
+	if enemy is Boss or enemy is ArmoredZombie:
 		enemy.write_state(packet)
 
 

@@ -11,8 +11,8 @@ func _exit_tree() -> void:
 	Arena.fit(1)
 
 
-## Arma un equipo de `count` y arranca la partida en todas las computadoras.
-func _connect_crew(count: int, lag := 0.06, loss := 0.05) -> void:
+## Arma un equipo de `count` y arranca la partida en todas las computadoras, salvo que se pida quedarse en la sala.
+func _connect_crew(count: int, lag := 0.06, loss := 0.05, starts := true) -> void:
 	seed(7)
 	Settings.vehicle = 0
 	_wire = FakeLink.Wire.new()
@@ -30,7 +30,20 @@ func _connect_crew(count: int, lag := 0.06, loss := 0.05) -> void:
 		if i > 0:
 			_sessions[0].link.deliver(NetLink.Kind.JOINED, i, PackedByteArray())
 	_run(0.5)
-	_sessions[0].start()
+	if starts:
+		_ready_up()
+
+
+## Dan listo todos y se espera a que el anfitrión arranque.
+func _ready_up() -> void:
+	var before := _sessions[0].round_number
+	for session in _sessions:
+		session.toggle_ready()
+	for i in 60:
+		if _sessions[0].round_number != before:
+			return
+		_run(0.1)
+	check(false, "con todos listos arranca")
 
 
 func _start_game(index: int) -> void:
@@ -160,7 +173,7 @@ func test_vehicles_travel() -> void:
 	_run(0.5)
 	for session in _sessions:
 		check_equal(session.vehicles, PackedByteArray([3, 2, 1, 0]), "la sala los muestra a todos")
-	_sessions[0].start()
+	_ready_up()
 	_run(1.0)
 	for game in _games:
 		check_equal(game.truck_at(1).player.vehicle.type, Vehicle.Type.MOTORCYCLE, "la moto")
@@ -186,6 +199,53 @@ func test_every_evolved_weapon_in_a_crew() -> void:
 		_pick_everything()
 	check(_games[0].enemies.total_kills > 10, "matan: %d" % _games[0].enemies.total_kills)
 	check(absi(_games[0].enemies.enemies.size() - _games[1].enemies.enemies.size()) <= 6, "los dos ven a los mismos zombis")
+
+
+func test_nobody_starts_without_being_ready() -> void:
+	for count: int in [2, 4]:
+		_sessions.clear()
+		_games.clear()
+		_connect_crew(count, 0.06, 0.05, false)
+		_run(20.0)
+		check(_games.count(null) == count, "de a %d no arranca sola" % count)
+		for i in range(1, count):
+			_sessions[i].toggle_ready()
+		_run(CoopSession.START_COUNT + 1.0)
+		check(_games.count(null) == count, "falta el anfitrión")
+		for session in _sessions:
+			check_equal(session.waiting_for(), "VOS" if session.is_host() else Truck.NAMES[0], "todos ven quién falta")
+		_sessions[0].toggle_ready()
+		_run(1.0)
+		check(_games.count(null) == count and _sessions[1].countdown > 0.0, "primero corre la cuenta")
+		_run(CoopSession.START_COUNT)
+		check(_games.count(null) == 0, "con todos listos arranca de a %d" % count)
+
+
+## La cuenta se corta si alguien se arrepiente, si entra otro o si el que se va deja solo al anfitrión.
+func test_countdown_is_cancelled() -> void:
+	_connect_crew(3, 0.06, 0.05, false)
+	_sessions[0].link.deliver(NetLink.Kind.LEFT, 2, PackedByteArray())
+	_sessions[0].toggle_ready()
+	_sessions[1].toggle_ready()
+	_run(1.0)
+	check(_sessions[0].countdown > 0.0, "corre")
+	_sessions[1].toggle_ready()
+	_run(CoopSession.START_COUNT + 1.0)
+	check(_games[0] == null and _sessions[1].countdown < 0.0, "uno se arrepintió")
+	_sessions[1].toggle_ready()
+	_run(1.0)
+	_sessions[0].link.deliver(NetLink.Kind.JOINED, 2, PackedByteArray())
+	_run(CoopSession.START_COUNT + 1.0)
+	check(_games[0] == null, "entró otro, que todavía no dio listo")
+	check(not _sessions[2].is_ready(2) and _sessions[2].is_ready(1), "el que entra ve quiénes están listos")
+	_sessions[2].toggle_ready()
+	_run(1.0)
+	_sessions[0].link.deliver(NetLink.Kind.LEFT, 2, PackedByteArray())
+	_run(0.1)
+	check(_sessions[0].countdown > CoopSession.START_COUNT - 0.5, "si se va uno, la cuenta empieza de nuevo")
+	_sessions[0].link.deliver(NetLink.Kind.LEFT, 1, PackedByteArray())
+	_run(CoopSession.START_COUNT + 1.0)
+	check(_games[0] == null and _sessions[0].countdown < 0.0, "solo no arranca")
 
 
 func test_lobby_chat() -> void:
@@ -218,6 +278,97 @@ func test_emotes_travel() -> void:
 		check_equal(seen.count([i, 1, EmoteWheel.Emote.SKULL]), 1, "la computadora %d lo ve una vez" % i)
 
 
+func test_events_and_night_travel() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	var host := _games[0].events
+	var guest := _games[1].events
+	for kind: EventManager.Kind in EventManager.Kind.values():
+		host.start(kind)
+		_run(0.6)
+		_pick_everything()
+		check_equal(guest.current, kind, "el evento %d" % kind)
+		check_near(guest.time_left, host.time_left, 0.3, "y cuánto le queda")
+	host.start(EventManager.Kind.STORM)
+	var warned := false
+	for i in 20:
+		_run(0.1)
+		warned = warned or not guest._strikes.is_empty()
+	check(warned, "ve dónde caen los rayos")
+	_games[0].day.moment = 0.7
+	_run(1.0)
+	check(host.boon != EventManager.NONE, "cayó la noche")
+	check_equal([guest.boon, guest.bane], [host.boon, host.bane], "la misma ventaja y la misma desventaja")
+	_games[0].day.moment = 0.2
+	_run(1.0)
+	check_equal([guest.boon, guest.bane], [EventManager.NONE, EventManager.NONE], "amanece para todos")
+
+
+func test_mission_place_and_boosts_travel() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	for kind: Mission.Kind in [Mission.Kind.ROUTE, Mission.Kind.TARGET]:
+		_games[0].missions.start(kind)
+		if kind == Mission.Kind.ROUTE:
+			_games[0].player.position = _games[0].missions.current.place
+		_run(1.0)
+		check_near(_games[1].missions.current.place.distance_to(_games[0].missions.current.place), 0.0, 40.0, "la flecha va al mismo lugar")
+		check_equal(_games[1].missions.current.progress, _games[0].missions.current.progress, "y llevan lo mismo")
+	_games[0].missions.current.reward = Mission.Reward.DAMAGE
+	_games[0].missions._finish(true)
+	_games[1].missions.current.reward = Mission.Reward.DAMAGE
+	_run(0.5)
+	check(_games[0].events.damage_time > 0.0 and _games[1].events.damage_time > 0.0, "el premio con reloj corre en las dos")
+
+
+func test_own_reactions_travel() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_games[0].enemies.spawn_enabled = false
+	_games[0].enemies.clear_all()
+	var original := _games[0].truck_at(1).player
+	for game in _games:
+		game.truck_at(1).player.add_special(UpgradeOption.Type.VEHICLE_BURST_ARMOR)
+	original.damage(10.0)
+	_run(0.6)
+	check_equal(_games[1].player.reactions, 1, "el invitado ve reventar su coraza una vez")
+
+
+func test_victory_travels() -> void:
+	_connect_crew(3)
+	_run(1.5)
+	_immortal()
+	_games[0].enemies.won.emit()
+	_run(2.0)
+	for game in _games:
+		check(game.is_won and game.is_over() and not game.is_lost(), "ganaron todos")
+
+
+func test_elites_travel() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	for type in Enemy.ELITES:
+		var elite := manager.create_elite(type, _games[0].player.position + Vector2(300, 0))
+		elite.max_health = 1e6
+		elite.health = 1e6
+		manager.add_enemy(elite)
+	_run(1.0)
+	var types: Array[Enemy.Type] = []
+	for enemy in _games[1].enemies.enemies:
+		check(enemy.is_elite, "el invitado los ve como mini jefes")
+		types.append(enemy.type)
+	types.sort()
+	var expected := Enemy.ELITES.duplicate()
+	expected.sort()
+	check_equal(types, expected, "y del mismo tipo")
+
+
 func test_leaps_travel() -> void:
 	_connect_crew(2)
 	_run(1.5)
@@ -235,6 +386,45 @@ func test_leaps_travel() -> void:
 		for enemy in _games[1].enemies.enemies:
 			was_warned = was_warned or (enemy is LeaperZombie and enemy.is_warning())
 	check(was_warned, "el invitado ve dónde va a caer")
+
+
+func test_shields_and_spells_travel() -> void:
+	_connect_crew(2)
+	_run(1.5)
+	_immortal()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	_games[0].weapons.weapons.clear()
+	_games[1].weapons.weapons.clear()
+	for truck in _games[0].trucks:
+		truck.weapons.weapons.clear()
+	var armored: ArmoredZombie = manager.create(Enemy.Type.ARMORED, _games[0].player.position + Vector2(330, 60))
+	var witch := manager.create(Enemy.Type.BUFFER, armored.position + Vector2(40, 40))
+	manager.add_enemy(armored)
+	manager.add_enemy(witch)
+	armored.shield *= 0.5
+	_run(1.5)
+	var mirror: ArmoredZombie = _mirror_of(armored)
+	check(mirror != null and _mirror_of(witch) != null, "llegan al invitado")
+	if mirror == null:
+		return
+	check_near(mirror.shield / mirror.max_shield, 0.5, 0.03, "escudo del reflejo")
+	check(absf(angle_difference(mirror.facing, armored.facing)) < 0.15, "hacia dónde apunta")
+	check(mirror.is_buffed(), "el reflejo se ve hechizado")
+	witch.take_damage(99999.0)
+	armored.hit_from(99999.0, -Vector2.from_angle(armored.facing))
+	_run(0.5)
+	check(not mirror.is_buffed(), "el hechizo se corta en el invitado")
+	check(not mirror.has_shield() and mirror.alive, "el escudo se rompe en el invitado")
+
+
+## El reflejo de un zombi en la computadora del primer invitado.
+func _mirror_of(original: Enemy) -> Enemy:
+	for zombie in _games[1].enemies.enemies:
+		if zombie.net_id == original.net_id:
+			return zombie
+	return null
 
 
 ## Distancia entre cada zombi y su reflejo en la computadora de un invitado.
@@ -304,14 +494,40 @@ func test_losing_and_rematch() -> void:
 	for game in _games:
 		check(game.is_lost(), "perdieron todos")
 	var old := _games.duplicate()
-	_games[0].restart_requested.connect(_sessions[0].start)
+	for i in 3:
+		_games[i].restart_requested.connect(_sessions[i].toggle_ready)
 	_games[0].handle_key(KEY_R)
-	_run(2.0)
+	_games[1].handle_key(KEY_R)
+	_run(CoopSession.START_COUNT + 2.0)
+	check(_games == old, "sin el listo de todos no hay revancha")
+	check_equal(_sessions[1].waiting_for(), Truck.NAMES[2], "se ve quién falta")
+	_games[2].handle_key(KEY_R)
+	_run(CoopSession.START_COUNT + 1.0)
 	for i in 3:
 		check(_games[i] != old[i] and not _games[i].waiting and not _games[i].is_lost(), "revancha en la computadora %d" % i)
 	_run(0.5, _circles)
 	_run(0.5)
 	check_near(_games[0].truck_at(2).player.position.distance_to(_games[2].player.position), 0.0, 2.0, "el anfitrión sigue a los invitados")
+
+
+## Si el que falta se va, la revancha es de los que quedan.
+func test_rematch_without_the_one_who_left() -> void:
+	_connect_crew(3)
+	_run(1.5)
+	_sessions[1].toggle_ready()
+	_run(0.5)
+	check_equal(_sessions[0].ready_mask, 0, "en el medio de la partida no se da listo")
+	for truck in _games[0].trucks:
+		truck.player.damage(9999.0)
+	_run(1.0)
+	var old := _games[0]
+	_sessions[0].toggle_ready()
+	_sessions[1].toggle_ready()
+	_run(0.5)
+	_sessions[0].link.deliver(NetLink.Kind.LEFT, 2, PackedByteArray())
+	_run(CoopSession.START_COUNT + 1.0)
+	check(_games[0] != old, "arranca la revancha")
+	check_equal(_games[1].trucks.size(), 2, "con los dos que quedan")
 
 
 func test_slow_player_does_not_block_the_crew() -> void:
@@ -364,6 +580,11 @@ func test_bad_connection_catches_up() -> void:
 			game.skip_undecided()
 		_run(1.0)
 	check(not _games[0].is_choosing(), "todos eligieron")
+	# Con los suministros la chatarra cambia seguido: hay que darle tiempo a lo último para que llegue
+	_games[0].loot._scrap_timer = -100.0
+	_games[0].events.current = EventManager.NONE
+	_games[0].events._wait = 100.0
+	_run(1.0)
 	var host := _games[0]
 	var alive := {}
 	for enemy in host.enemies.enemies:
@@ -406,7 +627,9 @@ func test_leaving() -> void:
 
 
 func test_bosses_travel() -> void:
-	for wave: int in Boss.FIRST_WAVES.values():
+	for i in Boss.FIRST_WAVES.size() * 2:
+		# La primera vez, y la tercera con todos sus ataques
+		var wave: int = Boss.FIRST_WAVES.values()[i / 2] + i % 2 * 2 * GameConfig.BOSS_REPEAT_WAVES
 		_connect_crew(2)
 		_run(1.5)
 		_immortal()
@@ -417,10 +640,13 @@ func test_bosses_travel() -> void:
 		manager.add_enemy(manager.boss)
 		var states := {}
 		var bombs := 0
-		for i in 60:
+		var blasts := 0
+		for step in 60:
 			_run(0.25, _circles)
 			_pick_everything()
 			var mirror := _games[1].enemies.boss
+			if mirror != null:
+				blasts = maxi(blasts, mirror.blasts.size())
 			if mirror is BruiserBoss:
 				states[mirror.state] = true
 			elif mirror is InfectorBoss:
@@ -433,14 +659,26 @@ func test_bosses_travel() -> void:
 				bombs = maxi(bombs, mirror.shots.size())
 		check(_games[1].enemies.boss != null, "el invitado ve al jefe de la oleada %d" % wave)
 		check(states.size() > 1 or bombs > 0, "y sus ataques: %s, %d charcos" % [states, bombs])
+		check_equal(_games[1].enemies.boss.title(), manager.boss.title(), "el mismo nombre")
+		if i % 2 == 1:
+			check(blasts > 0 or manager.boss is ScrapperBoss, "y lo que marca en el piso: oleada %d" % wave)
+			manager.boss.take_damage(1e9)
+			_run(0.4)
+			check(manager.boss.is_guarded() and _games[1].enemies.boss.is_guarded(), "recién enfurecido, los dos ven que no recibe daño")
+			manager.boss._guard = 0.0
+			if manager.boss is ScrapperBoss:
+				manager.boss.take_damage(manager.boss.max_health * 0.25)
+				_run(0.4)
+				check_equal(_games[1].enemies.boss._plates, ScrapperBoss.PLATES, "el invitado ve las chapas")
+				manager.boss.take_damage(1e9)
 		manager.boss.take_damage(1e9)
-		for i in 16:  # la experiencia de un jefe alcanza para muchos niveles, y en cada uno la partida se frena
+		for step in 16:  # la experiencia de un jefe alcanza para muchos niveles, y en cada uno la partida se frena
 			_run(0.5)
 			_pick_everything()
 		check(_games[1].enemies.boss == null and _games[0].enemies.boss == null, "cuando muere, muere en todos lados: oleada %d" % wave)
-		for i in _sessions.size():
-			_games[i].free()
-			_sessions[i].free()
+		for slot in _sessions.size():
+			_games[slot].free()
+			_sessions[slot].free()
 		_games.clear()
 		_sessions.clear()
 
@@ -451,7 +689,7 @@ func test_garbage_does_not_break_anything() -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 3
 	for i in 400:
-		var bytes := PackedByteArray([random.randi_range(0, 8), _sessions[0].round_number])
+		var bytes := PackedByteArray([random.randi_range(0, CoopSession.Message.size() - 1), _sessions[0].round_number])
 		for j in random.randi_range(0, 60):
 			bytes.append(random.randi_range(0, 255))
 		_sessions[i % 2].link.deliver(NetLink.Kind.DATA, 1 - i % 2, bytes, _wire.now)

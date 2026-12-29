@@ -1,6 +1,6 @@
 class_name SniperShot
 extends Projectile
-## Bala del francotirador: atraviesa varios enemigos y daña una sola vez a cada uno.
+## Bala del francotirador: atraviesa varios enemigos, y también los escudos, y daña una sola vez a cada uno.
 
 ## Desde dónde falta dibujar la estela.
 var trail_start: Vector2
@@ -32,7 +32,7 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 		if not enemy.alive or enemy in _damaged \
 				or position.distance_to(enemy.position) > (size + enemy.size) / 2.0:
 			continue
-		enemy.take_damage(damage)
+		blocked = not enemy.hit_from(damage, velocity, true)
 		_damaged.append(enemy)
 		last_hit = enemy
 		hit = true

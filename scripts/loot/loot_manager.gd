@@ -6,14 +6,18 @@ signal item_added(kind: Kind, center: Vector2)
 signal orb_added(orb: XPOrb)
 ## Se juntó el que estaba en ese lugar de su lista.
 signal taken(kind: Kind, index: int)
+## Un surtidor ya usado se rompe. Avisa también en la computadora de un invitado.
+signal station_broken(center: Vector2)
 
 enum Kind { STATION, SCRAP, ORB }
 
 ## Distancia de los surtidores a los costados.
 const STATION_MARGIN := 170.0
+## Cuántos lugares prueba antes de conformarse con el más lejano.
+const STATION_TRIES := 12
 const SCRAP_DRAW_SIZE := Vector2(50, 50)
 
-## Los surtidores no se mueven ni se gastan. Los demás se juntan.
+## Los surtidores no se mueven: al gastarse desaparecen y sale otro en otro lado. Los demás se juntan.
 var stations: Array[FuelStation] = []
 ## Centros de la chatarra.
 var scrap: Array[Vector2] = []
@@ -26,20 +30,27 @@ var mirrored := false
 
 var _scrap_timer := 0.0
 var _next_scrap := 0.0
+## Segundos que faltan para que salga cada surtidor que se rompió.
+var _station_waits := PackedFloat32Array()
 
 
 func _init() -> void:
-	_place_stations()
+	for i in station_count():
+		_add_station(_station_place())
 	for i in GameConfig.SCRAP_INITIAL_SPAWN:
 		scrap.append(_random_point(GameConfig.SCRAP_SIZE))
 	_schedule_scrap()
 
 
+## Cuántos surtidores hay a la vez, según cuántos juegan.
+static func station_count() -> int:
+	return GameConfig.STATION_COUNT + Arena.crew / GameConfig.STATION_TRUCKS_PER_EXTRA
+
+
 func step(delta: float) -> void:
 	if not mirrored:
 		_spawn_items(delta * maxi(1, players.size()))
-		for station in stations:
-			station.step(delta, players)
+		_step_stations(delta)
 	if players.size() == 1:
 		var player := players[0]
 		for orb in orbs:
@@ -52,6 +63,20 @@ func step(delta: float) -> void:
 	for station in stations:
 		station.refresh()
 	queue_redraw()
+
+
+func _step_stations(delta: float) -> void:
+	for i in range(stations.size() - 1, -1, -1):
+		stations[i].step(delta, players)
+		if stations[i].is_spent():
+			remove(Kind.STATION, i)
+			taken.emit(Kind.STATION, i)
+			_station_waits.append(GameConfig.STATION_RESPAWN_TIME)
+	for i in range(_station_waits.size() - 1, -1, -1):
+		_station_waits[i] -= delta
+		if _station_waits[i] <= 0.0:
+			_station_waits.remove_at(i)
+			add_item(Kind.STATION, _station_place())
 
 
 func _spawn_items(delta: float) -> void:
@@ -75,8 +100,14 @@ func remove(kind: Kind, index: int) -> void:
 	if kind == Kind.ORB:
 		if index < orbs.size():
 			orbs.remove_at(index)
-	elif kind == Kind.SCRAP and index < scrap.size():
-		scrap.remove_at(index)
+	elif kind == Kind.SCRAP:
+		if index < scrap.size():
+			scrap.remove_at(index)
+	elif index < stations.size():
+		var station := stations[index]
+		stations.remove_at(index)
+		station.queue_free()
+		station_broken.emit(station.position)
 
 
 func spawn_xp_orb(center: Vector2, value: int, rarity: XPOrb.Rarity) -> void:
@@ -122,28 +153,31 @@ func clear_stations() -> void:
 	stations.clear()
 
 
-## Repartidos: la arena se corta en columnas y va uno en cada una, alternando arriba y abajo.
-func _place_stations() -> void:
-	var count := GameConfig.STATION_COUNT + (Arena.crew - 1) * GameConfig.STATION_PER_TRUCK
-	var column := (Arena.size.x - 2.0 * STATION_MARGIN) / count
-	var is_top := randf() < 0.5
-	for i in count:
-		var x := STATION_MARGIN + column * (i + randf_range(0.25, 0.75))
-		var y := randf_range(0.16, 0.36) * Arena.size.y
-		_add_station(Vector2(x, y if is_top else Arena.size.y - y))
-		is_top = not is_top
+## Lejos de las camionetas y de los otros surtidores: hay que ir a buscarlo.
+func _station_place() -> Vector2:
+	var best := Vector2.ZERO
+	var best_gap := -1.0
+	for i in STATION_TRIES:
+		var place := Vector2(randf_range(STATION_MARGIN, Arena.size.x - STATION_MARGIN), randf_range(STATION_MARGIN, Arena.size.y - STATION_MARGIN))
+		var gap := place.distance_to(Arena.size / 2.0) if players.is_empty() else INF
+		for player in players:
+			gap = minf(gap, place.distance_to(player.position))
+		for station in stations:
+			gap = minf(gap, place.distance_to(station.position))
+		if gap > best_gap:
+			best = place
+			best_gap = gap
+		if gap >= GameConfig.STATION_MIN_DISTANCE:
+			break
+	return best
 
 
-## El surtidor que conviene desde ahí: el más cercano de los que cargan o, si no hay, de los que faltan armar.
+## El surtidor que conviene desde ahí: el más cercano, mejor si ya anda. Null si están todos rotos.
 func best_station(from: Vector2) -> FuelStation:
 	var best: FuelStation = null
 	var best_score := INF
 	for station in stations:
-		var score := from.distance_to(station.position)
-		if station.resting:
-			score += 100000.0
-		elif not station.is_built():
-			score += 400.0
+		var score := from.distance_to(station.position) + (0.0 if station.is_built() else 400.0)
 		if score < best_score:
 			best = station
 			best_score = score

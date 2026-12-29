@@ -78,8 +78,14 @@ func get_name() -> String:
 	return EVOLVED_NAMES[type] if evolved else NAMES[type]
 
 
+## La evolución es el último nivel: la tarjeta aparece cuando falta solo ese.
 func can_evolve() -> bool:
-	return special and not evolved and level >= GameConfig.EVOLUTION_WEAPON_LEVEL
+	return special and not evolved and level >= GameConfig.EVOLUTION_WEAPON_LEVEL - 1
+
+
+## Si todavía le sirven las mejoras comunes. Guarda lugar para la especial y para la evolución, que también suman nivel.
+func can_improve() -> bool:
+	return not evolved and level < GameConfig.EVOLUTION_WEAPON_LEVEL - (1 if special else 2)
 
 
 ## La transforma, una sola vez. Devuelve si se pudo.

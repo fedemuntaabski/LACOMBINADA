@@ -14,8 +14,14 @@ const MAX_STEP := 0.05
 const VIEW_SIZE := Vector2(1280, 720)
 ## Al perder, cuánto dura la escena de la explosión y a qué velocidad pasa.
 const DEATH_TIME := 1.6
+## Cuánto duran los festejos al ganar, y cada cuánto explota uno.
+const VICTORY_TIME := 6.0
+const FIREWORK_GAP := 0.28
+const FIREWORKS: Array[Color] = [Color(1.0, 0.75, 0.2), Color(0.45, 1.0, 0.45), Color(0.45, 0.75, 1.0), Color(1.0, 0.4, 0.75)]
 const DEATH_SPEED := 0.45
 const DEATH_BLAST := 130.0
+## La explosión de un surtidor gastado. No lastima.
+const STATION_BLAST := 75.0
 ## Separación entre las camionetas al empezar.
 const CREW_GAP := 130.0
 
@@ -38,6 +44,7 @@ var player_direction := Vector2.ZERO
 ## Falta que los demás terminen de cargar.
 var waiting := false
 var missions := MissionManager.new()
+var events := EventManager.new()
 
 var _emote_wheel := EmoteWheel.new()
 ## El globito de cada camioneta, por lugar.
@@ -52,6 +59,10 @@ var _undecided: Array[int] = []
 var _owed := PackedInt32Array([0, 0, 0, 0])
 var _pending_levels: Array[int] = []
 var _death_timer := 0.0
+## Limpiaron la oleada final.
+var is_won := false
+var _victory_time := 0.0
+var _next_firework := 0.0
 
 @onready var world: Node2D = $World
 @onready var loot: LootManager = $World/Loot
@@ -73,6 +84,7 @@ func _ready() -> void:
 	loot.players = _players
 	_form_crew()
 	_set_up_missions()
+	_set_up_events()
 	$UI.add_child(_emote_wheel)
 	$UI.move_child(_emote_wheel, hud.get_index() + 1)
 	_emote_wheel.chosen.connect(_on_emote_chosen)
@@ -86,6 +98,8 @@ func _ready() -> void:
 	hud.day = day
 	hud.trucks = trucks
 	hud.game = self
+	enemies.witch_seen.connect(hud.announce.bind("¡UNA BRUJA!", "Hace más rápidos y fuertes a los que la rodean: matala primero"))
+	enemies.won.connect(func() -> void: is_won = true)
 	pause_menu.player = player
 	pause_menu.weapons = weapons
 	pause_menu.in_company = session != null
@@ -138,6 +152,7 @@ func _form_crew() -> void:
 ## Las misiones van en el piso, debajo de los zombis.
 func _set_up_missions() -> void:
 	missions.players = _players
+	missions.enemies = enemies
 	missions.set_seed(randi())
 	ground_marks.add_sibling(missions)
 	missions.finished.connect(_on_mission_finished)
@@ -150,13 +165,40 @@ func _set_up_missions() -> void:
 	var panel := MissionPanel.new()
 	panel.missions = missions
 	panel.player = player
+	panel.events = events
 	hud.add_child(panel)
 
 
-## El premio es para todo el equipo.
+func _set_up_events() -> void:
+	events.players = _players
+	events.enemies = enemies
+	events.loot = loot
+	events.effects = effects
+	events.set_seed(randi())
+	ground_marks.add_sibling(events)
+	hud.events = events
+	loot.station_broken.connect(func(center: Vector2) -> void:
+		effects.add_explosion(center, STATION_BLAST)
+		Sound.play_explosion())
+
+
+## El premio es para todo el equipo. Lo que dura un rato lo cuenta cada computadora; lo demás, el anfitrión.
 func _on_mission_finished(mission: Mission, success: bool) -> void:
-	if not success or _is_guest():
+	if not success:
 		return
+	match mission.reward:
+		Mission.Reward.DAMAGE:
+			events.damage_time = GameConfig.MISSION_BOOST_TIME
+		Mission.Reward.RATE:
+			events.rate_time = GameConfig.MISSION_BOOST_TIME
+	if _is_guest():
+		return
+	match mission.reward:
+		Mission.Reward.BOMBS:
+			events.bombard()
+		Mission.Reward.FREEZE:
+			for enemy in enemies.enemies:
+				enemy.chill(GameConfig.MISSION_FREEZE_TIME)
 	for truck_player in _players:
 		match mission.reward:
 			Mission.Reward.REPAIR:
@@ -164,7 +206,9 @@ func _on_mission_finished(mission: Mission, success: bool) -> void:
 					truck_player.heal(GameConfig.MISSION_REPAIR)
 			Mission.Reward.FUEL:
 				truck_player.add_fuel(GameConfig.MISSION_FUEL)
-			_:
+			Mission.Reward.SHIELD:
+				truck_player.protect(GameConfig.MISSION_SHIELD_TIME)
+			Mission.Reward.XP:
 				truck_player.add_xp(int(truck_player.xp_to_next_level * GameConfig.MISSION_XP_SHARE))
 
 
@@ -226,13 +270,18 @@ func _process(delta: float) -> void:
 func step(delta: float, direction: Vector2) -> void:
 	delta = minf(delta, MAX_STEP)
 	player_direction = direction
+	if is_won and not _choosing_upgrade:
+		_step_victory(delta)
+		return
 	if is_lost():
 		_step_death(delta)
 		return
 	if is_paused():
 		return
+	_apply_conditions()
 	player.set_movement(direction)
 	player.step(delta)
+	events.step(delta, day.is_night())
 	if _sync is GuestSync:
 		_sync.step(delta)
 		loot.step(delta)
@@ -250,6 +299,22 @@ func step(delta: float, direction: Vector2) -> void:
 	_update_camera()
 	if _sync is HostSync:
 		_sync.after_step(delta)
+
+
+## Lo que cambian la noche, los eventos y los premios.
+func _apply_conditions() -> void:
+	Enemy.weakness = events.weapon_damage()
+	enemies.pace = events.zombie_pace()
+	enemies.horde = events.horde()
+	enemies.bounty = events.experience()
+	for truck_player in _players:
+		truck_player.fragility = events.zombie_damage()
+		truck_player.tempo = events.truck_speed()
+		truck_player.thrift = events.fuel_use()
+
+
+func _exit_tree() -> void:
+	Enemy.weakness = 1.0
 
 
 ## Lo que decide la partida. Un invitado no lo corre: se lo cuenta el anfitrión.
@@ -284,7 +349,7 @@ func _step_truck(truck: Truck, delta: float) -> void:
 	if truck.standing and not truck.player.alive and not is_lost():
 		_wreck(truck)
 	if truck.standing:
-		truck.weapons.fire_rate = GameConfig.ADRENALINE_FIRE_RATE if truck.player.has_adrenaline() else 1.0
+		truck.weapons.fire_rate = truck.player.fire_rate() * events.weapon_rate()
 		truck.weapons.step(delta, truck.player.position, enemies.enemies)
 		truck.gear.step(delta)
 	else:
@@ -326,6 +391,25 @@ func is_lost() -> bool:
 	return true
 
 
+## Terminó la partida, de un modo o del otro.
+func is_over() -> bool:
+	return is_won or is_lost()
+
+
+## Caen todos los que quedaban y explotan festejos alrededor.
+func _step_victory(delta: float) -> void:
+	if _victory_time == 0.0:
+		Sound.stop_effects()
+		enemies.fall_all()
+	if _victory_time >= _next_firework and _victory_time < VICTORY_TIME:
+		_next_firework += FIREWORK_GAP
+		effects.elite_death(player.position + Vector2.from_angle(randf() * TAU) * randf_range(120, 420), 34.0, FIREWORKS.pick_random())
+		Sound.play_explosion()
+	_victory_time += delta
+	effects.step(delta)
+	_update_camera()
+
+
 ## La camioneta explota en cámara lenta y todo lo demás queda quieto.
 func _step_death(delta: float) -> void:
 	if _death_timer == 0.0:
@@ -350,7 +434,7 @@ func handle_key(key: Key) -> void:
 		pause_menu.handle_key(key)
 	elif _emote_wheel.visible and _emote_wheel.handle_key(key):
 		pass
-	elif key == KEY_G and player.alive and not is_paused():
+	elif key == KEY_G and player.alive and not is_over() and not is_paused():
 		_emote_wheel.open()
 	elif key == KEY_ESCAPE:
 		if (player.alive or session != null) and not _choosing_upgrade:
@@ -359,7 +443,7 @@ func handle_key(key: Key) -> void:
 			pause_menu.open()
 	elif upgrade_menu.visible:
 		upgrade_menu.handle_key(key)
-	elif is_lost() and key == KEY_R and not _is_guest():
+	elif is_over() and key == KEY_R:
 		restart_requested.emit()
 
 

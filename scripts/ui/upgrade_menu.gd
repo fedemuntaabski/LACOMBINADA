@@ -13,6 +13,8 @@ const RISE := 46.0
 const STAGGER := 0.2
 ## Color de la tarjeta de una evolución.
 const GOLD := Color(1.0, 0.8, 0.25)
+## Color de las que tiene un solo vehículo.
+const OWN_COLOR := Color(0.36, 0.86, 0.72)
 const GRAY := Color(180 / 255.0, 180 / 255.0, 180 / 255.0)
 
 ## Segundos para elegir. Al terminarse queda la marcada. Jugando solo no hay apuro.
@@ -125,6 +127,11 @@ func _draw_card(index: int, corner: Vector2) -> void:
 		color = GOLD
 		draw_rect(card.grow(-3), Color(GOLD, 0.14))
 		draw_rect(card.grow(-3), GOLD, false, 4.0)
+	elif option.is_own():
+		kind = "SOLO " + Vehicle.owner_of(option.type).name
+		color = OWN_COLOR
+		draw_rect(card.grow(-3), Color(OWN_COLOR, 0.12))
+		draw_rect(card.grow(-3), OWN_COLOR, false, 3.0)
 	elif option.is_special():
 		kind = "ESPECIAL"
 		color = Color(0.82, 0.62, 1.0)
@@ -160,10 +167,13 @@ static func _icon(option: UpgradeOption) -> Rect2:
 	return special_icon(option.type, option.weapon_type if option.type == UpgradeOption.Type.WEAPON_SPECIAL else 0)
 
 
-## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva. Las especiales de las armas van en su propia tira.
+## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva. Las especiales de las armas y las propias de
+## cada vehículo van en otras tiras.
 static func special_icon(type: UpgradeOption.Type, weapon_type := 0) -> Rect2:
 	if type == UpgradeOption.Type.WEAPON_SPECIAL:
 		return Rect2(HUDAtlas.SPECIALS.position + Vector2(weapon_type * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
+	if type >= UpgradeOption.Type.VEHICLE_TOOLBOX:
+		return Rect2(HUDAtlas.OWN.position + Vector2((type - UpgradeOption.Type.VEHICLE_TOOLBOX) * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 	var index := type if type < UpgradeOption.Type.NEW_WEAPON else type - 1
 	return Rect2(HUDAtlas.UPGRADES.position + Vector2(index * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 

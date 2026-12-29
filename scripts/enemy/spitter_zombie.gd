@@ -75,5 +75,5 @@ func _draw() -> void:
 	_draw_health_bar()
 	if _fire_timer < GameConfig.SPITTER_FIRE_RATE:
 		var corner := Vector2(-size / 2.0, figure.head - 12.0)
-		DrawUtil.rect(self, Rect2(corner, Vector2(size, 3)), Color.from_rgba8(64, 64, 64))
-		DrawUtil.rect(self, Rect2(corner, Vector2(size * _fire_timer / GameConfig.SPITTER_FIRE_RATE, 3)), Color.from_rgba8(180, 255, 50))
+		_rect(Rect2(corner, Vector2(size, 3)), Color.from_rgba8(64, 64, 64))
+		_rect(Rect2(corner, Vector2(size * _fire_timer / GameConfig.SPITTER_FIRE_RATE, 3)), Color.from_rgba8(180, 255, 50))

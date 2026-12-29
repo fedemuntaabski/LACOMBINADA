@@ -127,10 +127,10 @@ func _show_lobby() -> void:
 	_open_screen(LobbyScreen.new(_session), _show_main_menu)
 
 
-## La revancha, con los que quedan. Si se fueron todos, a buscar otros.
+## La revancha arranca cuando todos los que quedan dan listo. Si se fueron todos, a buscar otros.
 func _restart_team() -> void:
 	if _session.crew.size() > 1:
-		_session.start()
+		_session.toggle_ready()
 	else:
 		_session.leave()
 		_curtain.change(_show_lobby)

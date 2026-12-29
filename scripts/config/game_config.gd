@@ -61,20 +61,24 @@ const ARMORED_HEIGHT := 142
 
 # ---------- SURTIDORES
 
-## Cuántos surtidores hay jugando solo
-const STATION_COUNT := 3
-## Surtidores de más por cada compañero
-const STATION_PER_TRUCK := 1
+## Cuántos surtidores hay a la vez jugando solo
+const STATION_COUNT := 1
+## Cada cuántas camionetas se suma otro surtidor (2 = de a dos y de a tres hay uno más, y de a cuatro dos más)
+const STATION_TRUCKS_PER_EXTRA := 2
 ## A qué distancia se lo arma y carga (píxeles)
 const STATION_REACH := 135.0
 ## Segundos que hay que quedarse cerca para ponerlo en marcha
 const STATION_BUILD_TIME := 2.5
-## Combustible que entrega antes de vaciarse
-const STATION_FUEL := 90.0
+## Combustible que entrega antes de romperse
+const STATION_FUEL := 45.0
 ## Combustible que carga por segundo
 const STATION_FLOW := 60.0
-## Segundos que tarda en volver a llenarse
-const STATION_COOLDOWN := 25.0
+## Segundos que aguanta sin que nadie cargue, una vez usado, antes de romperse
+const STATION_LEFT_TIME := 1.5
+## Segundos que tarda en aparecer otro en otro lugar
+const STATION_RESPAWN_TIME := 10.0
+## Lo más cerca de una camioneta que aparece el nuevo (píxeles)
+const STATION_MIN_DISTANCE := 480.0
 
 # ---------- LOOT - CHATARRA
 
@@ -171,25 +175,25 @@ const SPITTER_PUDDLE_DURATION := 4.0
 ## Daño por segundo del charco corrosivo
 const SPITTER_PUDDLE_DAMAGE := 8.0
 
-# ---------- ENEMIGOS - ZOMBIE BUFFER (WAR CRIER)
+# ---------- ENEMIGOS - BRUJA (BUFFER)
 
-## Velocidad del zombie buffer (píxeles/segundo)
+## Velocidad de la bruja (píxeles/segundo)
 const BUFFER_ZOMBIE_SPEED := 45.0
-## Salud del zombie buffer
+## Salud de la bruja
 const BUFFER_ZOMBIE_HEALTH := 70.0
-## Tamaño del zombie buffer
+## Tamaño de la bruja
 const BUFFER_ZOMBIE_SIZE := 32
-## Daño del zombie buffer por contacto (muy bajo)
+## Daño de la bruja por contacto (muy bajo)
 const BUFFER_ZOMBIE_DAMAGE := 8.0
-## Radio del aura de buff
+## Radio del círculo donde hechiza a los demás
 const BUFFER_AURA_RADIUS := 150.0
-## Bonus de velocidad para aliados (porcentaje)
+## Cuánto más rápido van los hechizados (0.2 = 20 %)
 const BUFFER_SPEED_BONUS := 0.20
-## Bonus de daño para aliados (porcentaje)
+## Cuánto más pegan los hechizados (0.15 = 15 %)
 const BUFFER_DAMAGE_BONUS := 0.15
-## Duración del buff después de salir del aura (segundos)
+## Cuánto les dura el hechizo al salir del círculo (segundos). Si muere la bruja, se corta en el acto
 const BUFFER_BUFF_DURATION := 3.0
-## Intervalo de pulso del aura (segundos)
+## Cada cuánto hechiza a los que están adentro (segundos)
 const BUFFER_AURA_PULSE_RATE := 0.5
 
 # ---------- ENEMIGOS - ZOMBIE PORTADOR (BROOD CARRIER)
@@ -240,18 +244,32 @@ const LEAPER_TIRED_TIME := 1.6
 
 ## Velocidad del zombie blindado (píxeles/segundo)
 const ARMORED_ZOMBIE_SPEED := 42.0
-## Salud del zombie blindado
-const ARMORED_ZOMBIE_HEALTH := 160.0
+## Salud del zombie blindado, sin contar el escudo
+const ARMORED_ZOMBIE_HEALTH := 80.0
 ## Tamaño del zombie blindado
 const ARMORED_ZOMBIE_SIZE := 38
 ## Daño del zombie blindado al jugador
 const ARMORED_ZOMBIE_DAMAGE := 16.0
-## Cuánto le descuenta la coraza a cada golpe
-const ARMORED_ARMOR := 8.0
-## Parte de cada golpe que siempre pasa, por chico que sea (0.3 = 30 %)
-const ARMORED_MIN_DAMAGE_PART := 0.3
-## La coraza se rompe al quedarle esta parte de la vida
-const ARMORED_BREAK_HEALTH := 0.4
+## Cuánto aguanta el escudo del blindado
+const ARMORED_SHIELD_HEALTH := 110.0
+## Cuánto más rápido que la vida se endurece el escudo con las oleadas (2 = el doble de rápido)
+const ARMORED_SHIELD_GROWTH := 1.7
+## Qué abanico cubre el escudo (grados): lo que llega de más al costado le entra
+const ARMORED_SHIELD_ANGLE := 140.0
+## Qué parte de una explosión, del fuego o de un rayo frena el escudo (0.5 = la mitad)
+const ARMORED_SHIELD_SPLASH := 0.5
+## Cuánto gira por segundo para enfrentar a la camioneta (radianes; 3.14 = media vuelta)
+const ARMORED_TURN_SPEED := 0.8
+## Cuánto queda aturdido cuando se le rompe el escudo (segundos)
+const ARMORED_STUN_TIME := 1.2
+## Cuánto más rápido corre después de perder el escudo
+const ARMORED_FURY_SPEED := 2.3
+## Desde qué oleada traen el escudo reforzado, con púas
+const ARMORED_SHIELD_UPGRADE_WAVE := 11
+## Cuántas oleadas después traen el de guerra
+const ARMORED_SHIELD_UPGRADE_EVERY := 8
+## Cuánto más aguanta cada escudo que el anterior
+const ARMORED_SHIELD_LEVEL_FACTOR := 1.4
 
 # ---------- SISTEMA DE OLEADAS
 
@@ -273,7 +291,7 @@ const SLOW_ZOMBIE_SPAWN_CHANCE := 30
 const EXPLOSIVE_ZOMBIE_SPAWN_CHANCE := 15
 ## Peso del zombie escupidor en el sorteo de aparición
 const SPITTER_ZOMBIE_SPAWN_CHANCE := 10
-## Peso del zombie buffer en el sorteo de aparición
+## Peso de la bruja en el sorteo de aparición
 const BUFFER_ZOMBIE_SPAWN_CHANCE := 8
 ## Peso del zombie portador en el sorteo de aparición
 const BROOD_CARRIER_SPAWN_CHANCE := 5
@@ -283,7 +301,7 @@ const LEAPER_ZOMBIE_SPAWN_CHANCE := 9
 const ARMORED_ZOMBIE_SPAWN_CHANCE := 7
 ## Oleada mínima para spawn de escupidores
 const SPITTER_MIN_WAVE := 3
-## Oleada mínima para spawn de buffers
+## Oleada mínima para spawn de brujas
 const BUFFER_MIN_WAVE := 4
 ## Oleada mínima para spawn de portadores
 const BROOD_CARRIER_MIN_WAVE := 6
@@ -434,7 +452,7 @@ const XP_SLOW_ZOMBIE := 30
 const XP_EXPLOSIVE_ZOMBIE := 22
 ## XP base otorgado por zombie escupidor
 const XP_SPITTER_ZOMBIE := 28
-## XP base otorgado por zombie buffer
+## XP base otorgado por la bruja
 const XP_BUFFER_ZOMBIE := 35
 ## XP base otorgado por zombie portador
 const XP_BROOD_CARRIER := 40
@@ -453,6 +471,8 @@ const XP_LEVEL_SCALING := 1.22
 const UPGRADE_HEALTH_AMOUNT := 30.0
 ## Cantidad de mejora de velocidad
 const UPGRADE_SPEED_AMOUNT := 25.0
+## Qué parte de las dos anteriores da la mejora que suma ambas
+const UPGRADE_BOTH_PART := 0.5
 ## Factor de mejora de daño de arma
 const UPGRADE_WEAPON_DAMAGE_FACTOR := 1.35
 ## Factor de mejora de cadencia de arma
@@ -472,14 +492,57 @@ const FLAMETHROWER_MAX_CONE_ANGLE := 180.0
 ## Máximo de armas que puede tener el jugador
 const MAX_WEAPONS := 4
 
+# ---------- MEJORAS PROPIAS DE CADA VEHÍCULO (una sola vez por partida)
+
+## Desde qué nivel es seguro que aparece la primera mejora propia
+const OWN_FIRST_LEVEL := 4
+## Desde qué nivel es seguro que aparece la segunda
+const OWN_SECOND_LEVEL := 9
+## Camioneta, Taller a bordo: blindaje que recupera por segundo
+const TOOLBOX_REPAIR := 0.35
+## Camioneta, Torreta en la caja: armas de más que entran
+const TURRET_WEAPONS := 1
+## Camioneta, Cinta de munición: cuánto más rápido disparan todas las armas
+const AMMO_BELT_RATE := 1.2
+## Auto, Nitro: cada cuánto se dispara (segundos)
+const NITRO_COOLDOWN := 7.0
+## Auto, Nitro: cuánto dura (segundos)
+const NITRO_TIME := 1.6
+## Auto, Nitro: cuánto más rápido va
+const NITRO_SPEED := 1.6
+## Auto, Derrape: daño a los que están cerca al doblar (crece con las oleadas)
+const DRIFT_DAMAGE := 50.0
+## Auto, Derrape: hasta dónde llega (píxeles)
+const DRIFT_RADIUS := 125.0
+## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
+const DRIFT_COOLDOWN := 1.2
+## Moto, Esquive: parte de los golpes que pasan de largo (0.3 = 30 %)
+const DODGE_CHANCE := 0.3
+## Moto, Racha: segundos sin golpes para llegar al máximo
+const STREAK_TIME := 12.0
+## Moto, Racha: cuánto más rápido dispara al máximo (0.5 = 50 %)
+const STREAK_RATE := 0.5
+## Blindado, Coraza explosiva: daño del estallido cuando le pegan (crece con las oleadas)
+const BURST_ARMOR_DAMAGE := 80.0
+## Blindado, Coraza explosiva: radio del estallido (píxeles)
+const BURST_ARMOR_RADIUS := 170.0
+## Blindado, Coraza explosiva: cada cuánto puede estallar (segundos)
+const BURST_ARMOR_COOLDOWN := 4.0
+## Blindado, Topadora: cuánto más pega al atropellar
+const BULLDOZER_DAMAGE := 2.5
+## Blindado, Topadora: qué parte del golpe recibe al atropellar (0.1 = 10 %)
+const BULLDOZER_PROTECTION := 0.1
+
 # ---------- MEJORAS ESPECIALES (una sola vez por partida)
 
 ## Cuántas mejoras especiales entran en la camioneta: hay que elegir
 const MAX_VEHICLE_SPECIALS := 3
-## En qué parte de los niveles aparece una especial de la camioneta (0.15 = 15 de cada 100)
-const VEHICLE_SPECIAL_CHANCE := 0.15
+## En qué parte de los niveles aparece una especial de la camioneta (0.4 = 40 de cada 100)
+const VEHICLE_SPECIAL_CHANCE := 0.4
 ## Nivel que tiene que tener un arma para que aparezca su mejora especial
 const SPECIAL_WEAPON_LEVEL := 2
+## Nivel del arma desde el que su mejora especial aparece seguro hasta que se elige
+const SPECIAL_WEAPON_SURE_LEVEL := 5
 ## Paragolpes con púas: daño al atropellar (crece con las oleadas)
 const BUMPER_DAMAGE := 45.0
 ## Paragolpes con púas: qué parte del golpe recibe la camioneta (0.5 = la mitad)
@@ -527,8 +590,8 @@ const SNIPER_BLAST_RADIUS := 95.0
 
 # ---------- EVOLUCIÓN DE ARMAS
 
-## Nivel que tiene que tener un arma, ya con su mejora especial, para poder evolucionar
-const EVOLUTION_WEAPON_LEVEL := 6
+## Nivel en el que un arma evoluciona. Es también el último: después no se puede mejorar más
+const EVOLUTION_WEAPON_LEVEL := 10
 ## Pistola, Mano de Dios: balas de más en cada disparo
 const PISTOL_EVOLUTION_EXTRA_SHOTS := 2
 ## Pistola, Mano de Dios: daño de las balas de más (0.4 = 40 % de la principal)
@@ -568,6 +631,10 @@ const WAVE_SPEED_SCALING := 1.01
 const WAVE_DAMAGE_SCALING := 1.03
 ## Factor de escalado de XP de enemigos por oleada
 const WAVE_XP_SCALING := 1.06
+## Cada cuántas oleadas pega un salto la experiencia que dejan todos, jefes incluidos
+const XP_STEP_WAVES := 5
+## Cuánta más dan en cada salto (0.25 = 25 % más desde la oleada 5, 50 % desde la 10...)
+const XP_STEP_BONUS := 0.25
 
 # ---------- BONIFICACIONES DE NIVEL
 
@@ -590,6 +657,22 @@ const BOSS_FURY_SPEED := 1.35
 const BOSS_FURY_HELP := 8
 ## Cuántas veces más seguido aparecen, en la oleada de un jefe, los zombis de su clase
 const BOSS_KIN_FACTOR := 3.0
+## Vida que suma además cada vez que vuelve, sin dar más experiencia (1.15 = 15 % más)
+const BOSS_RANK_HEALTH := 1.15
+## Nivel que se espera en cualquier oleada, antes de sumarle el de cada una: sirve para medir si el personaje está pasado de fuerza
+const BOSS_LEVEL_BASE := 12.0
+## Niveles de más que se esperan por cada oleada
+const BOSS_LEVEL_PER_WAVE := 1.0
+## Vida que suma un jefe por cada nivel del personaje por encima del esperado (0.04 = 4 %)
+const BOSS_LEVEL_HEALTH := 0.04
+## Lo máximo que se multiplica la vida de un jefe por el nivel del personaje
+const BOSS_LEVEL_HEALTH_MAX := 2.0
+## Cuánto menos descansa entre ataques cada vez que vuelve (0.07 = 7 %)
+const BOSS_RANK_HASTE := 0.07
+## Lo mínimo que descansa, por más veces que vuelva (0.6 = 60 %)
+const BOSS_RANK_HASTE_MIN := 0.6
+## Desde la segunda visita: cuánto dura sin recibir daño al enfurecerse (segundos)
+const BOSS_FURY_GUARD := 1.6
 
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
@@ -625,6 +708,20 @@ const BRUISER_AIM_TIME := 0.6
 const BRUISER_FURY_CHARGES := 3
 ## Primera oleada en la que aparece el Aplastador
 const BRUISER_BOSS_WAVE := 5
+## Desde la segunda visita, réplica del terremoto: hasta dónde llega el anillo, comparado con el golpe
+const BRUISER_RING_FACTOR := 1.75
+## Réplica del terremoto: cuánto avisa (segundos)
+const BRUISER_RING_FUSE := 0.95
+## Réplica del terremoto: daño
+const BRUISER_RING_DAMAGE := 11.0
+## Desde la tercera visita, grietas que deja la embestida: radio
+const BRUISER_CRACK_RADIUS := 70.0
+## Grietas de la embestida: cuánto tardan en reventar (segundos)
+const BRUISER_CRACK_FUSE := 1.0
+## Grietas de la embestida: daño
+const BRUISER_CRACK_DAMAGE := 9.0
+## Grietas de la embestida: píxeles entre una y la siguiente
+const BRUISER_CRACK_GAP := 150.0
 
 # ---------- JEFE - EL INFECTADOR (INFECTOR)
 
@@ -668,6 +765,24 @@ const INFECTOR_DEATH_EXPLOSION_DAMAGE := 30.0
 const XP_INFECTOR_BOSS := 750
 ## Primera oleada en la que aparece el Infectador
 const INFECTOR_BOSS_WAVE := 10
+## Desde la segunda visita, una de cada cuántas tandas es un cerco de bombas alrededor
+const INFECTOR_RING_EVERY := 4
+## Cerco: en cuántos lugares se reparte (uno queda libre para salir)
+const INFECTOR_RING_PLACES := 6
+## Cerco: a qué distancia caen las bombas
+const INFECTOR_RING_RADIUS := 175.0
+## Desde la tercera visita, espora que persigue: velocidad
+const INFECTOR_SPORE_SPEED := 135.0
+## Espora: cuánto tarda en reventar (segundos)
+const INFECTOR_SPORE_FUSE := 3.4
+## Espora: cuánto antes de reventar se queda quieta (segundos)
+const INFECTOR_SPORE_LOCK := 0.7
+## Espora: radio de la explosión
+const INFECTOR_SPORE_RADIUS := 95.0
+## Espora: daño
+const INFECTOR_SPORE_DAMAGE := 12.0
+## Espora: cada cuánto suelta una (segundos)
+const INFECTOR_SPORE_COOLDOWN := 6.0
 
 # ---------- JEFE - EL ACECHADOR (STALKER)
 
@@ -707,6 +822,28 @@ const STALKER_HOWL_COUNT := 3
 const XP_STALKER_BOSS := 700
 ## Primera oleada en la que aparece el Acechador
 const STALKER_BOSS_WAVE := 8
+## Desde la segunda visita, saltos seguidos aunque no esté furioso
+const STALKER_RANK_LEAPS := 2
+## Desde la segunda visita, zarpazos que revientan alrededor de donde cayó: cuántos
+const STALKER_CLAW_COUNT := 4
+## Zarpazos: a qué distancia de donde cayó
+const STALKER_CLAW_REACH := 165.0
+## Zarpazos: radio
+const STALKER_CLAW_RADIUS := 60.0
+## Zarpazos: cuánto avisan (segundos)
+const STALKER_CLAW_FUSE := 0.8
+## Zarpazos: daño
+const STALKER_CLAW_DAMAGE := 9.0
+## Desde la tercera visita, sombras que saltan con él: cuántas
+const STALKER_SHADOW_COUNT := 3
+## Sombras: a qué distancia de la camioneta caen
+const STALKER_SHADOW_REACH := 215.0
+## Sombras: segundos entre una caída y la siguiente
+const STALKER_SHADOW_GAP := 0.35
+## Sombras: radio
+const STALKER_SHADOW_RADIUS := 85.0
+## Sombras: daño
+const STALKER_SHADOW_DAMAGE := 11.0
 
 # ---------- JEFE - EL CHATARRERO (SCRAPPER)
 
@@ -746,6 +883,20 @@ const SCRAPPER_SHOT_TIME := 3.0
 const XP_SCRAPPER_BOSS := 900
 ## Primera oleada en la que aparece el Chatarrero
 const SCRAPPER_BOSS_WAVE := 13
+## Desde la segunda visita, una de cada cuántas tandas es una espiral
+const SCRAPPER_SPIRAL_EVERY := 4
+## Espiral: brazos
+const SCRAPPER_SPIRAL_ARMS := 3
+## Espiral: pedazos de cada brazo
+const SCRAPPER_SPIRAL_SHOTS := 7
+## Espiral: segundos entre un pedazo y el siguiente
+const SCRAPPER_SPIRAL_GAP := 0.13
+## Espiral: cuánto gira entre un pedazo y el siguiente (grados)
+const SCRAPPER_SPIRAL_TURN := 15.0
+## Desde la tercera visita, se cubre de chapas otra vez al quedarle esta parte de la vida
+const SCRAPPER_PLATES_HEALTH := 0.3
+## Chapas nuevas: cuánto aguantan, como parte de su vida entera
+const SCRAPPER_PLATES_AMOUNT := 0.08
 
 # ---------- EN EQUIPO
 
@@ -811,7 +962,117 @@ const MISSION_XP_SHARE := 0.35
 ## Premio de blindaje
 const MISSION_REPAIR := 30.0
 ## Premio de combustible
-const MISSION_FUEL := 40.0
+const MISSION_FUEL := 15.0
+## Premio de daño: cuánto más pegan las armas (2 = el doble)
+const MISSION_DAMAGE := 2.0
+## Premio de cadencia: cuánto más rápido disparan (1.5 = 50 % más)
+const MISSION_RATE := 1.5
+## Cuánto duran los premios de daño y de cadencia (segundos)
+const MISSION_BOOST_TIME := 20.0
+## Premio de escudo: cuánto tiempo no se recibe daño (segundos)
+const MISSION_SHIELD_TIME := 8.0
+## Premio de helada: cuánto tiempo va lenta toda la horda (segundos)
+const MISSION_FREEZE_TIME := 9.0
+## Premio de bombardeo: cuántas bombas caen
+const MISSION_BOMBS := 10
+## Premio de bombardeo: daño de cada bomba (crece con las oleadas)
+const MISSION_BOMB_DAMAGE := 130.0
+## Premio de bombardeo: radio de cada bomba (píxeles)
+const MISSION_BOMB_RADIUS := 115.0
+## Puntos por los que hay que pasar en la primera oleada
+const MISSION_ROUTE := 3.0
+## Puntos de más por cada oleada
+const MISSION_ROUTE_PER_WAVE := 0.25
+## A qué distancia cuenta haber llegado a un punto (píxeles)
+const MISSION_ROUTE_RADIUS := 85.0
+## El marcado: cuántas veces más vida tiene que un zombi lento
+const MISSION_TARGET_HEALTH := 5.0
+## El marcado: cuántas veces más rápido va
+const MISSION_TARGET_SPEED := 1.7
+
+# ---------- EVENTOS
+
+## Cuánto tarda en llegar el primer evento (segundos)
+const EVENT_FIRST_WAIT := 50.0
+## Descanso entre un evento y el siguiente (segundos)
+const EVENT_WAIT := 40.0
+## Cuánto dura un evento (segundos)
+const EVENT_TIME := 20.0
+## Furia: cuánto más pegan las armas y también los zombis
+const EVENT_FRENZY_DAMAGE := 1.6
+## Todo acelerado: cuánto más rápido van los vehículos, los zombis y las armas
+const EVENT_RUSH_SPEED := 1.3
+## Tormenta: cada cuánto cae un rayo (segundos)
+const EVENT_STORM_INTERVAL := 0.7
+## Tormenta: cuánto avisa el piso antes de cada rayo (segundos)
+const EVENT_STORM_WARNING := 1.1
+## Tormenta: radio de cada rayo (píxeles)
+const EVENT_STORM_RADIUS := 95.0
+## Tormenta: daño de cada rayo a un vehículo
+const EVENT_STORM_DAMAGE := 14.0
+## Tormenta: daño de cada rayo a los zombis (crece con las oleadas)
+const EVENT_STORM_ZOMBIE_DAMAGE := 150.0
+## Estampida: zombis rápidos que llegan juntos por un costado
+const EVENT_STAMPEDE_COUNT := 16
+## Estampida: zombis de más por cada oleada
+const EVENT_STAMPEDE_PER_WAVE := 1.5
+## Estampida: cuánto se multiplica la experiencia mientras dura
+const EVENT_STAMPEDE_XP := 2.0
+## Suministros: cuánta chatarra cae junta
+const EVENT_SUPPLIES := 3
+
+# ---------- MINI JEFES (zombis de los difíciles, más grandes, más fuertes y con más premio)
+
+## Desde qué oleada aparecen. En las de un jefe no salen
+const ELITE_MIN_WAVE := 6
+## Cada cuántas oleadas viene uno más
+const ELITE_WAVES_PER_EXTRA := 6
+## Cuántas veces más vida tienen que uno común de su tipo
+const ELITE_HEALTH := 4.0
+## Cuánto más pegan
+const ELITE_DAMAGE := 1.5
+## Cuánto más rápido van
+const ELITE_SPEED := 1.15
+## Cuánto más grandes son
+const ELITE_SIZE := 1.5
+## Cuántas veces más experiencia dejan
+const ELITE_XP := 6.0
+## Cuántas veces más zombis salen del portador gigante
+const ELITE_BROOD := 2
+## En cuántos orbes la dejan
+const ELITE_ORBS := 5
+
+# ---------- LA OLEADA FINAL
+
+## La última: el que la limpia gana la partida
+const FINAL_WAVE := 25
+## Cuántos zombis trae, además de los jefes
+const FINAL_ENEMIES := 140
+## Cuántos de esos son mini jefes
+const FINAL_ELITES := 4
+## Cuánta vida tiene ahí cada jefe, comparada con la de su segunda visita (0.45 = 45 %). Vienen los cuatro, de a uno
+const FINAL_BOSS_HEALTH := 0.45
+## Cuánto pasa entre que cae un jefe y llega el siguiente (segundos)
+const FINAL_BOSS_GAP := 8.0
+## Qué parte del blindaje se repara cada vez que cae un jefe
+const FINAL_REPAIR := 0.5
+
+# ---------- LA NOCHE
+
+## Ventaja de experiencia: cuánto se multiplica
+const NIGHT_XP := 1.5
+## Ventaja de daño: cuánto más pegan las armas
+const NIGHT_DAMAGE := 1.3
+## Ventaja de cadencia: cuánto más rápido disparan las armas
+const NIGHT_RATE := 1.25
+## Ventaja de tanque: qué parte del combustible se gasta (0.4 = 40 %)
+const NIGHT_FUEL := 0.4
+## Desventaja: cuánto más rápido caminan los zombis
+const NIGHT_ZOMBIE_SPEED := 1.18
+## Desventaja: cuánto más pegan los zombis
+const NIGHT_ZOMBIE_DAMAGE := 1.3
+## Desventaja: cuántos más zombis trae cada oleada que empieza de noche
+const NIGHT_HORDE := 1.35
 
 # ---------- EFECTOS VISUALES (VFX)
 

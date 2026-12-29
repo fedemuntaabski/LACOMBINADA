@@ -9,10 +9,16 @@ const AMBER := Color(0.92, 0.64, 0.22)
 ## Tramos de la franja del borde, la mitad ámbar y la mitad oscuros.
 const STRIPES := 32
 const PLACE_TRIES := 16
+const TARGET_COLOR := Color(1.0, 0.32, 0.2)
+## A qué distancia del lugar al que corre el marcado elige otro.
+const ERRAND_REACH := 60.0
+## Qué tan rápido alcanza el aro de un invitado al marcado (partes por segundo).
+const PLACE_BLEND := 9.0
 
 ## En la computadora de un invitado: no decide nada, muestra lo que cuenta el anfitrión.
 var mirrored := false
 var players: Array[Player] = []
+var enemies: EnemyManager
 ## La oleada actual: de ella depende cuánto se pide.
 var wave := 1
 ## La misión en curso, o null entre una y otra.
@@ -21,6 +27,11 @@ var current: Mission
 var _random := RandomNumberGenerator.new()
 var _wait := GameConfig.MISSION_FIRST_WAIT
 var _last_kind := -1
+var _last_reward := -1
+## El zombi que hay que cazar.
+var _target: Enemy
+## Dónde está el lugar según el anfitrión.
+var _mirror_place := Vector2.ZERO
 var _age := 0.0
 
 
@@ -37,10 +48,16 @@ func step(delta: float) -> void:
 		return
 	_age += delta
 	current.time_left = maxf(0.0, current.time_left - delta)
-	if current.kind == Mission.Kind.ZONE:
+	if current.has_place():
 		queue_redraw()
 	if mirrored:
+		# El marcado se mueve todo el tiempo: el aro lo sigue de a poco
+		current.place = current.place.lerp(_mirror_place, minf(1.0, PLACE_BLEND * delta)) if current.kind == Mission.Kind.TARGET else _mirror_place
 		return
+	if current.kind == Mission.Kind.ROUTE:
+		_step_route()
+	elif current.kind == Mission.Kind.TARGET:
+		_step_target()
 	if current.kind == Mission.Kind.SURVIVE or (current.kind == Mission.Kind.ZONE and _is_zone_held()):
 		current.progress += delta
 	if current.is_done():
@@ -55,10 +72,45 @@ func start(kind: Mission.Kind) -> void:
 	mission.kind = kind
 	mission.goal = _goal_for(kind)
 	mission.time_left = GameConfig.MISSION_TIME
-	mission.reward = _random.randi_range(0, Mission.Reward.size() - 1) as Mission.Reward
-	if kind == Mission.Kind.ZONE:
+	var reward := _random.randi_range(0, Mission.Reward.size() - 1)
+	if reward == _last_reward:
+		reward = (reward + 1) % Mission.Reward.size()
+	_last_reward = reward
+	mission.reward = reward as Mission.Reward
+	if mission.has_place():
 		mission.place = _pick_place()
+	if kind == Mission.Kind.TARGET:
+		_release_target(mission.place)
 	_begin(mission)
+
+
+## Un pesado que no persigue a nadie: corre de una punta a la otra.
+func _release_target(center: Vector2) -> void:
+	if enemies == null:
+		return
+	_target = enemies.create(Enemy.Type.SLOW, center)
+	_target.position = center
+	_target.toughen(GameConfig.MISSION_TARGET_HEALTH, GameConfig.MISSION_TARGET_SPEED)
+	_target.errand = _pick_place()
+	enemies.add_enemy(_target)
+
+
+func _step_route() -> void:
+	for player in players:
+		if player.alive and player.position.distance_to(current.place) <= GameConfig.MISSION_ROUTE_RADIUS:
+			current.progress += 1.0
+			if not current.is_done():
+				current.place = _pick_place()
+			return
+
+
+func _step_target() -> void:
+	if not is_instance_valid(_target) or not _target.alive:
+		current.progress = current.goal
+		return
+	current.place = _target.position
+	if _target.position.distance_to(_target.errand) < ERRAND_REACH:
+		_target.errand = _pick_place()
 
 
 func on_kill(_type: int, is_heavy: bool) -> void:
@@ -84,13 +136,15 @@ func mirror_start(kind: int, goal: float, place: Vector2, seconds: float, reward
 	mission.place = place
 	mission.time_left = seconds
 	mission.reward = reward as Mission.Reward
+	_mirror_place = place
 	_begin(mission)
 
 
-func mirror_progress(value: float, time_left: float) -> void:
+func mirror_progress(value: float, time_left: float, place: Vector2) -> void:
 	if current != null:
 		current.progress = value
 		current.time_left = time_left
+		_mirror_place = place
 
 
 func mirror_finish(success: bool) -> void:
@@ -115,6 +169,10 @@ func _advance(kind: Mission.Kind) -> void:
 func _finish(success: bool) -> void:
 	var mission := current
 	current = null
+	# El marcado que se escapó vuelve a ser uno más
+	if is_instance_valid(_target):
+		_target.errand = Vector2.INF
+	_target = null
 	_wait = GameConfig.MISSION_WAIT
 	queue_redraw()
 	finished.emit(mission, success)
@@ -140,6 +198,10 @@ func _goal_for(kind: Mission.Kind) -> float:
 			return roundf((GameConfig.MISSION_ORBS + GameConfig.MISSION_ORBS_PER_WAVE * waves) * crew)
 		Mission.Kind.SURVIVE:
 			return minf(GameConfig.MISSION_SURVIVE + waves, GameConfig.MISSION_HOLD_MAX)
+		Mission.Kind.ROUTE:
+			return floorf(GameConfig.MISSION_ROUTE + GameConfig.MISSION_ROUTE_PER_WAVE * waves)
+		Mission.Kind.TARGET:
+			return 1.0
 	return minf(GameConfig.MISSION_ZONE_HOLD + waves, GameConfig.MISSION_HOLD_MAX)
 
 
@@ -174,14 +236,22 @@ func _is_zone_held() -> bool:
 
 
 func _draw() -> void:
-	if current == null or current.kind != Mission.Kind.ZONE:
+	if current == null or not current.has_place():
 		return
 	var center := current.place
-	var radius := GameConfig.MISSION_ZONE_RADIUS
 	var pulse := 0.5 + 0.5 * sin(_age * 3.0)
+	match current.kind:
+		Mission.Kind.TARGET:
+			draw_arc(center, 44.0 + 5.0 * pulse, 0.0, TAU, 32, Color(TARGET_COLOR, 0.9), 4.0)
+			for i in 4:
+				var way := Vector2.from_angle(i * PI / 2.0 + _age)
+				draw_line(center + way * 40.0, center + way * 62.0, TARGET_COLOR, 5.0)
+			return
+		Mission.Kind.ZONE:
+			# Lo ganado crece desde el centro
+			DrawUtil.disc(self, center, GameConfig.MISSION_ZONE_RADIUS * sqrt(current.ratio()), Color(AMBER, 0.12))
+	var radius := GameConfig.MISSION_ZONE_RADIUS if current.kind == Mission.Kind.ZONE else GameConfig.MISSION_ROUTE_RADIUS
 	DrawUtil.disc(self, center, radius, Color(AMBER, 0.08 + 0.05 * pulse))
-	# Lo ganado crece desde el centro
-	DrawUtil.disc(self, center, radius * sqrt(current.ratio()), Color(AMBER, 0.12))
 	var arc := TAU / STRIPES
 	for i in STRIPES:
 		var color := Color(AMBER, 0.6 + 0.25 * pulse) if i % 2 == 0 else Color(0.08, 0.07, 0.06, 0.55)

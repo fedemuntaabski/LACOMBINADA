@@ -95,6 +95,65 @@ func test_zone_needs_a_standing_truck() -> void:
 	check_equal(manager.current.progress, 1.0, "adentro avanza")
 
 
+func test_route_moves_to_the_next_point() -> void:
+	var player := create_player(Arena.size / 2.0)
+	var manager := _create(player)
+	manager.start(Mission.Kind.ROUTE)
+	for i in int(manager.current.goal):
+		check_equal(manager.current.progress, float(i), "puntos hechos")
+		player.position = manager.current.place
+		var before := manager.current.place
+		manager.step(FRAME)
+		if manager.current != null:
+			check(manager.current.place != before, "aparece otro punto")
+	check_equal(_results, [true] as Array[bool], "resultado")
+
+
+func test_target_runs_until_killed() -> void:
+	var game := create_game()
+	game.enemies.spawn_enabled = false
+	game.player.god_mode = true
+	game.weapons.weapons.clear()
+	game.missions.start(Mission.Kind.TARGET)
+	var target: Enemy = game.missions._target
+	var before := target.position
+	for i in 60:
+		game.step(FRAME, Vector2.ZERO)
+	check(target.position.distance_to(before) > 30.0, "se mueve")
+	check_near(game.missions.current.place.distance_to(target.position), 0.0, 5.0, "la flecha lo sigue")
+	target.take_damage(1e9)
+	game.step(FRAME, Vector2.ZERO)
+	check(game.missions.current == null, "muerto se cumple")
+	game.missions.start(Mission.Kind.TARGET)
+	target = game.missions._target
+	game.missions.current.time_left = 0.001
+	game.step(FRAME, Vector2.ZERO)
+	check(game.missions.current == null and target.errand == Vector2.INF, "si se escapa vuelve a ser uno más")
+
+
+func test_every_reward_does_something() -> void:
+	for reward: Mission.Reward in Mission.Reward.values():
+		var game := create_game()
+		game.enemies.spawn_enabled = false
+		var zombie := game.enemies.create(Enemy.Type.SLOW, game.player.position + Vector2(400, 0))
+		game.enemies.add_enemy(zombie)
+		game.player.health = 20.0
+		game.player.fuel = 20.0
+		var mission := Mission.new()
+		mission.reward = reward
+		check(not mission.reward_text().is_empty(), "texto")
+		game._on_mission_finished(mission, true)
+		var player := game.player
+		var did := {
+			Mission.Reward.XP: player.current_xp > 0, Mission.Reward.REPAIR: player.health == 20.0 + GameConfig.MISSION_REPAIR,
+			Mission.Reward.FUEL: player.fuel == 20.0 + GameConfig.MISSION_FUEL, Mission.Reward.DAMAGE: game.events.weapon_damage() == GameConfig.MISSION_DAMAGE,
+			Mission.Reward.RATE: game.events.weapon_rate() == GameConfig.MISSION_RATE, Mission.Reward.SHIELD: player.grace > 1.0,
+			Mission.Reward.FREEZE: zombie.is_chilled(), Mission.Reward.BOMBS: game.events._strikes.size() == GameConfig.MISSION_BOMBS,
+		}
+		check_equal(did.values().count(true), 1, "un solo premio: %d" % reward)
+		check(did[reward], "el premio %d llega" % reward)
+
+
 func test_goals_grow() -> void:
 	var player := create_player(Vector2(500, 500))
 	var manager := _create(player)
@@ -119,7 +178,7 @@ func test_mirror_only_counts_down() -> void:
 	manager.step(1.0)
 	check_equal(manager.current.progress, 0.0, "el invitado contó solo")
 	check_near(manager.current.time_left, 29.0, 0.001, "reloj")
-	manager.mirror_progress(4.0, 20.0)
+	manager.mirror_progress(4.0, 20.0, Vector2.ZERO)
 	check_equal(manager.current.progress, 4.0, "avance recibido")
 	manager.step(100.0)
 	check(manager.current != null, "el invitado la terminó solo")

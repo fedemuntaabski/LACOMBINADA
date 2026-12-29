@@ -1,6 +1,7 @@
 class_name InfectorBoss
 extends Boss
 ## El Infectador: nube tóxica, bombas que dejan pozas y explosión al morir. Furioso, tira varias y llama ayuda.
+## La segunda vez también rodea con un cerco de bombas; desde la tercera suelta esporas que persiguen.
 
 ## Tiró una bomba que va a caer ahí.
 signal bomb_thrown(center: Vector2)
@@ -25,6 +26,9 @@ var pools: Array[ToxicPool] = []
 var _cloud_timer := 0.0
 var _bomb_cooldown := 2.0
 var _help_cooldown := 0.0
+var _spore_cooldown := 3.0
+## Tandas de bombas que tiró.
+var _throws := 0
 var _fume_timer := 0.0
 var _time := 0.0
 var _dying := false
@@ -63,6 +67,11 @@ func step(delta: float, player_position: Vector2) -> void:
 	else:
 		if _bomb_cooldown <= 0.0 and distance < GameConfig.INFECTOR_BOMB_RANGE:
 			_throw_bombs(player_position)
+		if rank > 1:
+			_spore_cooldown -= delta
+			if _spore_cooldown <= 0.0:
+				_spore_cooldown = _pause(GameConfig.INFECTOR_SPORE_COOLDOWN)
+				set_blast(Blast.Kind.SPORE, position, GameConfig.INFECTOR_SPORE_FUSE)
 		if enraged:
 			_help_cooldown -= delta
 			if _help_cooldown <= 0.0:
@@ -97,13 +106,26 @@ func _update_cloud(delta: float) -> void:
 
 
 func _throw_bombs(target: Vector2) -> void:
+	_throws += 1
+	_bomb_cooldown = _pause(GameConfig.INFECTOR_BOMB_COOLDOWN)
+	if rank > 0 and _throws % GameConfig.INFECTOR_RING_EVERY == 0:
+		_throw_ring(target)
+		return
 	var count := GameConfig.INFECTOR_FURY_BOMBS if enraged else 1
 	var side := position.direction_to(target).orthogonal() * BOMB_SPREAD
 	for i in count:
 		var center := target + side * (i - (count - 1) / 2.0)
 		add_bomb(center)
 		bomb_thrown.emit(center)
-	_bomb_cooldown = GameConfig.INFECTOR_BOMB_COOLDOWN
+
+
+## Rodea la camioneta de pozas, con un solo hueco para salir.
+func _throw_ring(target: Vector2) -> void:
+	var start := randf() * TAU
+	for i in range(1, GameConfig.INFECTOR_RING_PLACES):
+		var center := target + Vector2.from_angle(start + i * TAU / GameConfig.INFECTOR_RING_PLACES) * GameConfig.INFECTOR_RING_RADIUS
+		add_bomb(center)
+		bomb_thrown.emit(center)
 
 
 func add_bomb(center: Vector2) -> void:
@@ -145,6 +167,9 @@ func _update_pools(delta: float) -> void:
 
 
 func draw_ground(item: CanvasItem) -> void:
+	super(item)
+	for blast in blasts:
+		_draw_spore(item, blast)
 	for pool in pools:
 		if pool.fuse > 0.0:
 			var progress := 1.0 - pool.fuse / GameConfig.INFECTOR_BOMB_FUSE
@@ -167,6 +192,14 @@ func draw_ground(item: CanvasItem) -> void:
 	item.draw_set_transform(Vector2.ZERO)
 
 
+## Bola de gas que late cada vez más rápido.
+func _draw_spore(item: CanvasItem, blast: Blast) -> void:
+	var beat := 0.5 + 0.5 * sin(blast.fuse * blast.fuse * -6.0)
+	DrawUtil.disc(item, blast.position, 30.0 + beat * 6.0, Color(GAS_COLOR, 0.35))
+	DrawUtil.disc(item, blast.position, 19.0 + beat * 4.0, Color(0.16, 0.28, 0.05))
+	DrawUtil.disc(item, blast.position - Vector2(4, 5), 10.0 + beat * 3.0, Color(0.6, 0.9, 0.3))
+
+
 func _draw() -> void:
 	if _dying:
 		# Se hincha, tiembla y se aclara hasta reventar
@@ -178,4 +211,5 @@ func _draw() -> void:
 		return
 	_draw_figure(FURY if enraged else Color.WHITE)
 	var top := figure.head
-	_draw_boss_bar(top - 14.0, top - 19.0, Color.from_rgba8(80, 180, 40), "☣ INFECTADOR ☣", Color.from_rgba8(100, 200, 50))
+	_draw_guard()
+	_draw_boss_bar(top - 14.0, top - 19.0, Color.from_rgba8(80, 180, 40), "☣ %s ☣" % title(), Color.from_rgba8(100, 200, 50))

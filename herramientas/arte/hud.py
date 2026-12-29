@@ -178,6 +178,24 @@ MEJORAS = (
     ("    kkkkkk    ", "  kkWWWWRRkk  ", " kWWWWWWWRRRk ", " kWWWWWWWRRRk ", "kWWWWWWWrRRRRk", "kWWWWWWrWWRRRk", "kWWWWkkrWWWRRk", "kWWWWkkWWWWRRk", " kkkkkkkkkkkk "),
     ("     gggg     ", "      LL      ", "   VVVVVVVV   ", "  VWVVVVVVVv  ", "  VWVVVVVVVv  ", "  VWVVYYVVVv  ", "  VVVYYYYVVv  ", "  VVVYYYYVVv  ", "  VVVVYYVVvv  ", "  VVVVVVVvvv  ", "   vvvvvvvv   "),
 )
+# Lo propio de cada vehículo, en el orden de UpgradeOption.Type a partir de VEHICLE_TOOLBOX, y la puesta a punto
+PROPIAS = (
+    # Camioneta: taller, torreta y cinta
+    ("  LL   LL     ", " LL     LL    ", " LG     GL    ", " LLG   GLL    ", "  GLLLLLG     ", "    GLG       ", "    LLG  RRR  ", "    LLG  R R  ", "    LLGRRRRRR ", "    LLGRRYRRr ", "     g RRRRRr "),
+    ("   LL  LL     ", "   GG  GG     ", "   GG  GG     ", "   GG  GG     ", "  kGGkkGGk    ", "  LLLLLLLL    ", " LGGGRRGGGg   ", " LGGGRRGGGg   ", "  gggggggg    ", "MMMMMMMMMMMM  ", "mmmmmmmmmmmm  "),
+    (" M M M M M M  ", " Y Y Y Y Y Y  ", " Y Y Y Y Y Y  ", "gGgGgGgGgGgGg ", " Y Y Y Y Y Yg ", " Y Y Y Y Y YGg", "           gGg", " M M M M M MGg", " Y Y Y Y Y Yg ", "gGgGgGgGgGgG  ", " Y Y Y Y Y Y  "),
+    # Auto: nitro y derrape
+    ("     gLLg     ", "      GG      ", "    BBBBBB    ", "   BWBBBBBB   ", "   BWBBBBBB   ", "   WWWWWWWW   ", "   WRWWRWWW   ", "   WRRWRWWW   ", "   WRWRRWWW   ", "   WWWWWWWW   ", "   BBBBBBBB   ", "    gggggg    "),
+    ("      RRR     ", "     RBBRR    ", "    RRRRRR    ", "    RRRRR     ", "   kRRBRk     ", " k   RR       ", " k  k      S  ", "  k  k   SS S ", "  k   k S  S  ", "   k   kk  SS ", "    kk   kk   ", "      kk      "),
+    # Moto: esquive y racha
+    ("   O      BB  ", "  OYO     BWB ", "   O  BB  BBB ", "      BWB     ", " LLL  BBB  BB ", "           BWB", "LLLLLLL    BBB", "              ", " LLLL    BB   ", "         BWB  ", "  LL     BBB  "),
+    ("           Y  ", "          YY  ", "      O  YYYY ", "     OO    Y  ", "  R OOOO   Y  ", " RR   O  YYY  ", "RRRR  O  YYY  ", "  R OOO  YYY  ", "RRR OOO  YYY  ", "RRR OOO  YYY  ", "RRR OOO  YYY  "),
+    # Blindado: coraza explosiva y topadora
+    (" Y    O    Y  ", "  O  OOO  O   ", "   gGGGGGg    ", "  gGLLLLLGg   ", " OGLWWLLLGGO  ", "OOGLWLLLLGGOO ", " OGLLLLLLGGO  ", "  gGLLLLGGg   ", "   gGGGGGg    ", "  O  OOO  O   ", " Y    O    Y  "),
+    ("LL            ", "LG      YYY   ", "LG     YBBY   ", "LG     YBBYYY ", "LGgggggYYYYYYO", "LG   YYYYYYYYO", "LGgggYYYYYYYYO", "LG    kkkkkk  ", "LG   kGkGkGkk ", "LL    kkkkkk  "),
+    # Puesta a punto
+    ("     VVVV     ", "     VWWV     ", "     VWWV     ", " VVVVVWWVVVVV ", " VWWWWWWWWWWV ", " VWWWWWWWWWWv ", " VVVVVWWVVVVv ", "     VWWv     ", "     VWWv     ", "     vvvv     "),
+)
 # En el orden de Weapon.Type
 ESPECIALES = (
     # Una por arma: rebote, nitrógeno, racimo, napalm, postas y bala explosiva
@@ -351,6 +369,7 @@ def main():
         "weapons": tira(ARMAS),
         "upgrades": tira(MEJORAS),
         "specials": tira(ESPECIALES),
+        "own": tira(PROPIAS),
         "evolutions": pegar([evolucion(filas) for filas in ARMAS]),
         "emotes": pegar(gestos()),
     }

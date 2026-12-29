@@ -1,6 +1,6 @@
 class_name LobbyScreen
 extends Screen
-## Jugar en equipo: buscar una partida, armar una sala privada o entrar a una, y la espera hasta que arranca.
+## Jugar en equipo: buscar una partida, armar una sala privada o entrar a una, y la espera hasta que todos dan listo.
 
 enum Choice { SEARCH, CREATE, JOIN }
 
@@ -14,11 +14,14 @@ const CARDS := Vector2(34, 206)
 const CHAT := Rect2(838, 206, 408, 292)
 const CHAT_ENTRY := Rect2(850, 452, 384, 34)
 const CHAT_WIDTH := 372.0
-const START_BUTTON := Rect2(660, 560, 300, 58)
-const COPY_BUTTON := Rect2(320, 560, 300, 58)
-## Mientras no se puede empezar, queda solo y en el medio.
-const LONE_COPY_BUTTON := Rect2(490, 560, 300, 58)
+## La cinta de abajo de cada ficha, que dice si ya dio listo.
+const READY_STRIP := 30.0
+const READY_BUTTON := Rect2(660, 580, 300, 62)
+## En una sala pública no hay invitación para copiar: queda solo y en el medio.
+const LONE_READY_BUTTON := Rect2(490, 580, 300, 62)
+const COPY_BUTTON := Rect2(320, 580, 300, 62)
 const COPIED_TIME := 2.0
+const READY_COLOR := Color(0.6, 0.86, 0.42)
 
 var session: CoopSession
 
@@ -59,7 +62,7 @@ func handle_key(key: Key) -> void:
 			KEY_ESCAPE:
 				session.leave()
 			KEY_ENTER, KEY_KP_ENTER:
-				_start()
+				session.toggle_ready()
 			KEY_C:
 				_copy()
 	elif _typing:
@@ -139,18 +142,8 @@ func _choose(index: int) -> void:
 			_typed = ""
 
 
-## En una sala privada, el anfitrión decide cuándo.
-func _can_start() -> bool:
-	return session.state == CoopSession.State.WAITING and session.is_host() and not session.code.is_empty() and session.crew.size() > 1
-
-
-func _copy_button() -> Rect2:
-	return COPY_BUTTON if _can_start() else LONE_COPY_BUTTON
-
-
-func _start() -> void:
-	if _can_start():
-		session.start()
+func _ready_button() -> Rect2:
+	return LONE_READY_BUTTON if session.code.is_empty() else READY_BUTTON
 
 
 func _copy() -> void:
@@ -172,10 +165,10 @@ func _gui_input(event: InputEvent) -> void:
 			var card := _card_rect(session.slot)
 			if card.has_point(event.position):
 				_switch_vehicle(-1 if event.position.x < card.get_center().x else 1)
-		if START_BUTTON.has_point(event.position):
-			_start()
-		if _copy_button().has_point(event.position) and session.state == CoopSession.State.WAITING:
-			_copy()
+			elif _ready_button().has_point(event.position):
+				session.toggle_ready()
+			elif COPY_BUTTON.has_point(event.position):
+				_copy()
 		elif _choice_at(event.position) >= 0:
 			_choose(_choice_at(event.position))
 		queue_redraw()
@@ -239,28 +232,29 @@ func _draw_message(message: String, detail: String) -> void:
 
 
 func _draw_room() -> void:
-	if session.code.is_empty():
-		_centered(Fonts.plate, 180.0, _wait_text(), 28, GameHUD.AMBER)
+	if session.countdown >= 0.0:
+		_centered(Fonts.plate, 182.0, "EMPIEZA EN %d" % ceili(session.countdown), 40, READY_COLOR)
+	elif session.code.is_empty():
+		_centered(Fonts.plate, 180.0, "SALA DE ESPERA", 34, GameHUD.AMBER)
 	else:
 		_centered(Fonts.plate, 180.0, "CÓDIGO DE LA SALA:  " + session.code, 34, GameHUD.AMBER)
 	for i in CoopSession.MAX_CREW:
 		_draw_card(i, _card_rect(i))
 	_draw_chat()
+	_centered(Fonts.plate, 562.0, _wait_text(), 20, TEXT)
+	var is_ready := session.is_ready(session.slot)
+	DrawUtil.button(self, _ready_button(), "SACAR EL LISTO" if is_ready else "¡LISTO!", not is_ready, 22 if is_ready else 32)
 	if not session.code.is_empty():
-		DrawUtil.button(self, _copy_button(), "¡COPIADA!" if _copied > 0.0 else "COPIAR INVITACIÓN", _copied > 0.0, 22)
-		if _can_start():
-			DrawUtil.button(self, START_BUTTON, "EMPEZAR", true, 26)
-		else:
-			_centered(Fonts.regular, 538.0, "Pasales el código o la invitación a tus amigos", 18, TEXT)
+		DrawUtil.button(self, COPY_BUTTON, "¡COPIADA!" if _copied > 0.0 else "COPIAR INVITACIÓN", _copied > 0.0, 22)
 	_draw_cancel_hint()
 
 
 func _wait_text() -> String:
 	if session.countdown >= 0.0:
-		return "EMPIEZA EN %d" % ceili(session.countdown)
-	if session.is_host():
-		return "ESPERANDO QUE SE SUME ALGUIEN…"
-	return "EL ANFITRIÓN YA EMPIEZA…"
+		return "ESTÁN TODOS LISTOS"
+	if session.crew.size() < 2:
+		return "ESPERANDO QUE SE SUME ALGUIEN…" if session.code.is_empty() else "PASALES EL CÓDIGO O LA INVITACIÓN A TUS AMIGOS"
+	return "FALTA QUE DEN LISTO:  " + session.waiting_for()
 
 
 func _card_rect(index: int) -> Rect2:
@@ -282,6 +276,18 @@ func _draw_card(index: int, area: Rect2) -> void:
 		for side: float in [-1.0, 1.0]:
 			var tip := Vector2(area.get_center().x + side * 78.0, area.position.y + 82.0)
 			draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-side * 14.0, -13), tip + Vector2(-side * 14.0, 13)]), GameHUD.AMBER)
+	_draw_ready_strip(Rect2(area.position.x + 6.0, area.end.y, area.size.x - 12.0, READY_STRIP), session.is_ready(index))
+
+
+func _draw_ready_strip(area: Rect2, is_ready: bool) -> void:
+	DrawUtil.rect(self, area, GameHUD.GREEN.darkened(0.35) if is_ready else Color(0.07, 0.07, 0.07, 0.85))
+	var center := area.get_center()
+	if not is_ready:
+		DrawUtil.text_centered(self, Fonts.plate, center.x, center.y + 7.0, "TODAVÍA NO", 17, MUTED_TEXT)
+		return
+	DrawUtil.text_centered(self, Fonts.plate, center.x + 14.0, center.y + 9.0, "LISTO", 23, Color.WHITE)
+	var tick := center - Vector2(36, 0)
+	draw_polyline(PackedVector2Array([tick + Vector2(-8, 0), tick + Vector2(-2, 7), tick + Vector2(9, -8)]), Color.WHITE, 4.0)
 
 
 func _draw_chat() -> void:

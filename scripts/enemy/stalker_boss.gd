@@ -1,6 +1,7 @@
 class_name StalkerBoss
 extends Boss
 ## El Acechador: marca dónde va a caer y salta encima, y cada tanto aúlla para llamar saltadores. Furioso, encadena saltos.
+## La segunda vez deja zarpazos que revientan alrededor; desde la tercera saltan con él unas sombras, una atrás de la otra.
 
 enum State { WALKING, AIMING, LEAPING, HOWLING, TIRED }
 
@@ -10,6 +11,9 @@ const HOWL_TIME := 0.9
 ## Cuánto se achica la sombra en lo más alto del salto.
 const SHADOW_FADE := 0.55
 const TIRED_COLOR := Color(0.74, 0.74, 0.82)
+const SHADOW_COLOR := Color(0.72, 0.4, 1.0, 0.72)
+## Desde qué altura cae una sombra.
+const SHADOW_HEIGHT := 240.0
 
 var state := State.WALKING
 ## Dónde va a caer.
@@ -73,12 +77,14 @@ func is_warning() -> bool:
 
 
 func write_state(packet: Packet) -> void:
+	super(packet)
 	packet.add_byte(state)
 	packet.add_ratio(maxf(0.0, _state_timer) / 2.0)
 	packet.add_point(landing)
 
 
 func read_state(packet: Packet) -> void:
+	super(packet)
 	var next := mini(packet.read_byte(), State.TIRED) as State
 	var time_left := packet.read_ratio() * 2.0
 	var target := packet.read_point()
@@ -109,11 +115,13 @@ func _facing(way: Vector2) -> Vector2:
 func _walk(delta: float, player_position: Vector2) -> void:
 	var distance := position.distance_to(player_position)
 	if _leap_cooldown <= 0.0 and distance < GameConfig.STALKER_LEAP_RANGE:
-		_leaps_left = GameConfig.STALKER_FURY_LEAPS if enraged else 1
+		_leaps_left = GameConfig.STALKER_FURY_LEAPS if enraged else GameConfig.STALKER_RANK_LEAPS if rank > 0 else 1
 		_aim_at(player_position)
 		_enter(State.AIMING, GameConfig.STALKER_AIM_TIME)
+		if rank > 1:
+			_send_shadows(player_position)
 	elif _howl_cooldown <= 0.0:
-		_howl_cooldown = GameConfig.STALKER_HOWL_COOLDOWN
+		_howl_cooldown = _pause(GameConfig.STALKER_HOWL_COOLDOWN)
 		_enter(State.HOWLING, HOWL_TIME)
 		_roar()
 	else:
@@ -142,8 +150,28 @@ func _land() -> void:
 	if _leaps_left > 0:
 		_enter(State.AIMING, GameConfig.STALKER_AIM_TIME * GameConfig.STALKER_FURY_AIM)
 		return
-	_leap_cooldown = GameConfig.STALKER_LEAP_COOLDOWN
+	if rank > 0:
+		_claw()
+	_leap_cooldown = _pause(GameConfig.STALKER_LEAP_COOLDOWN)
 	_enter(State.TIRED, GameConfig.STALKER_TIRED_TIME)
+
+
+## Marca zarpazos en cruz, el primero hacia la camioneta más cercana: no alcanza con esquivar justo.
+func _claw() -> void:
+	var player := Player.closest(prey, landing)
+	var start := landing.angle_to_point(player.position) if player != null else 0.0
+	for i in GameConfig.STALKER_CLAW_COUNT:
+		var way := Vector2.from_angle(start + i * TAU / GameConfig.STALKER_CLAW_COUNT)
+		set_blast(Blast.Kind.CLAW, landing + way * GameConfig.STALKER_CLAW_REACH, GameConfig.STALKER_CLAW_FUSE)
+
+
+## Caen después que él, de a una, alrededor de donde estaba la camioneta.
+func _send_shadows(target: Vector2) -> void:
+	var start := position.angle_to_point(target)
+	for i in GameConfig.STALKER_SHADOW_COUNT:
+		var way := Vector2.from_angle(start + (i + 0.5) * TAU / GameConfig.STALKER_SHADOW_COUNT)
+		set_blast(Blast.Kind.SHADOW, clamped_to_world(target + way * GameConfig.STALKER_SHADOW_REACH),
+				GameConfig.STALKER_AIM_TIME + GameConfig.STALKER_LEAP_TIME + (i + 1) * GameConfig.STALKER_SHADOW_GAP)
 
 
 func _touch_down() -> void:
@@ -168,6 +196,11 @@ func _progress() -> float:
 
 
 func draw_ground(item: CanvasItem) -> void:
+	super(item)
+	for blast in blasts:
+		if blast.kind == Blast.Kind.SHADOW and blast.fuse < GameConfig.STALKER_LEAP_TIME:
+			var height := blast.fuse / GameConfig.STALKER_LEAP_TIME * SHADOW_HEIGHT
+			figure.draw(item, _direction, _frame, blast.position - Vector2(0, height), SHADOW_COLOR)
 	if is_warning():
 		var total := GameConfig.STALKER_AIM_TIME + GameConfig.STALKER_LEAP_TIME
 		var left := _state_timer + (GameConfig.STALKER_LEAP_TIME if state == State.AIMING else 0.0)
@@ -191,5 +224,6 @@ func _draw() -> void:
 	else:
 		_draw_figure(color)
 	var top := maxf(figure.head - 14.0, 18.0 - position.y)
-	_draw_boss_bar(top, top - 5.0, Color.from_rgba8(150, 60, 190), "⚔ ACECHADOR ⚔", Color.from_rgba8(205, 150, 255))
+	_draw_guard()
+	_draw_boss_bar(top, top - 5.0, Color.from_rgba8(150, 60, 190), "⚔ %s ⚔" % title(), Color.from_rgba8(205, 150, 255))
 	draw_set_transform(Vector2.ZERO)

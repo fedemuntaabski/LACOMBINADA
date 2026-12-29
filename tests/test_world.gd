@@ -98,10 +98,14 @@ func test_vehicles_are_different_and_fit() -> void:
 		player.vehicle = vehicle
 		check_equal(player.health, vehicle.health, "%s: sale con el blindaje entero" % vehicle.name)
 		check_equal(player.specials.size(), int(vehicle.special != Vehicle.NO_SPECIAL), "%s: su especial" % vehicle.name)
+		check(not vehicle.own.is_empty(), "%s: tiene alguna mejora propia" % vehicle.name)
+		for type in vehicle.own:
+			check(type in UpgradeOption.OWN_SPECIALS, "%s: con su tarjeta" % vehicle.name)
+			check_equal(Vehicle.owner_of(type), vehicle, "%s: y de nadie más" % vehicle.name)
 	check_equal(weapons.size(), Vehicle.ALL.size(), "cada uno sale con otra arma")
 
 
-func test_station_is_built_then_fills_and_rests() -> void:
+func test_station_is_built_then_breaks_when_empty() -> void:
 	var station := FuelStation.new(CENTER)
 	add_child(station)
 	var player := create_player(CENTER)
@@ -113,17 +117,48 @@ func test_station_is_built_then_fills_and_rests() -> void:
 	player.position = CENTER
 	for i in ceili(GameConfig.STATION_BUILD_TIME * 60.0) + 1:
 		station.step(FRAME, [player])
-	check(station.is_ready(), "se armó")
+	check(station.is_built() and not station.is_spent(), "se armó")
 	for i in ceili(GameConfig.STATION_FUEL / GameConfig.STATION_FLOW * 60.0) + 2:
 		station.step(FRAME, [player])
 	check_near(player.fuel, minf(GameConfig.STATION_FUEL, player.max_fuel), 0.5, "lo que cargó")
-	check(station.resting, "queda vacío")
-	player.fuel = 0.0
-	station.step(FRAME, [player])
-	check_equal(player.fuel, 0.0, "vacío no carga")
-	for i in ceili(GameConfig.STATION_COOLDOWN * 60.0) + 2:
+	check(station.is_spent(), "queda vacío")
+
+
+func test_station_breaks_when_left() -> void:
+	var station := FuelStation.new(CENTER)
+	add_child(station)
+	var player := create_player(CENTER)
+	station.built = 1.0
+	for i in 600:
 		station.step(FRAME, [])
-	check(station.is_ready(), "vuelve a andar")
+	check(not station.is_spent(), "sin usar no se rompe")
+	player.fuel = 50.0
+	station.step(FRAME, [player])
+	check(not station.is_spent(), "mientras carga sigue ahí")
+	for i in ceili(GameConfig.STATION_LEFT_TIME * 60.0) + 1:
+		station.step(FRAME, [])
+	check(station.is_spent(), "lo dejaron a medias")
+
+
+func test_used_station_moves_somewhere_else() -> void:
+	var loot := LootManager.new()
+	add_child(loot)
+	var player := create_player(CENTER)
+	loot.players.append(player)
+	check_equal(loot.stations.size(), 1, "uno solo")
+	var broken := [0]
+	loot.station_broken.connect(func(_center: Vector2) -> void: broken[0] += 1)
+	var old := loot.stations[0].position
+	player.position = old
+	player.fuel = 0.0
+	for i in ceili((GameConfig.STATION_BUILD_TIME + GameConfig.STATION_FUEL / GameConfig.STATION_FLOW + 1.0) * 60.0):
+		loot.step(FRAME)
+	check_equal(broken[0], 1, "se rompió")
+	check(loot.stations.is_empty() and loot.best_station(old) == null, "no queda ninguno")
+	for i in ceili(GameConfig.STATION_RESPAWN_TIME * 60.0) + 1:
+		loot.step(FRAME)
+	check_equal(loot.stations.size(), 1, "aparece otro")
+	check(loot.stations.size() == 1 and loot.stations[0].position.distance_to(old) > 300.0, "en otro lado")
 
 
 func test_stations_fit_in_every_arena() -> void:
@@ -131,7 +166,7 @@ func test_stations_fit_in_every_arena() -> void:
 		Arena.fit(crew)
 		var loot := LootManager.new()
 		add_child(loot)
-		check_equal(loot.stations.size(), GameConfig.STATION_COUNT + (crew - 1) * GameConfig.STATION_PER_TRUCK, "cuántos hay")
+		check_equal(loot.stations.size(), LootManager.station_count(), "cuántos hay")
 		for station in loot.stations:
 			check(Rect2(Vector2.ZERO, Arena.size).grow(-60.0).has_point(station.position), "adentro del mapa")
 	Arena.fit(1)

@@ -45,6 +45,7 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.waiting = true
 	game.loot.mirrored = true
 	game.missions.mirrored = true
+	game.events.mirrored = true
 	game.loot.clear_stations()
 	game.loot.scrap.clear()
 	session.send(CoopSession.HOST, true, _message(CoopSession.Message.READY))
@@ -136,9 +137,15 @@ func _read_event(packet: Packet) -> void:
 		Event.VOLLEY:
 			var center := packet.read_point()
 			var angle := packet.read_angle()
-			var is_ring := packet.read_byte() == 1
+			var pattern := mini(packet.read_byte(), ScrapperBoss.Pattern.SPIRAL) as ScrapperBoss.Pattern
 			if game.enemies.boss is ScrapperBoss and not packet.broken:
-				game.enemies.boss.add_volley(center, angle, is_ring)
+				game.enemies.boss.add_volley(center, angle, pattern)
+		Event.BLAST:
+			var kind := mini(packet.read_byte(), Boss.Blast.Kind.SPORE) as Boss.Blast.Kind
+			var center := packet.read_point()
+			var fuse := packet.read_ratio() * Boss.MAX_FUSE
+			if game.enemies.boss != null and not packet.broken:
+				game.enemies.boss.add_blast(kind, center, fuse)
 		Event.CHOOSE:
 			game.open_choice(packet.read_short())
 		Event.PICKED:
@@ -153,6 +160,8 @@ func _read_event(packet: Packet) -> void:
 		Event.OVER:
 			for truck in game.trucks:
 				truck.player.alive = false
+		Event.WON:
+			game.is_won = true
 		Event.LEAPT:
 			var leaper := _enemies[packet.read_byte()]
 			var target := packet.read_point()
@@ -168,6 +177,20 @@ func _read_event(packet: Packet) -> void:
 				game.missions.mirror_start(kind, goal, place, seconds, reward)
 		Event.MISSION_FINISHED:
 			game.missions.mirror_finish(packet.read_byte() == 1)
+		Event.EVENT_STARTED:
+			var kind := mini(packet.read_byte(), EventManager.Kind.size() - 1) as EventManager.Kind
+			game.events.begin(kind, packet.read_point())
+		Event.NIGHT:
+			var boon := packet.read_byte()
+			var bane := packet.read_byte()
+			game.events.set_night(boon if boon < EventManager.Boon.size() else EventManager.NONE, bane if bane < EventManager.Bane.size() else EventManager.NONE)
+		Event.STRIKE:
+			var kind := mini(packet.read_byte(), EventManager.Strike.size() - 1) as EventManager.Strike
+			var place := packet.read_point()
+			# Lo que tardó en llegar ya pasó
+			var delay := packet.read_short() / 1000.0 - session.link.delay(CoopSession.HOST)
+			if not packet.broken:
+				game.events.warn(kind, place, delay)
 		_:
 			packet.broken = true
 
@@ -217,8 +240,9 @@ func _read_board(packet: Packet) -> void:
 			game.loot.stations[i].unpack(state)
 	var progress := packet.read_short() / 10.0
 	var time_left := packet.read_short() / 10.0
+	var place := packet.read_point()
 	if not packet.broken:
-		game.missions.mirror_progress(progress, time_left)
+		game.missions.mirror_progress(progress, time_left, place)
 
 
 ## El grupo viene completo: el que falta es porque se murió.
@@ -260,10 +284,15 @@ func _read_truck(packet: Packet) -> void:
 	if alive and not player.alive:
 		game.raise_truck(truck)
 	player.alive = alive
+	if health < player.health - 0.05:
+		player.unhurt_time = 0.0
 	player.health = health
 	player.fuel = fuel * player.max_fuel
 	player.repair = repair
-	player.grace = 0.2 if header & TruckFlag.GRACE else 0.0
+	if header & TruckFlag.GRACE:
+		player.protect(0.2)
+	if (header & TruckFlag.REACTION != 0) != (player.reactions % 2 == 1):
+		player.reactions += 1
 	var shield := header & TruckFlag.SHIELD != 0
 	if shield != player.shield_ready:
 		player.shield_ready = shield
@@ -280,15 +309,17 @@ func _read_enemy(packet: Packet, id: int) -> void:
 	var header := packet.read_byte()
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
-	var type := mini(header & 15, Enemy.Type.size() - 1) as Enemy.Type
+	var code := mini(header & 15, Enemy.Type.size() + Enemy.ELITES.size() - 1)
+	var is_elite := code >= Enemy.Type.size()
+	var type := Enemy.ELITES[code - Enemy.Type.size()] if is_elite else code as Enemy.Type
 	if packet.broken or id == 0:
 		return
 	var enemy := _enemies[id]
-	if enemy != null and enemy.type != type:
+	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite):
 		_remove(id)
 		enemy = null
 	if enemy == null:
-		enemy = _create(id, type, point)
+		enemy = _create(id, type, is_elite, point)
 	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
 	if elapsed > 0.0 and elapsed < 1.0:
 		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(MAX_SPEED)
@@ -308,12 +339,14 @@ func _read_enemy(packet: Packet, id: int) -> void:
 			enemy.mirror_death()
 	if enemy is Boss and not enemy.enraged and ratio <= GameConfig.BOSS_FURY_HEALTH:
 		enemy.mirror_fury()
-	if enemy is Boss:
+	if enemy is Boss or enemy is ArmoredZombie:
 		enemy.read_state(packet)
 
 
-func _create(id: int, type: Enemy.Type, point: Vector2) -> Enemy:
+func _create(id: int, type: Enemy.Type, is_elite: bool, point: Vector2) -> Enemy:
 	var enemy: Enemy = Boss.of_type(type, point) if type in Boss.FIRST_WAVES else game.enemies.create(type, point)
+	if is_elite:
+		enemy.promote()
 	enemy.mirrored = true
 	enemy.net_id = id
 	enemy.position = point

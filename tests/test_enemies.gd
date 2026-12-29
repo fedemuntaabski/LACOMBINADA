@@ -234,7 +234,7 @@ func test_scrapper_throws_and_loses_its_plates() -> void:
 	check_near(before - boss.health, 100.0, 0.01, "sin chapas pega entero")
 	var player := create_player(boss.position + Vector2(400, 0))
 	boss.players = [player]
-	boss.add_volley(boss.position, 0.0, false)
+	boss.add_volley(boss.position, 0.0, ScrapperBoss.Pattern.FAN)
 	check_equal(boss.shots.size(), GameConfig.SCRAPPER_FAN_SHOTS, "pedazos")
 	for i in 150:
 		boss._update_shots(FRAME)
@@ -247,7 +247,98 @@ func test_bosses_come_back_stronger() -> void:
 	check_equal(Boss.type_for_wave(again), Enemy.Type.BOSS_BRUISER, "vuelve el Aplastador")
 	var boss := Boss.create(again, CENTER)
 	add_child(boss)
-	check_near(boss.max_health, GameConfig.BRUISER_BOSS_HEALTH * GameConfig.BOSS_REPEAT_HEALTH, 0.01, "vida al volver")
+	check_near(boss.max_health, GameConfig.BRUISER_BOSS_HEALTH * GameConfig.BOSS_REPEAT_HEALTH * GameConfig.BOSS_RANK_HEALTH, 0.01, "vida al volver")
+	check_equal(boss.rank, 1, "rango")
+	check(boss.title().ends_with(" II"), "el nombre cuenta las veces: " + boss.title())
+	boss.take_damage(boss.max_health * 10.0)
+	check(boss.alive and boss.enraged and boss.is_guarded(), "un golpe enorme no se saltea la furia")
+	var health := boss.health
+	boss.take_damage(500.0)
+	check_equal(boss.health, health, "recién enfurecido no recibe daño")
+	for i in int(GameConfig.BOSS_FURY_GUARD / FRAME) + 2:
+		boss.step(FRAME, boss.position + Vector2(300, 0))
+	boss.take_damage(500.0)
+	check(boss.health < health, "después sí")
+
+
+func test_boss_grows_with_a_strong_player() -> void:
+	for wave: int in Boss.FIRST_WAVES.values():
+		check_equal(Boss.level_factor(wave, wave + 5), 1.0, "a nivel normal queda igual")
+	check(Boss.level_factor(5, 30) > 1.5, "pasado de nivel aguanta más")
+	check_equal(Boss.level_factor(5, 900), GameConfig.BOSS_LEVEL_HEALTH_MAX, "hasta un tope")
+	var strong := Boss.create(5, CENTER, 1.0, 30)
+	var usual := Boss.create(5, CENTER)
+	add_child(strong)
+	add_child(usual)
+	check(strong.max_health > usual.max_health, "más vida")
+	check_near(strong.xp_multiplier, usual.xp_multiplier, 0.001, "sin dar más experiencia")
+
+
+## Lo que marca en el piso solo pega ahí: el anillo no alcanza al que se quedó adentro.
+func test_boss_blasts_hit_only_where_they_warn() -> void:
+	for kind: int in Boss.Blast.Kind.values():
+		var boss := BruiserBoss.new(CENTER + Vector2(0, 900))
+		add_child(boss)
+		boss.add_blast(kind as Boss.Blast.Kind, CENTER, 0.5)
+		var blast := boss.blasts[0]
+		var middle := create_player(CENTER + Vector2((blast.inner + blast.radius) / 2.0, 0))
+		var outside := create_player(CENTER + Vector2(blast.radius + 5.0, 0))
+		var inside := create_player(CENTER)
+		boss.players = [middle, outside, inside]
+		boss._step_base(0.4)
+		check_equal(middle.health, middle.max_health, "todavía avisa")
+		boss._step_base(0.2)
+		check(middle.health < middle.max_health, "revienta")
+		check_equal(outside.health, outside.max_health, "afuera no pega")
+		check_equal(inside.health == inside.max_health, blast.inner > 0.0, "adentro del anillo no pega")
+		check(boss.blasts.is_empty(), "una sola vez")
+
+
+## Cuando vuelven traen ataques que la primera vez no tenían.
+func test_boss_ranks_bring_new_attacks() -> void:
+	var player := create_player(CENTER)
+	player.god_mode = true
+	for first: int in Boss.FIRST_WAVES.values():
+		var seen: Array[int] = [0, 0, 0]
+		for visit in 3:
+			var boss := Boss.create(first + visit * GameConfig.BOSS_REPEAT_WAVES, CENTER + Vector2(480, 0))
+			add_child(boss)
+			boss.players = [player]
+			var tricks := {}
+			boss.blast_set.connect(func(kind: int, _center: Vector2, _fuse: float) -> void: tricks[kind] = true)
+			if boss is ScrapperBoss:
+				boss.volley_thrown.connect(func(_center: Vector2, _angle: float, pattern: int) -> void: tricks["tanda %d" % pattern] = true)
+			var pools := 0
+			for i in 2400:
+				boss.step(FRAME, player.position)
+				if boss is InfectorBoss:
+					pools = maxi(pools, boss.pools.size())
+				elif boss is ScrapperBoss and i == 1200:
+					boss.take_damage(boss.max_health)
+				elif boss is ScrapperBoss and i > 1400 and i % 60 == 0 and boss._plates == 0 and not boss._has_covered:
+					boss.take_damage(boss.max_health * 0.1)
+			if boss is ScrapperBoss and boss._has_covered:
+				tricks["chapas"] = true
+			seen[visit] = tricks.size() + int(boss is InfectorBoss and pools > 4)
+		check(seen[0] < seen[1] and seen[1] < seen[2], "oleada %d: cada vuelta suma ataques %s" % [first, seen])
+
+
+## Las chapas nuevas aguantan los golpes por él, y rotas no vuelven.
+func test_scrapper_covers_itself_once() -> void:
+	var boss: ScrapperBoss = Boss.create(GameConfig.SCRAPPER_BOSS_WAVE + 2 * GameConfig.BOSS_REPEAT_WAVES, CENTER)
+	add_child(boss)
+	boss.take_damage(1e9)
+	boss._guard = 0.0
+	boss.take_damage(boss.health - boss.max_health * GameConfig.SCRAPPER_PLATES_HEALTH + 1.0)
+	check_equal(boss._plates, ScrapperBoss.PLATES, "se cubre")
+	var health := boss.health
+	boss.take_damage(boss.max_health * GameConfig.SCRAPPER_PLATES_AMOUNT * 0.5)
+	check_equal(boss.health, health, "las chapas aguantan por él")
+	check_equal(boss._plates, ScrapperBoss.PLATES / 2, "y se van cayendo")
+	boss.take_damage(boss.max_health * GameConfig.SCRAPPER_PLATES_AMOUNT)
+	check_equal(boss._plates, 0, "se rompen")
+	boss.take_damage(100.0)
+	check_near(health - boss.health, 100.0, 0.01, "y no vuelven")
 
 
 func test_boss_gets_furious_once_and_calls_help() -> void:
@@ -336,24 +427,95 @@ func test_mirrored_leap_does_not_hurt() -> void:
 	check_equal(hits[0], 0, "golpes del reflejo")
 
 
-func test_armor_reduces_each_hit_until_it_breaks() -> void:
+func test_shield_stops_what_comes_from_the_front() -> void:
 	var zombie := ArmoredZombie.new(CENTER)
 	add_child(zombie)
-	zombie.take_damage(50.0)
-	check_near(zombie.max_health - zombie.health, 50.0 - GameConfig.ARMORED_ARMOR, 0.01, "golpe pesado")
-	var before := zombie.health
-	zombie.take_damage(1.0)
-	check_near(before - zombie.health, GameConfig.ARMORED_MIN_DAMAGE_PART, 0.01, "golpe chico")
+	zombie.step(FRAME, zombie.position + Vector2(300, 0))
+	check(not zombie.hit_from(20.0, Vector2.LEFT), "de frente no pasa")
+	check_equal(zombie.health, zombie.max_health, "vida después del golpe de frente")
+	check_near(zombie.max_shield - zombie.shield, 20.0, 0.01, "desgaste del escudo")
 	var place := zombie.position
 	zombie.push(Vector2(50, 0))
-	check_equal(zombie.position, place, "lugar con la coraza puesta")
-	zombie.take_damage(zombie.health - zombie.max_health * GameConfig.ARMORED_BREAK_HEALTH + GameConfig.ARMORED_ARMOR + 1.0)
-	check(not zombie.has_armor and zombie.alive, "la coraza se rompe")
-	before = zombie.health
-	zombie.take_damage(5.0)
-	check_near(before - zombie.health, 5.0, 0.01, "golpe sin coraza")
-	zombie.push(Vector2(50, 0))
-	check(zombie.position != place, "sin coraza lo empujan")
+	check_equal(zombie.position, place, "lugar con el escudo puesto")
+	var shield := zombie.shield
+	for way: Vector2 in [Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var before := zombie.health
+		check(zombie.hit_from(5.0, way), "de costado y de atrás pasa")
+		check_near(before - zombie.health, 5.0, 0.01, "golpe en el cuerpo")
+	check_equal(zombie.shield, shield, "escudo después de los golpes al cuerpo")
+	var body := zombie.health
+	zombie.take_damage(10.0)
+	check_near(shield - zombie.shield, 10.0 * GameConfig.ARMORED_SHIELD_SPLASH, 0.01, "lo que frena de una explosión")
+	check_near(body - zombie.health, 10.0 * (1.0 - GameConfig.ARMORED_SHIELD_SPLASH), 0.01, "lo que pasa de una explosión")
+	body = zombie.health
+	check(zombie.hit_from(10.0, Vector2.LEFT, true) and zombie.health < body, "el francotirador lo atraviesa")
+
+
+func test_broken_shield_stuns_and_then_enrages() -> void:
+	var zombie := ArmoredZombie.new(CENTER)
+	add_child(zombie)
+	var player_position := zombie.position + Vector2(400, 0)
+	zombie.step(FRAME, player_position)
+	var calm_speed := zombie.speed
+	zombie.hit_from(zombie.shield + 1.0, Vector2.LEFT)
+	check(not zombie.has_shield() and zombie.is_stunned() and zombie.alive, "se rompe y queda aturdido")
+	check_equal(zombie.health, zombie.max_health, "lo que sobra del golpe no pasa")
+	var place := zombie.position
+	zombie.step(FRAME, player_position)
+	check_equal(zombie.position, place, "lugar mientras está aturdido")
+	for i in int(GameConfig.ARMORED_STUN_TIME * 60) + 2:
+		zombie.step(FRAME, player_position)
+	check(not zombie.is_stunned() and zombie.position.x > place.x, "vuelve a la carga")
+	check_near(zombie.speed, calm_speed * GameConfig.ARMORED_FURY_SPEED, 0.01, "velocidad furioso")
+	check(zombie.hit_from(5.0, Vector2.LEFT), "sin escudo entra de frente")
+
+
+func test_shield_turns_slowly_and_grows_with_the_waves() -> void:
+	var zombie := ArmoredZombie.new(CENTER)
+	add_child(zombie)
+	zombie.step(FRAME, zombie.position + Vector2(300, 0))
+	for i in 60:
+		zombie.step(FRAME, zombie.position + Vector2(-300, 0))
+	check_near(absf(zombie.facing), GameConfig.ARMORED_TURN_SPEED, 0.05, "giro en un segundo")
+	var manager := create_manager()
+	var last := 0.0
+	var levels: Array[int] = []
+	for wave: int in [GameConfig.ARMORED_MIN_WAVE, GameConfig.ARMORED_SHIELD_UPGRADE_WAVE,
+			GameConfig.ARMORED_SHIELD_UPGRADE_WAVE + GameConfig.ARMORED_SHIELD_UPGRADE_EVERY]:
+		manager.current_wave = wave
+		var armored: ArmoredZombie = manager.create(Enemy.Type.ARMORED, CENTER)
+		check(armored.max_shield / armored.max_health > last, "el escudo crece más que la vida")
+		last = armored.max_shield / armored.max_health
+		levels.append(armored.shield_level)
+		armored.free()
+	check_equal(levels, [0, 1, 2] as Array[int], "escudos")
+
+
+func test_witch_spell_ends_when_she_dies() -> void:
+	var manager := create_manager()
+	var witch := BufferZombie.new(CENTER)
+	var ally := FastZombie.new(CENTER + Vector2(40, 0))
+	manager.add_enemy(witch)
+	manager.add_enemy(ally)
+	var speed := ally.speed
+	for i in int(GameConfig.BUFFER_AURA_PULSE_RATE * 60) + 2:
+		manager.step(FRAME, CENTER)
+	check(ally.is_buffed() and ally.tint == Enemy.BUFFED_COLOR, "se ve hechizado")
+	witch.take_damage(9999.0)
+	check(not ally.is_buffed() and ally.tint == Color.WHITE, "se le corta en el acto")
+	check_near(ally.speed, speed, 0.001, "velocidad normal")
+
+
+func test_first_witch_is_announced_once() -> void:
+	var manager := create_manager()
+	var count := [0]
+	manager.witch_seen.connect(func() -> void: count[0] += 1)
+	Enemy.view = Rect2(Vector2.ZERO, Arena.size)
+	for i in 2:
+		manager.add_enemy(BufferZombie.new(CENTER))
+		for j in 20:
+			manager.step(FRAME, CENTER)
+	check_equal(count[0], 1, "avisos")
 
 
 func test_cold_and_fire_wear_off() -> void:
@@ -367,15 +529,90 @@ func test_cold_and_fire_wear_off() -> void:
 		zombie.update_buff(FRAME)
 	check_near(zombie.speed, speed, 0.01, "velocidad normal")
 	check_near(zombie.max_health - zombie.health, 20.0, 3.1, "quemadura")
-	check(not zombie.timers_running and zombie.modulate == Color.WHITE, "vuelve a la normalidad")
+	check(not zombie.timers_running and zombie.tint == Color.WHITE, "vuelve a la normalidad")
 
 
 func test_zombies_appear_out_of_sight() -> void:
 	var game := create_game()
+	game.enemies._random.seed = 3
 	for center: Vector2 in [Vector2(100, 100), CENTER, Vector2(1700, 900)]:
 		game.player.position = center
 		game._update_camera()
 		var screen := Rect2(game.camera_offset, Game.VIEW_SIZE)
-		for i in 60:
+		for i in 3000:
 			check(not screen.has_point(game.enemies._random_edge_point()), "aparece fuera de la pantalla")
 	Enemy.view = Rect2(0, 0, GameConfig.WORLD_WIDTH, GameConfig.WORLD_HEIGHT)
+
+
+func test_elites_are_bigger_and_pay_more() -> void:
+	check(Enemy.Type.size() + Enemy.ELITES.size() <= 16, "los tipos entran en cuatro bits")
+	check_equal(EnemyManager.elite_count(GameConfig.ELITE_MIN_WAVE - 1), 0, "al principio no hay")
+	check_equal(EnemyManager.elite_count(GameConfig.ELITE_MIN_WAVE), 1, "el primero")
+	check_equal(EnemyManager.elite_count(GameConfig.BRUISER_BOSS_WAVE + 10), 0, "con un jefe no salen")
+	var game := create_game()
+	game.enemies.spawn_enabled = false
+	game.enemies.current_wave = GameConfig.ELITE_MIN_WAVE
+	game.player.god_mode = true
+	game.weapons.weapons.clear()
+	for type in Enemy.ELITES:
+		var common := game.enemies.create(type, CENTER)
+		var elite := game.enemies.create_elite(type, CENTER)
+		check(elite.size > common.size and elite.max_health > common.max_health * 3.0 and elite.damage > common.damage, "%s: más de todo" % Enemy.NAMES[type])
+		game.loot.orbs.clear()
+		game.enemies.add_enemy(elite)
+		game.enemies.add_enemy(common)
+		elite.take_damage(1e9)
+		for i in 60:
+			game.enemies.step(FRAME, game.player.position)
+		check_equal(game.loot.orbs.size(), GameConfig.ELITE_ORBS, "%s: deja varios orbes" % Enemy.NAMES[type])
+		game.enemies.clear_all()
+
+
+func test_waves_bring_their_elites() -> void:
+	var game := create_game()
+	game.player.god_mode = true
+	game.enemies.spawn_enabled = true
+	game.enemies.current_wave = 6
+	game.enemies._wave_in_progress = false
+	var seen := {}
+	for i in 60 * 60:
+		game.enemies._update_wave(FRAME)
+		for enemy in game.enemies.enemies:
+			if enemy.is_elite:
+				seen[enemy] = true
+		if game.enemies._remaining_in_wave == 0:
+			break
+	check_equal(seen.size(), EnemyManager.elite_count(7), "mini jefes en la oleada 7")
+
+
+## La última oleada: vienen los cuatro jefes de a uno, y al limpiarla se gana.
+func test_final_wave_is_won() -> void:
+	var game := create_game()
+	game.player.god_mode = true
+	game.weapons.weapons.clear()
+	game.enemies.spawn_enabled = true
+	game.enemies.current_wave = GameConfig.FINAL_WAVE - 1
+	game.enemies._wave_in_progress = false
+	game.player.health = 10.0
+	var seen: Array[Enemy.Type] = []
+	for i in 60 * 240:
+		game.enemies.step(FRAME, game.player.position)
+		if game.is_won:
+			break
+		if game.enemies.boss != null and game.enemies.boss.type not in seen:
+			seen.append(game.enemies.boss.type)
+		for enemy in game.enemies.enemies:
+			enemy.take_damage(1e9)
+	check_equal(seen, EnemyManager.FINALS, "vienen los cuatro jefes")
+	check(game.is_won and game.is_over() and not game.is_lost(), "se gana la partida")
+	check_equal(game.enemies.current_wave, GameConfig.FINAL_WAVE, "no hay más oleadas")
+	check(game.player.health > 10.0, "cada jefe que cae repara un poco")
+	for i in 30:
+		game.step(FRAME, Vector2.ZERO)
+	check(game.is_won, "queda en el cartel")
+
+
+func test_experience_jumps_every_few_waves() -> void:
+	check_equal(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES - 1), 1.0, "antes no")
+	check_near(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES), 1.0 + GameConfig.XP_STEP_BONUS, 0.001, "el primer salto")
+	check_near(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES * 2 + 1), 1.0 + GameConfig.XP_STEP_BONUS * 2.0, 0.001, "el segundo")

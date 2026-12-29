@@ -70,7 +70,7 @@ def revisar():
 
 
 FILAS = [("Oleada promedio", "oleada_media"), ("Oleada típica", "oleada_tipica"), ("Peor partida", "peor"), ("Mejor partida", "mejor"),
-         ("Minutos", "minutos"), ("Zombis a la vez", "a_la_vez"), ("Puntería %", "punteria"), ("Pierden antes del primer jefe %", "temprano"),
+         ("Minutos", "minutos"), ("Zombis a la vez", "a_la_vez"), ("Puntería %", "punteria"), ("Pierden antes del primer jefe %", "temprano"), ("Ganan la partida %", "ganan"),
          ("Tiempo con menos de 20% de nafta %", "poco_combustible"), ("Tiempo sin combustible %", "sin_combustible")]
 
 

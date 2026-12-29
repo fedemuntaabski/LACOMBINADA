@@ -3,11 +3,12 @@ extends RefCounted
 ## Mantiene igual la partida en todas las computadoras. Hay uno para el anfitrión y otro para los invitados.
 
 ## Lo que avisa el anfitrión y no se puede perder, en orden.
-enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE, PICKED, RESUME, LEFT, OVER, LEAPT, MISSION_STARTED, MISSION_FINISHED, VOLLEY }
+enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE, PICKED, RESUME, LEFT, OVER, LEAPT, MISSION_STARTED, MISSION_FINISHED, VOLLEY,
+		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON }
 ## Qué le pasa a cada zombi, en los cuatro bits que sobran del tipo. La vida viaja solo si está lastimado.
 enum Flag { CHILLED = 16, BURNING = 32, DYING = 64, WOUNDED = 128 }
-## Lo mismo para las camionetas, en los que sobran del lugar.
-enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32 }
+## Lo mismo para las camionetas, en los que sobran del lugar. REACTION cambia cada vez que esquiva o le salta la coraza.
+enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32, REACTION = 64 }
 
 ## Hasta cuánto se adivina dónde está algo cuando no llegan noticias, en segundos.
 const MAX_GUESS := 0.45

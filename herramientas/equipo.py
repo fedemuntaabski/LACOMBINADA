@@ -14,7 +14,8 @@ import jugar
 import medir
 
 FOTOS = jugar.RAIZ / ".capturas"
-EN_EQUIPO, BUSCAR, CREAR, ENTRAR, EMPEZAR = (640, 375), (640, 281), (640, 361), (640, 441), (810, 589)
+EN_EQUIPO, BUSCAR, CREAR, ENTRAR = (640, 375), (640, 281), (640, 361), (640, 441)
+LISTO, LISTO_CON_CODIGO = (640, 611), (810, 611)  # el código lo ve solo quien arma la sala: su botón está más a la derecha
 TECLAS = "dsaw"
 # Anota los avisos de la red y cuánto viaja, y permite hacer de cuenta que la pestaña quedó tapada
 ESPIA = """
@@ -100,6 +101,9 @@ def buscar_partida(navegador, direccion):
         tocar(pagina, BUSCAR)
     esperar(dos, "unido:")
     print(f"Buscar partida: se encontraron en {time.time() - inicio:.1f} s")
+    dos[0].wait_for_timeout(500)
+    tocar(dos[0], LISTO)
+    dos[0].wait_for_timeout(4000)  # con uno solo listo tiene que seguir en la sala
     dos[0].screenshot(path=FOTOS / "equipo_sala.png")
     return dos
 
@@ -129,8 +133,10 @@ def sala_privada(navegador, direccion, cuantos):
     todos[-1].keyboard.press("Enter")
     anfitrion.wait_for_timeout(700)
     anfitrion.screenshot(path=FOTOS / "equipo_privada.png")
-    tocar(anfitrion, EMPEZAR)
-    anfitrion.wait_for_timeout(2000)
+    for pagina in todos:
+        tocar(pagina, LISTO_CON_CODIGO if pagina is anfitrion else LISTO)
+    anfitrion.screenshot(path=FOTOS / "equipo_cuenta.png")
+    anfitrion.wait_for_timeout(5000)
     sale, llega = medir_red(todos, 8)
     todos[1].keyboard.press("g")
     todos[1].wait_for_timeout(300)

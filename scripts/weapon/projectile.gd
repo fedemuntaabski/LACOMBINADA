@@ -18,6 +18,8 @@ var size := float(GameConfig.PROJECTILE_SIZE)
 
 ## El último enemigo al que le pegó.
 var last_hit: Enemy
+## El último golpe lo frenó un escudo.
+var blocked := false
 ## Ya se contó como acierto.
 var counted := false
 
@@ -58,11 +60,13 @@ func check_hits(enemies: Array[Enemy]) -> bool:
 	for enemy in enemies:
 		var reach := (size + enemy.size) / 2.0
 		if position.distance_squared_to(enemy.position) <= reach * reach and enemy.alive and enemy != last_hit:
-			enemy.take_damage(damage)
 			last_hit = enemy
-			if chill > 0.0:
+			blocked = not enemy.hit_from(damage, velocity)
+			if blocked:
+				pierce = 0
+			elif chill > 0.0:
 				enemy.chill(chill)
-			if push > 0.0:
+			if push > 0.0 and not blocked:
 				enemy.push(velocity.normalized() * push)
 			_continue_after_hit(enemies)
 			return true

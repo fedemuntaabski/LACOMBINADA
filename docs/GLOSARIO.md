@@ -87,12 +87,19 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Status effect** | Un efecto que queda un rato en el enemigo | Congelado y en llamas |
 | **Chain lightning** | Un rayo que salta de un enemigo a otro | Batería de alto voltaje |
 | **Flanking** | Llegar por los costados en vez de en fila | Cada zombi tiene su lado preferido (`FLANK`) |
-| **Weapon evolution** | Un arma que llega a cierto nivel, con cierto requisito, se convierte en otra mucho mejor (*Vampire Survivors*, *Megabonk*) | Nivel 6 más su especial (`EVOLUTION_WEAPON_LEVEL`) |
+| **Weapon evolution** | Un arma que llega a cierto nivel, con cierto requisito, se convierte en otra mucho mejor (*Vampire Survivors*, *Megabonk*) | Nivel 10 más su especial (`EVOLUTION_WEAPON_LEVEL`). Ahí termina el arma |
 | **Side objective** / **bounty** | Un encargo corto, con premio, que no es obligatorio | Las misiones, `scripts/mission/` |
-| **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los surtidores, los ataques de los jefes |
-| **Capture point** | Un lugar que se activa quedándose cerca un rato | Armar un surtidor o defender la zona de una misión |
+| **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los ataques de los jefes |
+| **Elite** / **mini-boss** | Un enemigo común en versión más grande y fuerte, con más premio y sin barra de jefe | El blindado, la bruja, el portador y el saltador (`ELITE_...`) |
+| **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
+| **Risk/reward** | Algo que ayuda y complica a la vez | Cada noche: una ventaja y una desventaja |
+| **Signature upgrade** | Una mejora que solo tiene un personaje | Las propias de cada vehículo (`OWN_SPECIALS`) |
+| **Pity timer** | Asegurar algo raro después de un tiempo sin que salga | Las dos mejoras propias del vehículo y la especial de cada arma |
+| **Waypoint** / **objective marker** | La marca que dice adónde ir | La flecha de las misiones, `scripts/ui/mission_panel.gd` |
+| **Capture point** | Un lugar que se activa quedándose cerca un rato | Armar el surtidor o defender la zona de una misión |
 | **Loadout** / **starting kit** | Con qué arranca cada personaje | Los cuatro vehículos, `scripts/entity/vehicle.gd` |
 | **Telegraph** | Avisar un ataque antes de que pegue, para que se pueda esquivar | Los círculos y las franjas rojas del piso |
+| **Final wave** / **win condition** | La última oleada / lo que hay que hacer para ganar | La 25 (`FINAL_WAVE`): limpiarla |
 | **Themed wave** | Una oleada donde abunda un tipo de enemigo | La de cada jefe trae más de los suyos (`BOSS_KIN_FACTOR`) |
 | **Survivors-like** / **bullet heaven** | El género: armas automáticas, hordas y mejoras | |
 
