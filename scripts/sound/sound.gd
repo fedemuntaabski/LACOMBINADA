@@ -15,6 +15,9 @@ const MIN_GAP_MSEC := 65
 ## Cuánto varía el tono de cada disparo, para que no suenen todos iguales.
 const PITCH_SPREAD := 0.06
 const EXPLOSION := -1
+const ROAR := -2
+## El rugido de un mini jefe es una explosión mucho más grave.
+const ROAR_PITCH := 0.42
 ## Nombre de los archivos y cuántas variantes hay de cada uno.
 const SHOTS := {
 	Weapon.Type.PISTOL: ["pistola", 3],
@@ -110,6 +113,10 @@ func play_explosion() -> void:
 	_play(_explosions, EXPLOSION)
 
 
+func play_roar() -> void:
+	_play(_explosions, ROAR, ROAR_PITCH)
+
+
 ## Prende o apaga el soplido continuo del lanzallamas.
 func set_flame(active: bool) -> void:
 	if active and not _flame.playing:
@@ -171,7 +178,7 @@ func _load_variants(file: String, count: int) -> Array[AudioStream]:
 
 
 ## Hace sonar una de las variantes del grupo.
-func _play(variants: Array[AudioStream], group: int) -> void:
+func _play(variants: Array[AudioStream], group: int, pitch := 1.0) -> void:
 	var time := Time.get_ticks_msec()
 	if time - _last_played.get(group, -MIN_GAP_MSEC) < MIN_GAP_MSEC:
 		return
@@ -179,5 +186,5 @@ func _play(variants: Array[AudioStream], group: int) -> void:
 	var voice := _voices[_next_voice]
 	_next_voice = (_next_voice + 1) % VOICES
 	voice.stream = variants[_random.randi() % variants.size()]
-	voice.pitch_scale = _random.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
+	voice.pitch_scale = pitch * _random.randf_range(1.0 - PITCH_SPREAD, 1.0 + PITCH_SPREAD)
 	voice.play()

@@ -99,6 +99,8 @@ func _ready() -> void:
 	hud.trucks = trucks
 	hud.game = self
 	enemies.witch_seen.connect(hud.announce.bind("¡UNA BRUJA!", "Cura y hace más rápidos y fuertes a los que la rodean: matala primero"))
+	enemies.summoner_seen.connect(hud.announce.bind("¡UNA INVOCADORA!", "Llama crías sin parar y se esconde atrás de la horda: buscala y matala"))
+	enemies.elite_arrived.connect(hud.welcome_elite)
 	enemies.won.connect(func() -> void: is_won = true)
 	pause_menu.player = player
 	pause_menu.weapons = weapons

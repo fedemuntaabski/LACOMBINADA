@@ -19,7 +19,10 @@ func _ready() -> void:
 		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
-		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch, "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
+		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
+		"minijefe_corre": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 74), "minijefe_escupe": _elite_strikes.bind(Enemy.Type.BROOD_CARRIER, Vector2(340, -90), 54),
+		"minijefe_maldice": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 50), "minijefe_revienta": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 73),
+		"minijefe_salta": _elite_strikes.bind(Enemy.Type.LEAPER, Vector2(170, 60), 95), "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
 		"dia": _battle.bind(NOON), "atardecer": _battle.bind(SUNSET), "noche": _battle.bind(NIGHT),
 		"pistola": _weapon.bind(Weapon.Type.PISTOL, 3, 230), "ametralladora": _weapon.bind(Weapon.Type.LIGHT_MACHINE_GUN, 36, 205),
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
@@ -246,8 +249,8 @@ func _leapers() -> Game:
 func _elites() -> Game:
 	var game := _game(SUNSET, 7)
 	for i in Enemy.ELITES.size():
-		var elite := _add(game, Enemy.ELITES[i], CENTER + Vector2(-420 + i * 280, 170 if i % 2 else -170), 9000.0)
-		elite.promote()
+		var elite := game.enemies.create_elite(Enemy.ELITES[i], CENTER + Vector2(-420 + i * 280, 170 if i % 2 else -170))
+		game.enemies.add_enemy(elite)
 		_add(game, Enemy.ELITES[i], elite.position + Vector2(95, 30), 9000.0)
 		_add(game, Enemy.Type.FAST, elite.position + Vector2(-70, 50), 9000.0)
 	_run(game, 40)
@@ -372,8 +375,8 @@ func _armored() -> Game:
 
 
 ## Una bruja con su grupo, y unos zombis sin hechizar para comparar.
-func _witch() -> Game:
-	var game := _game(NOON, 8)
+func _witch(wave: int) -> Game:
+	var game := _game(NOON, wave)
 	game.weapons.weapons.clear()
 	var center := CENTER + Vector2(260, -20)
 	_add(game, Enemy.Type.BUFFER, center)
@@ -387,8 +390,52 @@ func _witch() -> Game:
 		game.enemies.enemies[i].health *= 0.5
 	_run(game, 50)
 	# El tablero recién se entera de la oleada en el primer cuadro: que no tape el cartel de la bruja
-	game.hud._announced_wave = 8
+	game.hud._announced_wave = wave
 	game.hud._banner_left = 3.0
+	return game
+
+
+## La invocadora por traer otra tanda, con las crías de la anterior, y una bruja común para comparar.
+func _summoner() -> Game:
+	var game := _game(NOON, 8)
+	game.weapons.weapons.clear()
+	_add(game, Enemy.Type.SUMMONER, CENTER + Vector2(330, -60))
+	_add(game, Enemy.Type.BUFFER, CENTER + Vector2(-400, -80))
+	for i in 5:
+		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW][i % 2], CENTER + Vector2(-330, -80) + Vector2.from_angle(i * TAU / 5.0) * 90.0)
+	_run(game, 145)
+	_run(game, 85)
+	game.hud._announced_wave = 8
+	game.hud.announce("¡UNA INVOCADORA!", "Llama crías sin parar y se esconde atrás de la horda: buscala y matala")
+	game.hud._banner_left = 3.0
+	return game
+
+
+## Uno entra en la pantalla y otro todavía no se ve.
+func _elite_arrives() -> Game:
+	var game := _game(NOON, 7)
+	for type: Enemy.Type in [Enemy.Type.BUFFER, Enemy.Type.ARMORED]:
+		var elite := game.enemies.create_elite(type, CENTER + (Vector2(420, -110) if type == Enemy.Type.ARMORED else Vector2(-860, -120)))
+		game.enemies.add_enemy(elite)
+	_run(game, 14)
+	game.hud._announced_wave = 7
+	game.hud._elite_left = 2.5
+	return game
+
+
+## Un mini jefe solo, `frames` cuadros después de marcar su ataque.
+func _elite_strikes(type: Enemy.Type, offset: Vector2, frames: int) -> Game:
+	var game := _game(NOON, 7)
+	game.weapons.weapons.clear()
+	var elite := game.enemies.create_elite(type, CENTER + offset)
+	if elite.attack != null:
+		elite.attack._timer = 0.0
+	game.enemies.add_enemy(elite)
+	for i in 5:
+		_add(game, Enemy.Type.SLOW, CENTER + offset * 0.7 + Vector2.from_angle(i * TAU / 5.0) * 120.0)
+	_run(game, frames)
+	game.hud._announced_wave = 7
+	game.hud._elite_left = 0.0
 	return game
 
 

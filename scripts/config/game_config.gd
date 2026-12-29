@@ -198,7 +198,7 @@ const SPITTER_PUDDLE_DAMAGE := 8.0
 # ---------- ENEMIGOS - BRUJA (BUFFER)
 
 ## Velocidad de la bruja (píxeles/segundo)
-const BUFFER_ZOMBIE_SPEED := 45.0
+const BUFFER_ZOMBIE_SPEED := 55.0
 ## Salud de la bruja
 const BUFFER_ZOMBIE_HEALTH := 70.0
 ## Tamaño de la bruja
@@ -217,6 +217,51 @@ const BUFFER_BUFF_DURATION := 3.0
 const BUFFER_AURA_PULSE_RATE := 0.5
 ## Qué parte de la vida máxima les cura por segundo a los que están adentro. Ni a ella misma ni a los jefes
 const BUFFER_HEAL := 0.02
+## Cuánto crece el hechizo en cada oleada desde BUFFER_MIN_WAVE: velocidad, daño (0.008 = 0,8 puntos) y curación
+const BUFFER_SPEED_GROWTH := 0.008
+const BUFFER_DAMAGE_GROWTH := 0.008
+const BUFFER_HEAL_GROWTH := 0.001
+## Hasta cuántas veces lo del principio pueden llegar las tres cosas
+const BUFFER_GROWTH_MAX := 2.0
+## Cuánto crece el círculo en cada oleada, y hasta dónde (píxeles)
+const BUFFER_RADIUS_GROWTH := 1.5
+const BUFFER_RADIUS_MAX := 180.0
+
+# ---------- ENEMIGOS - BRUJA INVOCADORA (SUMMONER)
+
+## Velocidad de la invocadora (píxeles/segundo)
+const SUMMONER_SPEED := 55.0
+## Salud de la invocadora
+const SUMMONER_HEALTH := 90.0
+## Tamaño de la invocadora
+const SUMMONER_SIZE := 32
+## Daño de la invocadora por contacto (muy bajo)
+const SUMMONER_DAMAGE := 8.0
+## Cada cuánto invoca una tanda (segundos)
+const SUMMONER_TIME := 2.0
+## Cuántas crías trae cada tanda
+const SUMMONER_BROOD := 5
+## Cuántas crías suyas puede haber vivas: con todas, espera a que caiga alguna
+const SUMMONER_MAX_BROOD := 10
+## A cuánta distancia de ella nacen (píxeles)
+const SUMMONER_RADIUS := 78.0
+## Vida y daño de las crías, comparados con los del zombi rápido (0.3 = 30 %)
+const SUMMONER_BROOD_HEALTH := 0.3
+const SUMMONER_BROOD_DAMAGE := 0.35
+## Cuántas invocadoras puede haber vivas a la vez
+const SUMMONER_MAX_ALIVE := 2
+
+# ---------- ENEMIGOS - CÓMO PELEAN LAS DOS BRUJAS
+
+## Entre qué distancias de la camioneta más cercana se quedan (píxeles). La pantalla llega a 640 a lo ancho y 360 a lo alto
+const WITCH_NEAR := 380.0
+const WITCH_FAR := 500.0
+## Cuánto más lejos que el grupo que las tapa
+const WITCH_COVER_GAP := 90.0
+## Desde qué distancia se van de los bordes del mapa, para que no las encierren
+const WITCH_EDGE := 150.0
+## Nunca van más rápido que esto, ni hechizadas: menos que el vehículo más lento sin nafta (píxeles/segundo)
+const WITCH_TOP_SPEED := 78.0
 
 # ---------- ENEMIGOS - ZOMBIE PORTADOR (BROOD CARRIER)
 
@@ -315,6 +360,8 @@ const EXPLOSIVE_ZOMBIE_SPAWN_CHANCE := 15
 const SPITTER_ZOMBIE_SPAWN_CHANCE := 10
 ## Peso de la bruja en el sorteo de aparición
 const BUFFER_ZOMBIE_SPAWN_CHANCE := 8
+## Peso de la invocadora en el sorteo de aparición
+const SUMMONER_SPAWN_CHANCE := 1.5
 ## Peso del zombie portador en el sorteo de aparición
 const BROOD_CARRIER_SPAWN_CHANCE := 5
 ## Peso del zombie saltador en el sorteo de aparición
@@ -325,6 +372,8 @@ const ARMORED_ZOMBIE_SPAWN_CHANCE := 7
 const SPITTER_MIN_WAVE := 3
 ## Oleada mínima para spawn de brujas
 const BUFFER_MIN_WAVE := 4
+## Oleada mínima para spawn de invocadoras
+const SUMMONER_MIN_WAVE := 7
 ## Oleada mínima para spawn de portadores
 const BROOD_CARRIER_MIN_WAVE := 6
 ## Oleada mínima para spawn de saltadores
@@ -482,6 +531,9 @@ const XP_EXPLOSIVE_ZOMBIE := 22
 const XP_SPITTER_ZOMBIE := 28
 ## XP base otorgado por la bruja
 const XP_BUFFER_ZOMBIE := 35
+## XP que da la invocadora, y cada una de sus crías: casi nada, para que no convenga dejarla viva
+const XP_SUMMONER := 60
+const XP_SUMMONER_BROOD := 1
 ## XP base otorgado por zombie portador
 const XP_BROOD_CARRIER := 40
 ## XP base otorgado por zombie saltador
@@ -1170,7 +1222,7 @@ const ELITE_MIN_WAVE := 6
 ## Cada cuántas oleadas viene uno más
 const ELITE_WAVES_PER_EXTRA := 6
 ## Cuántas veces más vida tienen que uno común de su tipo
-const ELITE_HEALTH := 4.8
+const ELITE_HEALTH := 7.0
 ## Cuánto más pegan
 const ELITE_DAMAGE := 1.5
 ## Cuánto más rápido van
@@ -1178,17 +1230,44 @@ const ELITE_SPEED := 1.18
 ## Cuánto más grandes son
 const ELITE_SIZE := 1.5
 ## Cuántas veces más experiencia dejan
-const ELITE_XP := 6.0
+const ELITE_XP := 10.0
 ## Cuántas veces más zombis salen del portador gigante
 const ELITE_BROOD := 2
 ## En cuántos orbes la dejan
-const ELITE_ORBS := 5
+const ELITE_ORBS := 7
+## Cuánta chatarra para reparar dejan, además
+const ELITE_SCRAP := 1
 ## Cuántas veces más cura la bruja gigante
-const ELITE_HEAL := 2.0
+const ELITE_HEAL := 1.5
 ## Al rompérsele el escudo, el blindado gigante golpea a las camionetas que estén más cerca que esto (píxeles)
 const ELITE_SHOCK_RADIUS := 130.0
 ## Qué parte de su golpe de contacto pega ahí
 const ELITE_SHOCK_DAMAGE := 0.5
+## Su ataque propio: cuánto esperan antes del primero y entre uno y otro (segundos)
+const ELITE_ATTACK_FIRST := 1.5
+const ELITE_ATTACK_WAIT := 7.0
+## Embestida del blindado: desde qué distancia, cuánto avisa, cuánto recorre, a qué velocidad y cuántas veces su golpe
+const ELITE_CHARGE_RANGE := 400.0
+const ELITE_CHARGE_WARNING := 0.9
+const ELITE_CHARGE_LENGTH := 460.0
+const ELITE_CHARGE_SPEED := 620.0
+const ELITE_CHARGE_DAMAGE := 1.0
+## Después de embestir queda clavado este tiempo: es el momento de rodearlo (segundos)
+const ELITE_CHARGE_REST := 1.0
+## Escupida del portador: tres bombas de ácido. Desde qué distancia, cuánto tardan, su radio, cuánto se abren y cuántas veces su golpe
+const ELITE_ACID_RANGE := 440.0
+const ELITE_ACID_WARNING := 1.1
+const ELITE_ACID_RADIUS := 62.0
+const ELITE_ACID_GAP := 125.0
+const ELITE_ACID_DAMAGE := 0.6
+## Maldición de la bruja: un círculo donde está la camioneta. Desde qué distancia, cuánto tarda, su radio y cuántas veces su golpe
+const ELITE_HEX_RANGE := 620.0
+const ELITE_HEX_WARNING := 1.3
+const ELITE_HEX_RADIUS := 110.0
+const ELITE_HEX_DAMAGE := 1.0
+## El saltador encadena tantos saltos, y entre uno y otro se agazapa este tiempo (segundos)
+const ELITE_LEAPS := 3
+const ELITE_LEAP_CROUCH := 0.4
 
 # ---------- VARIANTES (zombis comunes que cada tanto salen distintos: otro color y otro tamaño)
 

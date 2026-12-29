@@ -373,16 +373,53 @@ func brood_burst(center: Vector2) -> void:
 	add_shake(1.5)
 
 
-## Chispa violeta que sube dentro del círculo de la bruja.
-func aura_mote(center: Vector2, radius: float) -> void:
+## Chispa que sube dentro del círculo de una bruja.
+func aura_mote(center: Vector2, radius: float, color: Color) -> void:
 	_pool.emit(ParticlePool.Kind.GLOW, center + Vector2.from_angle(randf() * TAU) * radius * sqrt(randf()), Vector2(0, -26), Vector2(15, 3),
-			randf_range(0.8, 1.4), Color(0.75, 0.4, 1.0, 0.8))
+			randf_range(0.8, 1.4), Color(color, 0.8))
+
+
+## La invocadora trae una tanda: una onda y un chorro de luz donde sale cada cría.
+func summoning(center: Vector2, radius: float, count: int, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.4, radius * 3.0), 0.35, Color(color, 0.8))
+	for i in count:
+		var place := center + SummonerZombie.brood_place(i)
+		_pool.emit(ParticlePool.Kind.GLOW, place, Vector2.ZERO, Vector2(70, 20), 0.35, color)
+		for j in 3:
+			_pool.emit(ParticlePool.Kind.GLOW, place + Vector2(randf_range(-12, 12), 0), Vector2(randf_range(-14, 14), randf_range(-130, -60)),
+					Vector2(20, 4), randf_range(0.35, 0.6), color)
+		_smoke(place, Vector2(randf_range(-20, 20), -18), Vector2(20, 56), randf_range(0.5, 0.8), FUMES)
+	flash(center, radius * 4.0, 0.7, 0.3)
+
+
+## Revienta la maldición de la bruja mini jefe. La onda termina en el borde del daño.
+func hex_burst(center: Vector2, radius: float) -> void:
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.34, Color(0.85, 0.45, 1.0, 0.9), 0.0, i * 0.08)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.4, radius), 0.3, Color(0.75, 0.35, 1.0))
+	for i in 16:
+		var way := Vector2.from_angle(i * TAU / 16.0 + randf_range(-0.15, 0.15))
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * radius * 0.4, way * randf_range(60, 170) + Vector2(0, -40), Vector2(26, 5), randf_range(0.4, 0.8), Color(0.88, 0.5, 1.0))
+	flash(center, radius * 4.0, 1.0, 0.35)
+	add_shake(2.5)
 
 
 ## Una chispa que sube al lado de un mini jefe.
 func ember(center: Vector2, size: float, color: Color) -> void:
 	_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-0.8, 0.8), randf_range(-0.2, 0.7)) * size, Vector2(randf_range(-12, 12), -55),
 			Vector2(17, 3), randf_range(0.5, 0.9), Color(color, 0.95))
+
+
+## Un mini jefe entra en la pantalla.
+func elite_arrival(center: Vector2, size: float, color: Color) -> void:
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(size, size * 9.0), 0.6, Color(color, 0.75), 0.0, i * 0.14)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(size * 6.0, size * 2.0), 0.5, color)
+	for i in 12:
+		var way := Vector2.from_angle(i * TAU / 12.0 + randf_range(-0.15, 0.15))
+		_smoke(center + way * size * 0.5, way * randf_range(70, 180), Vector2(20, 64), randf_range(0.5, 0.9), DUST)
+	flash(center, size * 9.0, 1.1, 0.6)
+	add_shake(5.0)
 
 
 ## Cae un mini jefe.

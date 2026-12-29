@@ -37,6 +37,37 @@ Oleada promedio: 14,6 → 13,4. La diferencia es de −1,2, con un margen de −
 
 Con el imán de 3,4 segundos y 190 de radio y los chorros de 5 segundos, lo primero que se probó, el Chatarrero duraba 74 segundos y le ganaba el 56 %. Se acortaron para que la pelea no se estirara.
 
+## Brujas que se esconden, invocadora y mini jefes con ataque propio (29 de diciembre de 2026)
+
+Fede pidió que el hechizo de la bruja se note más con las oleadas, una bruja nueva que invoque, que las dos peleen de lejos, y mini jefes que no pasen desapercibidos.
+
+### Qué cambió
+
+- **Bruja común:** desde la oleada 4 suma por oleada 0,8 puntos de velocidad, 0,8 de daño y 0,1 de curación, hasta el doble de lo que tenía (`BUFFER_..._GROWTH`, `BUFFER_GROWTH_MAX`). En la 25 son 37 % de velocidad, 30 % de daño y 4 % de vida por segundo; en la 4 siguen siendo 20 %, 15 % y 2 %. El círculo crece de 150 a 180.
+- **Invocadora:** desde la oleada 7, y nunca más de dos vivas. Cada 2 segundos trae hasta 5 crías, con un tope de 10 vivas por invocadora (`SUMMONER_...`). Una cría tiene el 30 % de la vida y pega el 35 % de lo que pega un zombi rápido. Deja 1 de experiencia (el rápido, 12), no cuenta para las misiones y la oleada siguiente no la espera.
+- **Cómo pelean las dos:** se quedan a entre 380 y 500 de la camioneta, con zombis en el medio y lejos de los bordes (`WITCH_...`). Van a 55 en vez de 45, y nunca a más de 78: el blindado sin nafta va a 81.
+- **Mini jefes:** 7 veces la vida (antes 4,8). Embestida del blindado, tres bombas de ácido del portador, maldición de la bruja y tres saltos seguidos del saltador, cada 7 segundos (los saltos, cada vez que está cerca). Dejan 10 veces la experiencia (antes 6) y una chatarra. La bruja mini jefe cura una vez y media lo que cura la común, antes el doble, porque ahora la común cura más.
+
+### Resultado
+
+60 partidas por casillero, de a uno, con vehículos mezclados y las mismas semillas. El conductor esquiva lo que marcan los mini jefes, pero no sabe ir a buscar a una bruja.
+
+| | Novato | Normal |
+|---|---:|---:|
+| Oleada promedio, antes | 5,9 | 10,9 |
+| Oleada promedio, ahora | 5,2 | 9,8 |
+| Diferencia, con 95 % de seguridad | −0,8 (−1,8 a 0,0) | −1,1 (−2,8 a +0,6) |
+| Ganan la partida | 2 → 0 % | 8 → 0 % |
+
+De a uno queda algo más difícil, dentro de lo que puede ser suerte. **De a dos se nota:** el conductor normal pasa de 15,7 a 13,4 oleadas (−2,2, entre −3,4 y −1,1), un poco por debajo de la meta de 15 ± 1,5 de `objetivos.json`, y gana 0 % en vez de 3 %. Si al jugarlo resulta demasiado, lo primero para aflojar es `ELITE_ATTACK_WAIT` y `ELITE_HEALTH`. Con el experto y de a tres o cuatro no se midió.
+
+Lo que se probó y no quedó, con el conductor normal:
+
+- La primera versión, con la maldición pegando el doble y en un círculo más grande, ataques cada 5 segundos y crías más duras (40 % de vida, 50 % de golpe): 8,7 de promedio. Sin los ataques subía 1,9 oleadas (0,6 a 3,3) y sin la invocadora 0,9 (−0,3 a +1,9): lo que más pesaba eran los ataques.
+- Con ataques cada 6 segundos, golpes más suaves y crías al 40 %: 9,2, todavía 1,7 menos que antes (−3,3 a −0,2).
+
+**Velocidad:** en `medir.py motor`, tres veces cada versión, mover a los zombis tarda 1,07 ms por cuadro y antes 0,98. Menos del 10 %: es ruido. No se midió en el navegador.
+
 ## Armas, vehículos y jefes medidos con el simulador nuevo (29 de diciembre de 2026)
 
 Fede contó que dos personas con experiencia llegaron juntas solo a la oleada 10. Todo se midió con equipos de dos, vehículos mezclados y el conductor normal.

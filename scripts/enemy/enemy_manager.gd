@@ -14,6 +14,13 @@ signal leapt(enemy: Enemy, target: Vector2)
 signal won
 ## Se ve una bruja por primera vez en la partida.
 signal witch_seen
+## Lo mismo con la invocadora.
+signal summoner_seen
+## La invocadora trajo una tanda.
+signal summoned(enemy: Enemy)
+## Llegó un mini jefe, y marcó su ataque en el piso.
+signal elite_arrived(enemy: Enemy)
+signal elite_warned(enemy: Enemy, target: Vector2)
 ## `is_heavy`: de los que aguantan mucho, jefes incluidos.
 signal enemy_killed(type: int, is_heavy: bool)
 
@@ -33,6 +40,8 @@ const EMBER_TIME := 0.06
 const NO_SHOT := 255
 
 var enemies: Array[Enemy] = []
+## Los que son mini jefes.
+var elites: Array[Enemy] = []
 ## Las camionetas de la partida. Cada zombi va hacia la que tiene más cerca.
 var players: Array[Player] = []
 var loot: LootManager
@@ -70,6 +79,7 @@ var _acid_shots: Array[AcidShot] = []
 var _acid_puddles: Array[AcidPuddle] = []
 var _had_ground := false
 var _met_witch := false
+var _met_summoner := false
 var _target := Vector2.ZERO
 ## Dónde están las camionetas en pie, cuando juegan varias.
 var _prey := PackedVector2Array()
@@ -146,15 +156,19 @@ func step_mirror(delta: float) -> void:
 	_had_ground = has_ground
 
 
-## Las chispas que suben alrededor de los mini jefes.
+## Las chispas que suben alrededor de los mini jefes, y el rugido cuando entran en la pantalla.
 func _show_embers(delta: float) -> void:
 	_ember_timer += delta
 	if _ember_timer < EMBER_TIME or effects == null:
 		return
 	_ember_timer = 0.0
-	for enemy in enemies:
-		if enemy.is_elite and enemy.alive and Enemy.view.has_point(enemy.position):
+	for enemy in elites:
+		if enemy.alive and Enemy.view.has_point(enemy.position):
 			effects.ember(enemy.position, enemy.size, enemy.glow)
+			if not enemy.was_presented and Enemy.view.grow(HIDDEN - Enemy.DRAW_MARGIN).has_point(enemy.position):
+				enemy.was_presented = true
+				effects.elite_arrival(enemy.position, enemy.size, enemy.glow)
+				Sound.play_roar()
 
 
 ## Un escupitajo terminó en ese lugar y deja un charco.
@@ -192,9 +206,11 @@ func add_enemy(enemy: Enemy) -> void:
 				enemy.landed.connect(spill_acid)
 	elif enemy is ArmoredZombie:
 		enemy.players = players
-	elif enemy is BufferZombie:
+	elif enemy is Witch:
 		enemy.allies = enemies
-		enemy.seen.connect(_on_witch_seen)
+		enemy.seen.connect(_on_witch_seen.bind(enemy.type))
+		if enemy is SummonerZombie:
+			enemy.brood_called.connect(_on_brood_called)
 	elif enemy is Boss:
 		enemy.help_called.connect(_on_help_called)
 		enemy.blast_set.connect(blast_set.emit)
@@ -207,12 +223,24 @@ func add_enemy(enemy: Enemy) -> void:
 			enemy.bomb_thrown.connect(bomb_thrown.emit)
 		elif enemy is ScrapperBoss:
 			enemy.volley_thrown.connect(volley_thrown.emit)
+	if enemy.attack != null:
+		enemy.attack.warned.connect(elite_warned.emit)
+		enemy.attack.acid_fell.connect(spill_acid)
+		if not enemy.mirrored:
+			enemy.attack.players = players
 	enemies.append(enemy)
 	add_child(enemy)
+	if enemy.is_elite:
+		elites.append(enemy)
+		elite_arrived.emit(enemy)
 
 
-func _on_witch_seen() -> void:
-	if not _met_witch:
+func _on_witch_seen(type: Enemy.Type) -> void:
+	if type == Enemy.Type.SUMMONER:
+		if not _met_summoner:
+			_met_summoner = true
+			summoner_seen.emit()
+	elif not _met_witch:
 		_met_witch = true
 		witch_seen.emit()
 
@@ -221,6 +249,7 @@ func clear_all() -> void:
 	for enemy in enemies:
 		enemy.queue_free()
 	enemies.clear()
+	elites.clear()
 	boss = null
 	_boss_spawned = false
 	_remaining_in_wave = 0
@@ -238,6 +267,8 @@ func random_type(wave: int) -> Enemy.Type:
 		weights[Enemy.Type.LEAPER] = GameConfig.LEAPER_ZOMBIE_SPAWN_CHANCE
 	if wave >= GameConfig.BUFFER_MIN_WAVE:
 		weights[Enemy.Type.BUFFER] = GameConfig.BUFFER_ZOMBIE_SPAWN_CHANCE
+	if wave >= GameConfig.SUMMONER_MIN_WAVE:
+		weights[Enemy.Type.SUMMONER] = GameConfig.SUMMONER_SPAWN_CHANCE
 	if wave >= GameConfig.ARMORED_MIN_WAVE:
 		weights[Enemy.Type.ARMORED] = GameConfig.ARMORED_ZOMBIE_SPAWN_CHANCE
 	if wave >= GameConfig.BROOD_CARRIER_MIN_WAVE:
@@ -247,6 +278,31 @@ func random_type(wave: int) -> Enemy.Type:
 	if boss_type >= 0 and weights.has(Boss.KIN[boss_type]):
 		weights[Boss.KIN[boss_type]] *= GameConfig.BOSS_KIN_FACTOR
 	return weights.keys()[_random.rand_weighted(PackedFloat32Array(weights.values()))]
+
+
+## El que sigue en la oleada. Las invocadoras son raras: si ya hay demasiadas vivas, sale un rápido.
+func _next_type() -> Enemy.Type:
+	var type := random_type(current_wave)
+	if type != Enemy.Type.SUMMONER:
+		return type
+	var alive := 0
+	for enemy in enemies:
+		alive += int(enemy.type == Enemy.Type.SUMMONER)
+	for enemy in _pending:
+		alive += int(enemy.type == Enemy.Type.SUMMONER)
+	return type if alive < GameConfig.SUMMONER_MAX_ALIVE else Enemy.Type.FAST
+
+
+## Si quedan tan pocos que puede venir la oleada siguiente. Las crías de una invocadora no cuentan: nacen sin parar.
+func _is_almost_clear() -> bool:
+	if enemies.size() <= GameConfig.NEXT_WAVE_ENEMIES:
+		return true
+	if enemies.size() > GameConfig.NEXT_WAVE_ENEMIES + GameConfig.SUMMONER_MAX_BROOD * GameConfig.SUMMONER_MAX_ALIVE:
+		return false
+	var count := 0
+	for enemy in enemies:
+		count += int(enemy.summoner == 0)
+	return count <= GameConfig.NEXT_WAVE_ENEMIES
 
 
 func _update_wave(delta: float) -> void:
@@ -263,7 +319,7 @@ func _update_wave(delta: float) -> void:
 			if enemies.size() < max_enemies:
 				_spawn_next()
 				_remaining_in_wave -= 1
-	elif enemies.size() <= GameConfig.NEXT_WAVE_ENEMIES and boss == null:
+	elif boss == null and _is_almost_clear():
 		if current_wave < GameConfig.FINAL_WAVE:
 			_start_next_wave()
 		elif _finals_sent == FINALS.size():
@@ -320,7 +376,7 @@ func _spawn_next() -> void:
 		_elites_left -= 1
 		add_enemy(create_elite(_random_elite(), corner))
 	else:
-		var enemy := create(random_type(current_wave), corner)
+		var enemy := create(_next_type(), corner)
 		var index := Enemy.VARIANTS.find(enemy.type)
 		if index >= 0 and current_wave >= Enemy.VARIANT_WAVES[index] and _random.randf() < GameConfig.VARIANT_CHANCE:
 			enemy.mutate()
@@ -358,7 +414,7 @@ func send_stampede(count: int) -> void:
 ## Los que cuidan los suministros: aparecen alrededor, nunca encima de una camioneta.
 func send_guards(center: Vector2, count: int) -> void:
 	for i in mini(roundi(count * crowd), max_enemies - enemies.size() - _pending.size()):
-		_pending.append(create(random_type(current_wave), _guard_place(center)))
+		_pending.append(create(_next_type(), _guard_place(center)))
 
 
 func _guard_place(center: Vector2) -> Vector2:
@@ -452,7 +508,9 @@ func create(type: Enemy.Type, corner: Vector2) -> Enemy:
 		Enemy.Type.SPITTER:
 			return SpitterZombie.new(corner, scales)
 		Enemy.Type.BUFFER:
-			return BufferZombie.new(corner, scales)
+			return BufferZombie.new(corner, scales, current_wave - GameConfig.BUFFER_MIN_WAVE)
+		Enemy.Type.SUMMONER:
+			return SummonerZombie.new(corner, scales)
 		Enemy.Type.BROOD_CARRIER:
 			return BroodCarrier.new(corner, scales)
 		Enemy.Type.LEAPER:
@@ -562,6 +620,21 @@ func _on_brood_burst(center: Vector2, scales: Vector3, count: int) -> void:
 		_pending.append(FastZombie.new(corner.clamp(Vector2(20, 20), limit), scales))
 
 
+## Las crías de una invocadora, hasta donde haya lugar en el mapa.
+func _on_brood_called(summoner: SummonerZombie, count: int) -> void:
+	count = mini(count, max_enemies - enemies.size() - _pending.size())
+	if count <= 0:
+		return
+	for i in count:
+		var half := Vector2.ONE * GameConfig.FAST_ZOMBIE_SIZE / 2.0
+		var cub := FastZombie.new(summoner.position + SummonerZombie.brood_place(i) - half, summoner.brood_scales)
+		cub.xp = GameConfig.XP_SUMMONER_BROOD
+		cub.summoner = summoner.get_instance_id()
+		_pending.append(cub)
+	summoner.start_over()
+	summoned.emit(summoner)
+
+
 func _remove_dead() -> void:
 	for i in range(enemies.size() - 1, -1, -1):
 		var enemy := enemies[i]
@@ -577,7 +650,11 @@ func _remove_dead() -> void:
 		if effects != null:
 			_show_death(enemy)
 		total_kills += 1
-		enemy_killed.emit(enemy.type, enemy.is_boss or enemy.is_elite or enemy.type in HEAVY)
+		# Las crías no suman para las misiones: con la invocadora viva serían gratis
+		if enemy.summoner == 0:
+			enemy_killed.emit(enemy.type, enemy.is_boss or enemy.is_elite or enemy.type in HEAVY)
+		if enemy.is_elite:
+			elites.erase(enemy)
 		enemies.remove_at(i)
 		enemy.queue_free()
 
@@ -610,6 +687,7 @@ func remove_mirror(enemy: Enemy) -> void:
 	if enemy == boss:
 		boss = null
 	enemies.erase(enemy)
+	elites.erase(enemy)
 	_show_death(enemy)
 	if enemy is ExplosiveZombie:
 		effects.add_explosion(enemy.position, GameConfig.EXPLOSIVE_ZOMBIE_RADIUS)
@@ -633,6 +711,8 @@ func _drop_xp(enemy: Enemy) -> void:
 		for i in GameConfig.ELITE_ORBS:
 			var place := enemy.position + Vector2.from_angle(i * TAU / GameConfig.ELITE_ORBS) * enemy.size
 			loot.spawn_xp_orb(place, roundi(amount / GameConfig.ELITE_ORBS), enemy.xp_rarity)
+		for i in GameConfig.ELITE_SCRAP:
+			loot.add_item(LootManager.Kind.SCRAP, enemy.position)
 		return
 	loot.spawn_xp_orb(enemy.position, roundi(amount), enemy.xp_rarity)
 
@@ -644,7 +724,7 @@ static func xp_step(wave: int) -> float:
 
 func _draw() -> void:
 	for enemy in enemies:
-		if enemy.marks_ground and (enemy.is_boss or Enemy.view.has_point(enemy.position)):
+		if enemy.marks_ground and (enemy.is_boss or Enemy.view.has_point(enemy.position) or (enemy.attack != null and enemy.attack.is_warning())):
 			enemy.draw_ground(self)
 	for puddle in _acid_puddles:
 		puddle.draw_on(self)

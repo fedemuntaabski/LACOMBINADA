@@ -100,6 +100,8 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	game.enemies.blast_set.connect(_on_blast_set)
 	game.enemies.special_started.connect(_on_special_started)
 	game.enemies.leapt.connect(_on_leapt)
+	game.enemies.summoned.connect(_on_summoned)
+	game.enemies.elite_warned.connect(_on_elite_warned)
 	game.missions.started.connect(_on_mission_started)
 	game.missions.finished.connect(_on_mission_finished)
 	game.events.started.connect(_on_event_started)
@@ -272,6 +274,18 @@ func _on_leapt(enemy: Enemy, target: Vector2) -> void:
 	_events.add_point(target)
 
 
+func _on_summoned(enemy: Enemy) -> void:
+	_events.add_byte(Event.SUMMONED)
+	_events.add_byte(enemy.net_id)
+
+
+func _on_elite_warned(enemy: Enemy, target: Vector2) -> void:
+	_events.add_byte(Event.ELITE_WARNED)
+	_events.add_byte(enemy.net_id)
+	_events.add_point(target)
+	_is_urgent = true
+
+
 func _on_mission_started(mission: Mission) -> void:
 	_events.add_byte(Event.MISSION_STARTED)
 	_events.add_byte(mission.kind)
@@ -395,8 +409,8 @@ func _add_near(packet: Packet) -> void:
 			continue
 		var enemy := _by_id[id]
 		var point := enemy.position
-		# El recién aparecido no espera a que le toque a su grupo
-		var is_near := enemy.is_boss or _untold[id] > 0
+		# El recién aparecido no espera a que le toque a su grupo, y los mini jefes embisten desde lejos
+		var is_near := enemy.is_boss or enemy.is_elite or _untold[id] > 0
 		for center in _near_points:
 			if absf(point.x - center.x) < NEAR and absf(point.y - center.y) < NEAR:
 				is_near = true
@@ -472,7 +486,7 @@ func _add_enemy(packet: Packet, enemy: Enemy) -> void:
 			flags |= Flag.CHILLED
 		if enemy.is_burning():
 			flags |= Flag.BURNING
-	if enemy.is_variant:
+	if enemy.has_variant_flag():
 		flags |= Flag.VARIANT
 	elif not enemy.alive:
 		flags |= Flag.DYING

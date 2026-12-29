@@ -31,10 +31,16 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 func promote() -> void:
 	super()
 	_brood_count *= GameConfig.ELITE_BROOD
+	attack = EliteAttack.new(self)
+	marks_ground = true
 
 
 func step(delta: float, player_position: Vector2) -> void:
-	super(delta, player_position)
+	if attack != null and alive and attack.step(delta, player_position):
+		_cool_down(delta)
+		_animate_walk(player_position - position, 0.0)
+	else:
+		super(delta, player_position)
 	if alive or _has_burst:
 		return
 	_death_timer += delta
