@@ -10,7 +10,7 @@ Todos los números del juego están en `scripts/config/game_config.gd`. No ponga
 ## Pasos
 
 1. Mirá cómo está. Cada experimento aísla una cosa y da el margen de error (qué hace cada uno: `docs/SIMULADOR.md`):
-   - `python herramientas/balance armas`: cada arma contra una horda, en tres momentos. Tarda 7 segundos.
+   - `python herramientas/balance armas`: cada arma contra una horda, en tres momentos. Tarda 20 segundos.
    - `python herramientas/balance vehiculos 30`: cada vehículo solo, de a dos iguales, y cuánto aporta en todas las parejas. Tarda 9 minutos.
    - `python herramientas/balance propias 40`: cuánto suma cada mejora propia, contra la misma apagada. Tarda 30 minutos. Una mejora propia nueva hay que sumarla a `APAGADAS`, en `experimentos.py`.
    - `python herramientas/balance eventos 40`: qué pasa si solo sale ese evento, contra ninguno. Tarda 13 minutos.

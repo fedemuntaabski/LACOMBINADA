@@ -4,6 +4,18 @@ Los números salen de `python herramientas/balance simular`, que hace jugar al j
 
 Con la misma semilla sale siempre la misma partida, golpe por golpe. Antes no: los sonidos le sacaban números al azar al juego según el reloj de la computadora, y ahora tienen su propio azar. Los valores de balance no cambiaron. Las optimizaciones del 28 de diciembre de 2026 se controlaron así: las mismas semillas, antes y después, dieron partidas idénticas.
 
+## Más experiencia desde la 10, surtidores y Toma de aire (29 de diciembre de 2026)
+
+Fede jugó con tres vehículos: llegó a la 18 con la camioneta y a la 21 o 22 con el auto. Sintió que desde la oleada 10 se subía poco de nivel.
+
+- **Experiencia:** desde la oleada 10 cada una deja 16 % más que la anterior (`XP_LATE_GROWTH`), además de los saltos de cada cinco. Antes se pasaba de 3 niveles por oleada a 1 o 1,5; ahora son 2 o más. Los jefes se endurecen con parte de esos niveles (`BOSS_LEVEL_LATE`).
+- **Surtidores:** llenan el tanque de cualquier vehículo (antes, 60 litros). En equipo hay siempre 3 (antes, 2 de a dos y de a tres).
+- **Toma de aire:** 2 de vida por cada zombi que agarra el estampido (antes 0,6), hasta 16 por onda.
+
+Medido con el experto solo, 24 partidas, con la experiencia creciendo 12 % (la primera prueba) y sin los cambios de armas ni del blindado: la camioneta pasó de 12,5 a 15,1 oleadas y el auto de 8,4 a 11,7. Con 16 %, la camioneta dio 16,1 y ganó el 46 %. **Con el tanque lleno en cada surtidor, la nafta pesa mucho menos:** la camioneta pasó de estar 7 % del tiempo sin combustible a 1 %. Que el surtidor tarde 20 segundos en vez de 10 en volver no lo cambió.
+
+No se midió todo junto: Fede pidió publicarlo así. Las armas y el blindado también ayudan, así que lo más probable es que haya quedado más fácil. Lo primero para tocar es `XP_LATE_GROWTH` y `WAVE_BASE_ENEMIES`.
+
 ## Minas y sierras más fuertes (29 de diciembre de 2026)
 
 Fede jugó partidas enteras y las sintió muy débiles. El banco de armas las veía casi normales porque solo probaba dar vueltas en el medio de la horda. Ahora `armas` mide también escapando y contra un jefe, y ahí apareció el problema: contra un jefe las minas sacaban un tercio de lo normal, y las sierras, dos tercios.
