@@ -664,7 +664,11 @@ func test_bad_connection_catches_up() -> void:
 	for i in 10:
 		var count := host.enemies.enemies.size()
 		_run(0.7)
-		if host.enemies.enemies.size() == count:
+		# Con las tarjetas recién abiertas todo está frenado, y el nivel nuevo se ve al seguir
+		if host.is_choosing():
+			for game in _games:
+				game.skip_undecided()
+		elif host.enemies.enemies.size() == count:
 			break
 	var alive := {}
 	for enemy in host.enemies.enemies:
@@ -823,3 +827,31 @@ func test_network_is_light() -> void:
 			errors[errors.size() / 2], errors[errors.size() * 95 / 100], mate_errors[mate_errors.size() / 2]])
 	check(errors[errors.size() * 95 / 100] < 30.0, "los invitados ven a los zombis donde están")
 	check(mate_errors[mate_errors.size() / 2] < 12.0, "y a los compañeros también: %.1f px" % mate_errors[mate_errors.size() / 2])
+
+
+## Llegan aunque se pierdan mensajes, sanas o lastimadas, y las comunes siguen siendo comunes.
+func test_variants_travel() -> void:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	for truck in _games[0].trucks:
+		truck.weapons.weapons.clear()
+	var originals: Array[Enemy] = []
+	for i in Enemy.VARIANTS.size() * 4:
+		var zombie := manager.create(Enemy.VARIANTS[i % 3], _games[0].player.position + Vector2(420 + i * 40, 0))
+		if i % 2 == 0:
+			zombie.mutate()
+		zombie.max_health = 1e6
+		zombie.health = 1e6 if i < 6 else 5e5
+		manager.add_enemy(zombie)
+		originals.append(zombie)
+	for turn in 3:
+		_run(0.7)
+		for zombie in originals:
+			var mirror := _mirror_of(zombie)
+			check(mirror != null and mirror.type == zombie.type, "llega, y del mismo tipo")
+			if mirror != null:
+				check(mirror.is_variant == zombie.is_variant and mirror.size == zombie.size and mirror.skin == zombie.skin and mirror.alive, "se ve igual")

@@ -356,21 +356,22 @@ func _read_truck(packet: Packet) -> void:
 ## Si no viene completo, está sano, sin efectos y es del mismo tipo que antes.
 func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 	var known := _enemies[id]
-	var header := packet.read_byte() if is_full else (known.type_code() if known != null else 0)
+	var header := packet.read_byte() if is_full else _known_header(known)
 	var point := packet.read_point()
 	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
 	var code := mini(header & 15, Enemy.Type.size() + Enemy.ELITES.size() - 1)
 	var is_elite := code >= Enemy.Type.size()
 	var type := Enemy.ELITES[code - Enemy.Type.size()] if is_elite else code as Enemy.Type
+	var is_variant := header & Flag.VARIANT != 0 and not is_elite and type in Enemy.VARIANTS
 	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
 	if packet.broken or id == 0 or (known == null and not is_full):
 		return
 	var enemy := known
-	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite):
+	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite or enemy.is_variant != is_variant):
 		_remove(id)
 		enemy = null
 	if enemy == null:
-		enemy = _create(id, type, is_elite, point)
+		enemy = _create(id, type, is_elite, is_variant, point)
 	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
 	if elapsed > 0.0 and elapsed < 1.0:
 		var top := MAX_SPEED if enemy.is_boss or enemy.airborne else enemy.speed * game.enemies.pace * PUSHED
@@ -395,10 +396,19 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 		enemy.read_state(packet)
 
 
-func _create(id: int, type: Enemy.Type, is_elite: bool, point: Vector2) -> Enemy:
+## Lo que se sabe del que solo mandó dónde está.
+func _known_header(known: Enemy) -> int:
+	if known == null:
+		return 0
+	return known.type_code() | (Flag.VARIANT if known.is_variant else 0)
+
+
+func _create(id: int, type: Enemy.Type, is_elite: bool, is_variant: bool, point: Vector2) -> Enemy:
 	var enemy: Enemy = Boss.of_type(type, point) if type in Boss.FIRST_WAVES else game.enemies.create(type, point)
 	if is_elite:
 		enemy.promote()
+	elif is_variant:
+		enemy.mutate()
 	enemy.mirrored = true
 	enemy.net_id = id
 	enemy.position = point

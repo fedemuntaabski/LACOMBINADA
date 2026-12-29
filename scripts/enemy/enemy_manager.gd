@@ -163,7 +163,7 @@ func land_acid(index: int, center: Vector2) -> void:
 	_acid_puddles.append(AcidPuddle.new(center))
 
 
-## Un charco que no viene de un escupitajo: el de un mini jefe.
+## Un charco que no viene de un escupitajo: el de un mini jefe o un tóxico.
 func spill_acid(center: Vector2) -> void:
 	_acid_puddles.append(AcidPuddle.new(center))
 	acid_landed.emit(NO_SHOT, center)
@@ -318,7 +318,11 @@ func _spawn_next() -> void:
 		_elites_left -= 1
 		add_enemy(create_elite(_random_elite(), corner))
 	else:
-		add_enemy(create(random_type(current_wave), corner))
+		var enemy := create(random_type(current_wave), corner)
+		var index := Enemy.VARIANTS.find(enemy.type)
+		if index >= 0 and current_wave >= Enemy.VARIANT_WAVES[index] and _random.randf() < GameConfig.VARIANT_CHANCE:
+			enemy.mutate()
+		add_enemy(enemy)
 
 
 func _random_elite() -> Enemy.Type:
@@ -563,7 +567,7 @@ func _remove_dead() -> void:
 			boss = null
 			if current_wave == GameConfig.FINAL_WAVE:
 				_give_respite()
-		if enemy.is_elite and enemy.type == Enemy.Type.BROOD_CARRIER:
+		if (enemy.is_elite and enemy.type == Enemy.Type.BROOD_CARRIER) or (enemy.is_variant and enemy.type == Enemy.Type.EXPLOSIVE):
 			spill_acid(enemy.position)
 		_drop_xp(enemy)
 		if effects != null:

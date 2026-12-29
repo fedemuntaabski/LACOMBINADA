@@ -465,7 +465,9 @@ func _add_enemy(packet: Packet, enemy: Enemy) -> void:
 			flags |= Flag.CHILLED
 		if enemy.is_burning():
 			flags |= Flag.BURNING
-	if not enemy.alive:
+	if enemy.is_variant:
+		flags |= Flag.VARIANT
+	elif not enemy.alive:
 		flags |= Flag.DYING
 	var is_wounded := enemy.health < enemy.max_health
 	if is_wounded:

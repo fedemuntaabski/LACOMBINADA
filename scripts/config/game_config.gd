@@ -1107,6 +1107,25 @@ const ELITE_SHOCK_RADIUS := 130.0
 ## Qué parte de su golpe de contacto pega ahí
 const ELITE_SHOCK_DAMAGE := 0.5
 
+# ---------- VARIANTES (zombis comunes que cada tanto salen distintos: otro color y otro tamaño)
+
+## Qué parte de los rápidos, lentos y explosivos sale distinta
+const VARIANT_CHANCE := 0.15
+## Cuánta más experiencia dejan
+const VARIANT_XP := 1.3
+## Rabioso (rápido): desde qué oleada, y cuánto cambian su vida, su velocidad y su tamaño
+const RABID_MIN_WAVE := 4
+const RABID_HEALTH := 0.6
+const RABID_SPEED := 1.15
+const RABID_SIZE := 0.85
+## Tóxico (explosivo): desde qué oleada, y su tamaño. Al explotar deja un charco de ácido
+const TOXIC_MIN_WAVE := 6
+const TOXIC_SIZE := 1.15
+## Coloso (lento): desde qué oleada, y cuánto cambian su vida y su tamaño
+const COLOSSUS_MIN_WAVE := 7
+const COLOSSUS_HEALTH := 1.8
+const COLOSSUS_SIZE := 1.35
+
 # ---------- LA OLEADA FINAL
 
 ## La última: el que la limpia gana la partida

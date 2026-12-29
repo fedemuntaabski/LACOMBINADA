@@ -16,7 +16,7 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"flechas": _guides, "marcado": _target, "minijefes": _elites, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
 		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch, "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
@@ -251,6 +251,22 @@ func _elites() -> Game:
 		_add(game, Enemy.ELITES[i], elite.position + Vector2(95, 30), 9000.0)
 		_add(game, Enemy.Type.FAST, elite.position + Vector2(-70, 50), 9000.0)
 	_run(game, 40)
+	return game
+
+
+## Cada común al lado de su versión distinta, y abajo hechizados y con frío.
+func _variants() -> Game:
+	var game := _game(NOON, 8)
+	game.weapons.weapons.clear()
+	for i in Enemy.VARIANTS.size() * 2:
+		for is_variant: bool in [false, true]:
+			var enemy := _add(game, Enemy.VARIANTS[i % 3], CENTER + Vector2(-420 + i % 3 * 340 + (90 if is_variant else 0), 130 if i > 2 else -110), 900.0)
+			if is_variant:
+				enemy.mutate()
+			enemy.health *= 0.7
+			if i > 2:
+				enemy.apply_buff(0.2, 0.15, 9.0)
+	_run(game, 20)
 	return game
 
 

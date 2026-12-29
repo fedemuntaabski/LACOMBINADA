@@ -626,6 +626,51 @@ func test_elites_have_their_own_trick() -> void:
 		manager.clear_all()
 
 
+func test_variants_are_different() -> void:
+	var manager := create_manager()
+	manager.current_wave = 8
+	for type in Enemy.VARIANTS:
+		var common := manager.create(type, CENTER)
+		var variant := manager.create(type, CENTER)
+		variant.mutate()
+		check(variant.tint != common.tint and variant.size != common.size and variant.xp > common.xp, "%s: se distingue y deja más" % Enemy.NAMES[type])
+		manager.add_enemy(common)
+		manager.add_enemy(variant)
+		variant.apply_buff(0.2, 0.1, 1.0)
+		variant.end_buff()
+		variant.take_damage(0.0)
+		variant.update_buff(1.0)
+		check_equal(variant.tint, variant.skin, "vuelve a su color")
+		variant.take_damage(1e9)
+		manager._remove_dead()
+		check_equal(manager._acid_puddles.size(), 1 if type == Enemy.Type.EXPLOSIVE else 0, "%s: charco" % Enemy.NAMES[type])
+		manager.clear_all()
+
+
+## Salen desde su oleada, y más o menos uno de cada siete.
+func test_waves_bring_variants() -> void:
+	var manager := create_manager()
+	for wave: int in [3, 5, 21]:
+		manager.current_wave = wave
+		manager._boss_spawned = true
+		manager._elites_left = 0
+		var able := 0
+		var changed := 0
+		for i in 3000:
+			manager._spawn_next()
+			var enemy := manager.enemies[0]
+			var index := Enemy.VARIANTS.find(enemy.type)
+			if index >= 0 and wave >= Enemy.VARIANT_WAVES[index]:
+				able += 1
+				changed += int(enemy.is_variant)
+			else:
+				check(not enemy.is_variant, "todavía no le toca")
+			manager.enemies.clear()
+			enemy.free()
+		if able > 0:
+			check_near(changed / float(able), GameConfig.VARIANT_CHANCE, 0.04, "variantes en la oleada %d" % wave)
+
+
 func test_waves_bring_their_elites() -> void:
 	var game := create_game()
 	game.player.god_mode = true

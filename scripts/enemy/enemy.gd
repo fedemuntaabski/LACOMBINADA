@@ -14,6 +14,12 @@ const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type
 ## El resplandor de cada uno, en el mismo orden.
 const ELITE_GLOWS: Array[Color] = [Color(1.0, 0.55, 0.15), Color(0.85, 0.35, 1.0), Color(1.0, 0.2, 0.12), Color(0.45, 1.0, 0.35)]
 
+## Los comunes que a veces salen distintos: el rabioso, el coloso y el tóxico.
+const VARIANTS: Array[Type] = [Type.FAST, Type.SLOW, Type.EXPLOSIVE]
+## De qué color es cada uno y desde qué oleada viene, en el mismo orden.
+const VARIANT_SKINS: Array[Color] = [Color(1.6, 0.62, 0.52), Color(0.5, 0.52, 0.66), Color(0.68, 1.4, 0.45)]
+const VARIANT_WAVES: Array[int] = [GameConfig.RABID_MIN_WAVE, GameConfig.COLOSSUS_MIN_WAVE, GameConfig.TOXIC_MIN_WAVE]
+
 ## Brillo de un instante al recibir un golpe.
 const HIT_COLOR := Color(1.5, 1.38, 1.3)
 const HIT_TIME := 0.07
@@ -59,6 +65,10 @@ var is_boss := false
 ## Es un mini jefe.
 var is_elite := false
 var glow := Color.WHITE
+## Es la versión distinta de los de su tipo.
+var is_variant := false
+## Su color de siempre: a los efectos se les suma encima.
+var skin := Color.WHITE
 
 var blood := Color(0.5, 0.06, 0.05)
 
@@ -155,7 +165,7 @@ func take_damage(amount: float) -> void:
 	if not mirrored:
 		health -= amount * weakness
 	if _flash_timer <= 0.0:
-		_set_tint(HIT_COLOR)
+		_set_tint(skin * HIT_COLOR)
 	_flash_timer = HIT_TIME
 	timers_running = true
 	if health <= 0.0:
@@ -172,8 +182,30 @@ func promote() -> void:
 	damage *= GameConfig.ELITE_DAMAGE
 	xp = roundi(xp * GameConfig.ELITE_XP)
 	xp_rarity = XPOrb.Rarity.UNIQUE
-	size *= GameConfig.ELITE_SIZE
-	scale = Vector2.ONE * GameConfig.ELITE_SIZE
+	_resize(GameConfig.ELITE_SIZE)
+
+
+## Lo convierte en la versión distinta de su tipo. Se usa apenas nace.
+func mutate() -> void:
+	is_variant = true
+	skin = VARIANT_SKINS[VARIANTS.find(type)]
+	tint = skin
+	xp = roundi(xp * GameConfig.VARIANT_XP)
+	match type:
+		Type.FAST:
+			toughen(GameConfig.RABID_HEALTH, GameConfig.RABID_SPEED)
+			_resize(GameConfig.RABID_SIZE)
+		Type.SLOW:
+			toughen(GameConfig.COLOSSUS_HEALTH, 1.0)
+			_resize(GameConfig.COLOSSUS_SIZE)
+		Type.EXPLOSIVE:
+			blood = Color(0.3, 0.5, 0.05)
+			_resize(GameConfig.TOXIC_SIZE)
+
+
+func _resize(factor: float) -> void:
+	size *= factor
+	scale = Vector2.ONE * factor
 	_low_limit = Vector2(size, size) / 2.0
 	_high_limit = Arena.size - _low_limit
 
@@ -284,8 +316,8 @@ func _refresh_speed() -> void:
 
 func _refresh_color() -> void:
 	if _flash_timer <= 0.0:
-		_set_tint(BURNING_COLOR if _burn_timer > 0.0 else CHILLED_COLOR if _chill_timer > 0.0 \
-				else BUFFED_COLOR if _buff_timer > 0.0 else Color.WHITE)
+		_set_tint(skin * (BURNING_COLOR if _burn_timer > 0.0 else CHILLED_COLOR if _chill_timer > 0.0 \
+				else BUFFED_COLOR if _buff_timer > 0.0 else Color.WHITE))
 
 
 func _set_tint(color: Color) -> void:
@@ -404,9 +436,9 @@ func _draw_figure(color := Color.WHITE) -> void:
 	figure.draw(self, _direction, _frame, Vector2.ZERO, color * tint)
 
 
-## Como los de DrawUtil, pero teñidos.
+## Como los de DrawUtil, pero teñidos. Sin el color de su piel: la barra y la flecha son iguales en todos.
 func _rect(area: Rect2, color: Color) -> void:
-	draw_texture_rect_region(Atlas.TEXTURE, area, Atlas.WHITE, color * tint)
+	draw_texture_rect_region(Atlas.TEXTURE, area, Atlas.WHITE, color * tint / skin)
 
 
 func _oval(area: Rect2, color: Color) -> void:
