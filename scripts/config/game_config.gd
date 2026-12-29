@@ -770,8 +770,8 @@ const XP_STEP_WAVES := 5
 const XP_STEP_BONUS := 0.25
 ## Desde qué oleada, además, la experiencia crece en cada una: ahí los niveles ya piden mucho y subir se hacía lento
 const XP_LATE_WAVE := 10
-## Cuánto se multiplica en cada oleada desde ahí (1.12 = 12 % más que en la anterior)
-const XP_LATE_GROWTH := 1.12
+## Cuánto se multiplica en cada oleada desde ahí (1.16 = 16 % más que en la anterior)
+const XP_LATE_GROWTH := 1.16
 
 # ---------- BONIFICACIONES DE NIVEL
 
@@ -800,8 +800,8 @@ const BOSS_RANK_HEALTH := 1.15
 const BOSS_LEVEL_BASE := 12.0
 ## Niveles de más que se esperan por cada oleada
 const BOSS_LEVEL_PER_WAVE := 1.0
-## Los que se suman por oleada desde XP_LATE_WAVE: la experiencia de más es ventaja del jugador, no del jefe
-const BOSS_LEVEL_LATE := 0.7
+## Los que se suman por oleada desde XP_LATE_WAVE: casi toda la experiencia de más queda de ventaja para el jugador
+const BOSS_LEVEL_LATE := 0.6
 ## Vida que suma un jefe por cada nivel del personaje por encima del esperado (0.04 = 4 %)
 const BOSS_LEVEL_HEALTH := 0.04
 ## Lo máximo que se multiplica la vida de un jefe por el nivel del personaje
