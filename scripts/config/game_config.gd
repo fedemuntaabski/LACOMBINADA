@@ -1097,7 +1097,11 @@ const COOP_CHOICE_TIME := 15.0
 ## Cuánto tarda en salir la primera misión (segundos)
 const MISSION_FIRST_WAIT := 30.0
 ## Descanso entre una misión y la siguiente (segundos)
-const MISSION_WAIT := 25.0
+const MISSION_WAIT := 20.0
+## Lo que se le puede sumar a esa espera, al azar (segundos)
+const MISSION_WAIT_EXTRA := 25.0
+## Respiro después de un evento, una misión o un jefe: antes de esto no empieza otra cosa (segundos)
+const CALM_TIME := 8.0
 ## Tiempo límite para cumplir cada misión (segundos)
 const MISSION_TIME := 75.0
 ## Zombis que pide matar en la primera oleada
@@ -1168,7 +1172,9 @@ const MISSION_TARGET_SPEED := 1.7
 ## Cuánto tarda en llegar el primer evento (segundos)
 const EVENT_FIRST_WAIT := 50.0
 ## Descanso entre un evento y el siguiente (segundos)
-const EVENT_WAIT := 40.0
+const EVENT_WAIT := 25.0
+## Lo que se le puede sumar a esa espera, al azar (segundos)
+const EVENT_WAIT_EXTRA := 35.0
 ## Cuánto dura un evento (segundos)
 const EVENT_TIME := 20.0
 ## Furia: cuánto más pegan las armas (1.35 = 35 % más)
@@ -1225,6 +1231,8 @@ const EVENT_HUNT_ANGER := 1.2
 const ELITE_MIN_WAVE := 6
 ## Cada cuántas oleadas viene uno más
 const ELITE_WAVES_PER_EXTRA := 6
+## Cuántos mini jefes puede haber a la vez: los demás esperan a que caiga uno, y si la oleada termina antes no vienen
+const ELITE_MAX_ALIVE := 2
 ## Cuántas veces más vida tienen que uno común de su tipo
 const ELITE_HEALTH := 6.0
 ## Cuánto más pegan

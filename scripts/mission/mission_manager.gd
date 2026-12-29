@@ -17,6 +17,8 @@ const PLACE_BLEND := 9.0
 
 ## En la computadora de un invitado: no decide nada, muestra lo que cuenta el anfitrión.
 var mirrored := false
+## Hay un evento o un jefe: la próxima misión espera, y arranca después de un respiro.
+var is_held := false
 var players: Array[Player] = []
 var enemies: EnemyManager
 ## La oleada actual: de ella depende cuánto se pide.
@@ -41,7 +43,9 @@ func set_seed(value: int) -> void:
 
 func step(delta: float) -> void:
 	if current == null:
-		if not mirrored:
+		if is_held:
+			_wait = maxf(_wait, GameConfig.CALM_TIME)
+		elif not mirrored:
 			_wait -= delta
 			if _wait <= 0.0:
 				start(_pick_kind())
@@ -173,7 +177,7 @@ func _finish(success: bool) -> void:
 	if is_instance_valid(_target):
 		_target.errand = Vector2.INF
 	_target = null
-	_wait = GameConfig.MISSION_WAIT
+	_wait = GameConfig.MISSION_WAIT + _random.randf() * GameConfig.MISSION_WAIT_EXTRA
 	queue_redraw()
 	finished.emit(mission, success)
 

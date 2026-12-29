@@ -303,8 +303,13 @@ func step(delta: float, direction: Vector2) -> void:
 		_sync.after_step(delta)
 
 
-## Lo que cambian la noche, los eventos y los premios.
+## Lo que cambian la noche, los eventos y los premios, y a quién le toca esperar.
 func _apply_conditions() -> void:
+	# De a una cosa por vez: un jefe, un evento o una misión
+	var is_busy := enemies.boss != null or enemies.current_wave == GameConfig.FINAL_WAVE
+	missions.is_held = is_busy or events.current != EventManager.NONE
+	events.is_held = is_busy or missions.current != null
+	enemies.is_wave_paused = events.is_swarm()
 	Enemy.weakness = events.weapon_damage()
 	enemies.pace = events.zombie_pace()
 	enemies.bounty = events.experience()

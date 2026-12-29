@@ -197,7 +197,7 @@ func _play(job: Dictionary) -> Dictionary:
 			if game.events.current == EventManager.NONE:
 				event_wait -= DT
 				if event_wait <= 0.0 and only_event >= 0:
-					event_wait = GameConfig.EVENT_WAIT
+					event_wait = GameConfig.EVENT_WAIT + GameConfig.EVENT_WAIT_EXTRA / 2.0
 					game.events.start(only_event as EventManager.Kind)
 		for pilot in _pilots:
 			_drive(game, pilot, time)

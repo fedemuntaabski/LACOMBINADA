@@ -50,6 +50,8 @@ var effects: EffectLayer
 var current_wave := 0
 var total_kills := 0
 var spawn_enabled := true
+## Los que faltan de la oleada esperan: hay un enjambre.
+var is_wave_paused := false
 ## Cuántas veces más zombis trae cada oleada, y más vida los jefes, cuando juegan varios.
 var crowd := 1.0
 var toughness := 1.0
@@ -313,6 +315,8 @@ func _update_wave(delta: float) -> void:
 	if not _wave_in_progress:
 		_start_next_wave()
 	elif _remaining_in_wave > 0:
+		if is_wave_paused:
+			return
 		_spawn_timer += delta
 		if _spawn_timer >= GameConfig.ENEMY_SPAWN_INTERVAL / crowd:
 			_spawn_timer = 0.0
@@ -371,7 +375,7 @@ func _spawn_next() -> void:
 		_boss_spawned = true
 		boss = Boss.create(current_wave, corner, toughness, _crew_level())
 		add_enemy(boss)
-	elif _elites_left > 0 and _random.randf() * _remaining_in_wave < _elites_left:
+	elif _elites_left > 0 and elites.size() < GameConfig.ELITE_MAX_ALIVE and _random.randf() * _remaining_in_wave < _elites_left:
 		# Repartidos en cualquier momento de la oleada
 		_elites_left -= 1
 		add_enemy(create_elite(_random_elite(), corner))

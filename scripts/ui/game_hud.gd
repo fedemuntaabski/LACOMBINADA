@@ -88,6 +88,9 @@ var _banner_text := ""
 var _banner_detail := ""
 var _banner_time := BANNER_TIME
 var _banner_left := 0.0
+## Lo que se anunció mientras había otro cartel: sale después.
+var _next_text := ""
+var _next_detail := ""
 var _announced_wave := 0
 ## Ya se avisó que el jefe de ahora se transformó.
 var _announced_last := false
@@ -198,12 +201,16 @@ func _update_banner(delta: float) -> void:
 			announce("OLEADA %d%s" % [_announced_wave, " · JEFE" if is_boss else ""])
 	var is_last := enemies.boss != null and enemies.boss.unleashed
 	if is_last and not _announced_last:
-		announce(enemies.boss.title(), Boss.LAST_HINTS[enemies.boss.type])
+		announce(enemies.boss.title(), Boss.LAST_HINTS[enemies.boss.type], true)
 	_announced_last = is_last
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		_banner.visible = _banner_left > 0.0 and player.alive and not _is_won()
 		_banner.modulate.a = clampf(minf(_banner_left / 0.7, (_banner_time - _banner_left) / 0.2), 0.0, 1.0)
+	elif not _next_text.is_empty():
+		var text := _next_text
+		_next_text = ""
+		announce(text, _next_detail)
 
 
 func _on_hunt_ended(caught: bool) -> void:
@@ -220,8 +227,14 @@ func _on_night_changed(boon: int) -> void:
 		announce("CAE LA NOCHE", "A favor: %s     En contra: %s" % [EventManager.BOON_NAMES[boon].to_lower(), EventManager.NIGHT_DRAWBACK.to_lower()])
 
 
-## Con una explicación debajo queda más tiempo, para que se llegue a leer.
-func announce(text: String, detail := "") -> void:
+## Con una explicación debajo queda más tiempo, para que se llegue a leer. Un cartel no tapa a otro que tiene explicación:
+## espera su turno, y si ya había uno esperando queda el que explica algo. `urgent` sale en el acto.
+func announce(text: String, detail := "", urgent := false) -> void:
+	if not urgent and _banner_left > 0.0 and not _banner_detail.is_empty():
+		if _next_text.is_empty() or not detail.is_empty():
+			_next_text = text
+			_next_detail = detail
+		return
 	_banner_text = text
 	_banner_detail = detail
 	_banner_time = BANNER_TIME if detail.is_empty() else LONG_BANNER_TIME

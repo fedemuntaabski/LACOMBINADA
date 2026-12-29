@@ -43,6 +43,8 @@ const PREY_REACH := 300.0
 
 ## En la computadora de un invitado: no decide nada, muestra lo que cuenta el anfitrión.
 var mirrored := false
+## Hay una misión o un jefe: el próximo evento espera, y arranca después de un respiro.
+var is_held := false
 var players: Array[Player] = []
 var enemies: EnemyManager
 var loot: LootManager
@@ -88,7 +90,7 @@ func step(delta: float, is_night: bool) -> void:
 			_step_hunt()
 		if time_left <= 0.0:
 			current = NONE
-			_wait = GameConfig.EVENT_WAIT + delta
+			_wait = GameConfig.EVENT_WAIT + _random.randf() * GameConfig.EVENT_WAIT_EXTRA + delta
 	if mirrored:
 		return
 	if is_night != _is_night:
@@ -101,6 +103,8 @@ func step(delta: float, is_night: bool) -> void:
 			_warn_lightning()
 	elif current == Kind.STAMPEDE:
 		_step_stampede(delta)
+	elif current == NONE and is_held:
+		_wait = maxf(_wait, GameConfig.CALM_TIME)
 	elif current == NONE:
 		_wait -= delta
 		if _wait <= 0.0:
@@ -188,6 +192,11 @@ func zombie_damage() -> float:
 
 func zombie_pace() -> float:
 	return GameConfig.EVENT_RUSH_SPEED if current == Kind.RUSH else 1.0
+
+
+## La estampida viene sola: mientras dura no entran más zombis de la oleada.
+func is_swarm() -> bool:
+	return current == Kind.STAMPEDE
 
 
 func experience() -> float:

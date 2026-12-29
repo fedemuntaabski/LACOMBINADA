@@ -32,10 +32,49 @@ func test_events_come_one_at_a_time() -> void:
 		check(events.current != EventManager.NONE, "empezó")
 		events.step(GameConfig.EVENT_TIME, false)
 		check_equal(events.current, EventManager.NONE, "terminó")
-		events.step(GameConfig.EVENT_WAIT - 0.1, false)
+		check(events._wait >= GameConfig.EVENT_WAIT and events._wait <= GameConfig.EVENT_WAIT + GameConfig.EVENT_WAIT_EXTRA + 0.3, "la espera es al azar: %s" % events._wait)
+		events.step(events._wait - 0.1, false)
 	check_equal(kinds.size(), 20, "cuántos hubo")
 	for i in range(1, kinds.size()):
 		check(kinds[i] != kinds[i - 1], "no se repite el mismo dos veces seguidas")
+
+
+func test_one_thing_at_a_time() -> void:
+	var game := _quiet_game()
+	game.missions.start(Mission.Kind.KILLS)
+	game.events._wait = 0.0
+	for i in 30:
+		game.step(FRAME, Vector2.ZERO)
+	check_equal(game.events.current, EventManager.NONE, "con una misión en curso no empieza un evento")
+	game.missions._finish(true)
+	game.step(FRAME, Vector2.ZERO)
+	check(game.events._wait > GameConfig.CALM_TIME - 0.1, "y después hay un respiro")
+	game.missions._wait = 0.0
+	game.events.start(EventManager.Kind.STAMPEDE)
+	game.step(FRAME, Vector2.ZERO)
+	check(game.missions.current == null and game.enemies.is_wave_paused, "con un enjambre no hay misión ni entra el resto de la oleada")
+	game.events.time_left = 0.0
+	game.enemies.boss = Boss.create(5, Vector2.ZERO)
+	game.enemies.add_enemy(game.enemies.boss)
+	game.events._wait = 0.0
+	for i in 30:
+		game.missions._wait = minf(game.missions._wait, 0.0)
+		game.step(FRAME, Vector2.ZERO)
+	check(game.missions.current == null and game.events.current == EventManager.NONE, "con un jefe no empieza nada")
+
+
+func test_banners_wait_their_turn() -> void:
+	var hud := _quiet_game().hud
+	hud._update_banner(FRAME)
+	hud.announce("UNO", "con explicación")
+	hud.announce("DOS")
+	check_equal(hud._banner_text, "UNO", "no lo tapa")
+	hud.announce("TRES", "también explica")
+	hud._banner_left = 0.0
+	hud._update_banner(FRAME)
+	check_equal([hud._banner_text, hud._next_text], ["TRES", ""], "sale después, y gana el que explica")
+	hud.announce("JEFE", "", true)
+	check_equal(hud._banner_text, "JEFE", "lo urgente no espera")
 
 
 func test_frenzy_hurts_everyone_more() -> void:
