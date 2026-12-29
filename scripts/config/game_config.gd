@@ -341,7 +341,7 @@ const ARMORED_SHIELD_LEVEL_FACTOR := 1.4
 # ---------- SISTEMA DE OLEADAS
 
 ## Número base de enemigos por oleada
-const WAVE_BASE_ENEMIES := 20
+const WAVE_BASE_ENEMIES := 17
 ## Incremento de enemigos por oleada
 const WAVE_ENEMY_INCREMENT := 10
 ## Máximo de enemigos simultáneos en el mapa
@@ -541,9 +541,9 @@ const XP_LEAPER_ZOMBIE := 28
 ## XP base otorgado por zombie blindado
 const XP_ARMORED_ZOMBIE := 42
 ## XP requerido para nivel 1 -> 2
-const XP_BASE_TO_LEVEL_UP := 240
+const XP_BASE_TO_LEVEL_UP := 280
 ## Factor de incremento de XP por nivel
-const XP_LEVEL_SCALING := 1.18
+const XP_LEVEL_SCALING := 1.17
 
 # ---------- MEJORAS/UPGRADES
 
@@ -725,7 +725,7 @@ const SNIPER_EVOLUTION_BLAST_DAMAGE := 0.7
 # ---------- ESCALADO DE OLEADAS
 
 ## Factor de escalado de vida de enemigos por oleada
-const WAVE_HEALTH_SCALING := 1.06
+const WAVE_HEALTH_SCALING := 1.05
 ## Factor de escalado de velocidad de enemigos por oleada
 const WAVE_SPEED_SCALING := 1.01
 ## Factor de escalado de daño de enemigos por oleada
@@ -747,7 +747,7 @@ const LEVEL_UP_FUEL_BONUS := 2.0
 ## Cada cuántas oleadas vuelve cada jefe
 const BOSS_REPEAT_WAVES := 10
 ## Cuánto se multiplica la vida de un jefe cada vez que vuelve
-const BOSS_REPEAT_HEALTH := 1.8
+const BOSS_REPEAT_HEALTH := 1.6
 ## Cuánto se multiplica el daño de un jefe cada vez que vuelve
 const BOSS_REPEAT_DAMAGE := 1.25
 ## Con qué parte de la vida un jefe se enfurece (0.5 = la mitad)
@@ -810,7 +810,7 @@ const BRUISER_CHARGE_COOLDOWN := 4.0
 ## Distancia mínima para activar carga
 const BRUISER_CHARGE_MIN_DISTANCE := 150.0
 ## XP otorgado por el Aplastador
-const XP_BRUISER_BOSS := 650
+const XP_BRUISER_BOSS := 400
 ## Cuánto avisa antes de embestir (segundos)
 const BRUISER_AIM_TIME := 0.6
 ## Embestidas seguidas cuando está furioso
@@ -956,7 +956,7 @@ const STALKER_HOWL_COOLDOWN := 11.0
 ## Saltadores que llegan con cada aullido
 const STALKER_HOWL_COUNT := 3
 ## XP otorgado por el Acechador
-const XP_STALKER_BOSS := 700
+const XP_STALKER_BOSS := 550
 ## Primera oleada en la que aparece el Acechador
 const STALKER_BOSS_WAVE := 8
 ## Desde la segunda visita, saltos seguidos aunque no esté furioso
@@ -1070,13 +1070,13 @@ const SCRAPPER_DROP_SPREAD := 150.0
 # ---------- EN EQUIPO
 
 ## Zombis de más por cada compañero (0.75 = con dos camionetas vienen 75 % más)
-const COOP_ENEMIES := 0.75
+const COOP_ENEMIES := 0.6
 ## Cuánto más se endurecen los zombis en cada oleada por cada compañero (0.03 = 3 % más de vida por oleada)
-const COOP_WAVE_HEALTH := 0.03
+const COOP_WAVE_HEALTH := 0.02
 ## Tope de zombis a la vez en equipo: la arena es más grande
 const COOP_MAX_ENEMIES := 170
 ## Vida de más de los jefes por cada compañero (1.0 = con dos camionetas, el doble)
-const COOP_BOSS_HEALTH := 1.0
+const COOP_BOSS_HEALTH := 0.8
 ## Desde qué distancia se levanta a un compañero caído
 const COOP_REPAIR_REACH := 150.0
 ## Cuánto hay que quedarse cerca para levantarlo (segundos)
@@ -1222,7 +1222,7 @@ const ELITE_MIN_WAVE := 6
 ## Cada cuántas oleadas viene uno más
 const ELITE_WAVES_PER_EXTRA := 6
 ## Cuántas veces más vida tienen que uno común de su tipo
-const ELITE_HEALTH := 7.0
+const ELITE_HEALTH := 6.0
 ## Cuánto más pegan
 const ELITE_DAMAGE := 1.5
 ## Cuánto más rápido van
@@ -1230,7 +1230,7 @@ const ELITE_SPEED := 1.18
 ## Cuánto más grandes son
 const ELITE_SIZE := 1.5
 ## Cuántas veces más experiencia dejan
-const ELITE_XP := 10.0
+const ELITE_XP := 8.0
 ## Cuántas veces más zombis salen del portador gigante
 const ELITE_BROOD := 2
 ## En cuántos orbes la dejan
@@ -1245,7 +1245,7 @@ const ELITE_SHOCK_RADIUS := 130.0
 const ELITE_SHOCK_DAMAGE := 0.5
 ## Su ataque propio: cuánto esperan antes del primero y entre uno y otro (segundos)
 const ELITE_ATTACK_FIRST := 1.5
-const ELITE_ATTACK_WAIT := 7.0
+const ELITE_ATTACK_WAIT := 9.0
 ## Embestida del blindado: desde qué distancia, cuánto avisa, cuánto recorre, a qué velocidad y cuántas veces su golpe
 const ELITE_CHARGE_RANGE := 400.0
 const ELITE_CHARGE_WARNING := 0.9
