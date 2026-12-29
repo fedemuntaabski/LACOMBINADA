@@ -1,8 +1,8 @@
 class_name BufferZombie
 extends Enemy
-## La bruja: a los zombis que están dentro de su círculo los hace más rápidos y más fuertes.
+## La bruja: a los zombis que están dentro de su círculo los hace más rápidos y más fuertes, y los cura muy de a poco.
 ##
-## Se ve: un hilo de luz la une con cada uno, y los hechizados llevan una flecha violeta en la cabeza. Al morir ella,
+## Se ve: un hilo de luz la une con cada uno (verde y con una crucecita, si lo está curando), y los hechizados llevan una flecha violeta en la cabeza. Al morir ella,
 ## el hechizo se corta en el acto.
 
 ## Entró en la pantalla por primera vez.
@@ -13,6 +13,9 @@ const AURA_COLOR := Color(0.78, 0.5, 1.0)
 const THREAD_COLOR := Color(0.86, 0.5, 1.0)
 ## La chispa que recorre cada hilo.
 const SPARK_COLOR := Color(1.0, 0.86, 1.0, 0.95)
+## Lo mismo para los que está curando.
+const HEAL_COLOR := Color(0.35, 1.0, 0.45)
+const CROSS_COLOR := Color(0.75, 1.0, 0.75)
 const SPARK_SIZE := 11.0 * DrawUtil.DISC_MARGIN
 const MOTE_TIME := 0.16
 ## Uno de cada tantos pulsos larga una onda por el piso.
@@ -24,6 +27,8 @@ const MAX_THREADS := 16
 var allies: Array[Enemy] = []
 ## Hasta dónde llega el hechizo.
 var radius := GameConfig.BUFFER_AURA_RADIUS
+## Qué parte de la vida les cura por segundo.
+var healing := GameConfig.BUFFER_HEAL
 
 var _pulse_timer := 0.0
 var _pulses := 0
@@ -119,6 +124,15 @@ func _buff_allies() -> void:
 			enemy.apply_buff(GameConfig.BUFFER_SPEED_BONUS, GameConfig.BUFFER_DAMAGE_BONUS,
 					GameConfig.BUFFER_BUFF_DURATION)
 			enemy.buff_source = id
+			# En un invitado la vida la dice el anfitrión
+			if can_heal(enemy) and not mirrored:
+				enemy.health = minf(enemy.max_health, enemy.health + enemy.max_health * healing * GameConfig.BUFFER_AURA_PULSE_RATE)
+				enemy.queue_redraw()
+
+
+## Los jefes no se curan.
+static func can_heal(enemy: Enemy) -> bool:
+	return enemy.health < enemy.max_health and not enemy.is_boss
 
 
 func _die() -> void:
@@ -158,18 +172,26 @@ func _draw_threads(item: CanvasItem) -> void:
 	var here := get_position()
 	var halo := Color(AURA_COLOR, 0.14 + 0.16 * fade)
 	var thread := Color(THREAD_COLOR, 0.55 + 0.45 * fade)
+	var heal := Color(HEAL_COLOR, thread.a)
 	for enemy in allies:
 		var gap := enemy.get_position() - here
 		var length := gap.length_squared()
 		if length > reach or not enemy.alive or enemy == self:
 			continue
 		length = sqrt(length)
+		var is_healing := enemy.health < enemy.max_health and not enemy.is_boss
 		var way := gap / length if length > 0.0 else Vector2.RIGHT
 		item.draw_set_transform_matrix(Transform2D(way, Vector2(-way.y, way.x), here))
 		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(0, -4.5, length, 9.0), Atlas.WHITE, halo)
-		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(0, -1.5, length, 3.0), Atlas.WHITE, thread)
-		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(length * fposmod(_time * 1.5 + count * 0.37, 1.0) - SPARK_SIZE / 2.0, -SPARK_SIZE / 2.0,
-				SPARK_SIZE, SPARK_SIZE), Atlas.DISC, SPARK_COLOR)
+		item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(0, -1.5, length, 3.0), Atlas.WHITE, heal if is_healing else thread)
+		var spark := length * fposmod(_time * 1.5 + count * 0.37, 1.0)
+		if is_healing:
+			# Una crucecita derecha, aunque el hilo vaya torcido
+			item.draw_set_transform(here + way * spark)
+			item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(-8, -3, 16, 6), Atlas.WHITE, CROSS_COLOR)
+			item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(-3, -8, 6, 16), Atlas.WHITE, CROSS_COLOR)
+		else:
+			item.draw_texture_rect_region(Atlas.TEXTURE, Rect2(spark - SPARK_SIZE / 2.0, -SPARK_SIZE / 2.0, SPARK_SIZE, SPARK_SIZE), Atlas.DISC, SPARK_COLOR)
 		count += 1
 		if count == MAX_THREADS:
 			break

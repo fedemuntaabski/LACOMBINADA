@@ -98,7 +98,7 @@ func _ready() -> void:
 	hud.day = day
 	hud.trucks = trucks
 	hud.game = self
-	enemies.witch_seen.connect(hud.announce.bind("¡UNA BRUJA!", "Hace más rápidos y fuertes a los que la rodean: matala primero"))
+	enemies.witch_seen.connect(hud.announce.bind("¡UNA BRUJA!", "Cura y hace más rápidos y fuertes a los que la rodean: matala primero"))
 	enemies.won.connect(func() -> void: is_won = true)
 	pause_menu.player = player
 	pause_menu.weapons = weapons

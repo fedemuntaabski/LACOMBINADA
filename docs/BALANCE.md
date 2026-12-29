@@ -95,6 +95,10 @@ Oleada promedio, con 45 partidas por casillero antes y 36 después. El margen de
 
 Entre el mejor y el peor, el conductor normal pasó de 5,6 oleadas de diferencia a 4, y el novato de 2 a 1,2. Todavía queda la moto algo arriba y el blindado algo abajo con el conductor normal; con el novato es al revés. Con el experto no se midió después del cambio.
 
+## Bruja que cura, mini jefes más fuertes y variantes (29 de diciembre de 2026)
+
+- **Bruja:** a los heridos de su círculo les cura 2 % de la vida máxima por segundo (`BUFFER_HEAL`). Ni a ella misma ni a los jefes.
+
 ## Jefes que cambian, mini jefes, eventos y un solo surtidor (28 de diciembre de 2026)
 
 Fede encontró demasiados surtidores, premios repetidos, jefes fáciles en las rondas altas, un blindado que solo era una esponja y una bruja que no se entendía. Pidió eventos, noches con ventaja y desventaja, mejoras propias de cada vehículo y más experiencia cada cinco rondas.

@@ -506,6 +506,28 @@ func test_witch_spell_ends_when_she_dies() -> void:
 	check_near(ally.speed, speed, 0.001, "velocidad normal")
 
 
+## Cura a los heridos de su círculo, muy de a poco: ni a los de afuera, ni a ella misma, ni a los jefes.
+func test_witch_heals_slowly() -> void:
+	var manager := create_manager()
+	var witch := BufferZombie.new(CENTER)
+	var ally := SlowZombie.new(CENTER + Vector2(40, 0))
+	var far := SlowZombie.new(CENTER + Vector2(900, 0))
+	var chief := Boss.of_type(Enemy.Type.BOSS_BRUISER, CENTER + Vector2(0, 60))
+	var wounded: Array[Enemy] = [witch, ally, far, chief]
+	for enemy in wounded:
+		manager.add_enemy(enemy)
+		enemy.health = enemy.max_health * 0.5
+	for i in 10:
+		witch._buff_allies()
+	var healed := 0.5 + GameConfig.BUFFER_HEAL * GameConfig.BUFFER_AURA_PULSE_RATE * 10
+	check_near(ally.health / ally.max_health, healed, 0.001, "el que está adentro")
+	for enemy: Enemy in [witch, far, chief]:
+		check_near(enemy.health / enemy.max_health, 0.5, 0.001, "%s: no se cura" % Enemy.NAMES[enemy.type])
+	for i in 200:
+		witch._buff_allies()
+	check_equal(ally.health, ally.max_health, "no pasa del máximo")
+
+
 func test_first_witch_is_announced_once() -> void:
 	var manager := create_manager()
 	var count := [0]

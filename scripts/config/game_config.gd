@@ -211,6 +211,8 @@ const BUFFER_DAMAGE_BONUS := 0.15
 const BUFFER_BUFF_DURATION := 3.0
 ## Cada cuánto hechiza a los que están adentro (segundos)
 const BUFFER_AURA_PULSE_RATE := 0.5
+## Qué parte de la vida máxima les cura por segundo a los que están adentro. Ni a ella misma ni a los jefes
+const BUFFER_HEAL := 0.02
 
 # ---------- ENEMIGOS - ZOMBIE PORTADOR (BROOD CARRIER)
 

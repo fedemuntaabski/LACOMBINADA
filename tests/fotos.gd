@@ -366,6 +366,9 @@ func _witch() -> Game:
 				center + Vector2.from_angle(i * TAU / 7.0) * (75 + i % 3 * 25))
 	for i in 5:
 		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW][i % 2], CENTER + Vector2(-330 + i * 45, -150 + i * 75))
+	# Uno de cada dos llega lastimado: a esos los cura
+	for i in range(0, game.enemies.enemies.size(), 2):
+		game.enemies.enemies[i].health *= 0.5
 	_run(game, 50)
 	# El tablero recién se entera de la oleada en el primer cuadro: que no tape el cartel de la bruja
 	game.hud._announced_wave = 8
