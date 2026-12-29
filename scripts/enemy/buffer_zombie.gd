@@ -57,6 +57,7 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 func promote() -> void:
 	super()
 	radius *= GameConfig.ELITE_SIZE
+	healing *= GameConfig.ELITE_HEAL
 
 
 func step(delta: float, player_position: Vector2) -> void:

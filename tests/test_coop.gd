@@ -406,6 +406,10 @@ func test_elites_travel() -> void:
 	var expected := Enemy.ELITES.duplicate()
 	expected.sort()
 	check_equal(types, expected, "y del mismo tipo")
+	_games[1].enemies._acid_puddles.clear()
+	manager.spill_acid(_games[0].player.position + Vector2(200, 0))
+	_run(0.5)
+	check(not _games[1].enemies._acid_puddles.is_empty(), "y ven los charcos que dejan")
 
 
 func test_leaps_travel() -> void:

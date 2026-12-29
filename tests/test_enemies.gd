@@ -590,6 +590,42 @@ func test_elites_are_bigger_and_pay_more() -> void:
 		game.enemies.clear_all()
 
 
+## Lo que suma cada mini jefe.
+func test_elites_have_their_own_trick() -> void:
+	var player := create_player(CENTER)
+	var manager := create_manager(player)
+	var armored: ArmoredZombie = manager.create_elite(Enemy.Type.ARMORED, CENTER + Vector2(100, 0))
+	manager.add_enemy(armored)
+	var before := player.health
+	armored._wear_shield(1e9)
+	check(player.health < before, "al rompérsele el escudo golpea al que está cerca")
+	player.position = CENTER + Vector2(600, 0)
+	before = player.health
+	armored._break_shield()
+	check_equal(player.health, before, "y al que está lejos no")
+	var witch: BufferZombie = manager.create_elite(Enemy.Type.BUFFER, CENTER)
+	check(witch.healing > GameConfig.BUFFER_HEAL and witch.radius > GameConfig.BUFFER_AURA_RADIUS, "la bruja cura más y más lejos")
+	witch.free()
+	manager.clear_all()
+	for is_elite: bool in [false, true]:
+		manager._acid_puddles.clear()
+		var leaper: LeaperZombie = manager.create(Enemy.Type.LEAPER, CENTER)
+		var carrier := manager.create(Enemy.Type.BROOD_CARRIER, CENTER)
+		if is_elite:
+			leaper.promote()
+			carrier.promote()
+		manager.add_enemy(leaper)
+		manager.add_enemy(carrier)
+		leaper.mirror_leap(CENTER)
+		leaper._land()
+		check_equal(manager._acid_puddles.size(), 1 if is_elite else 0, "charco del saltador")
+		carrier.take_damage(1e9)
+		for i in 40:
+			manager.step(FRAME, player.position)
+		check_equal(manager._acid_puddles.size(), 2 if is_elite else 0, "y del portador")
+		manager.clear_all()
+
+
 func test_waves_bring_their_elites() -> void:
 	var game := create_game()
 	game.player.god_mode = true

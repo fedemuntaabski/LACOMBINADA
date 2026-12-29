@@ -1087,11 +1087,11 @@ const ELITE_MIN_WAVE := 6
 ## Cada cuántas oleadas viene uno más
 const ELITE_WAVES_PER_EXTRA := 6
 ## Cuántas veces más vida tienen que uno común de su tipo
-const ELITE_HEALTH := 4.0
+const ELITE_HEALTH := 4.8
 ## Cuánto más pegan
 const ELITE_DAMAGE := 1.5
 ## Cuánto más rápido van
-const ELITE_SPEED := 1.15
+const ELITE_SPEED := 1.18
 ## Cuánto más grandes son
 const ELITE_SIZE := 1.5
 ## Cuántas veces más experiencia dejan
@@ -1100,6 +1100,12 @@ const ELITE_XP := 6.0
 const ELITE_BROOD := 2
 ## En cuántos orbes la dejan
 const ELITE_ORBS := 5
+## Cuántas veces más cura la bruja gigante
+const ELITE_HEAL := 2.0
+## Al rompérsele el escudo, el blindado gigante golpea a las camionetas que estén más cerca que esto (píxeles)
+const ELITE_SHOCK_RADIUS := 130.0
+## Qué parte de su golpe de contacto pega ahí
+const ELITE_SHOCK_DAMAGE := 0.5
 
 # ---------- LA OLEADA FINAL
 

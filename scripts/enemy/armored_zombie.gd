@@ -3,7 +3,7 @@ extends Enemy
 ## Avanza detrás de un escudo de chapa que frena lo que le viene de frente. Gira despacio: conviene rodearlo.
 ##
 ## De costado y de atrás los golpes le entran enteros; las explosiones, el fuego y los rayos, en parte. Al romperse
-## el escudo queda aturdido un momento y después corre furioso.
+## el escudo queda aturdido un momento y después corre furioso. El del mini jefe, además, revienta y golpea alrededor.
 
 ## Lo más duro que puede ser el escudo: de chapa, reforzado con púas y de guerra.
 const MAX_LEVEL := 2
@@ -25,6 +25,8 @@ const REDRAW_TURN := 0.07
 ## Qué tan rápido gira el reflejo de un invitado hacia lo que dice el anfitrión.
 const MIRROR_TURN := 5.0
 
+## Las camionetas de la partida: a las que estén cerca les pega el escudo del mini jefe al romperse.
+var players: Array[Player] = []
 var shield := 0.0
 var max_shield := 0.0
 var shield_level := 0
@@ -162,7 +164,20 @@ func _break_shield() -> void:
 	_refresh_speed()
 	if effects != null and view.has_point(position):
 		effects.shield_break(position, facing, PAINTS[shield_level])
+	if is_elite:
+		_shock()
 	queue_redraw()
+
+
+## El escudo del mini jefe revienta. En un invitado solo se ve.
+func _shock() -> void:
+	if effects != null and view.has_point(position):
+		effects.heavy_landing(position, GameConfig.ELITE_SHOCK_RADIUS)
+	if mirrored:
+		return
+	for player in players:
+		if player.alive and position.distance_to(player.position) <= GameConfig.ELITE_SHOCK_RADIUS:
+			player.damage(contact_damage() * GameConfig.ELITE_SHOCK_DAMAGE, NAMES[type])
 
 
 func _step_stun(delta: float) -> void:
@@ -235,7 +250,8 @@ func _draw() -> void:
 	_draw_shield(true)
 	_draw_health_bar()
 	var width := size / scale.x + 8.0
-	var bar := Rect2(-width / 2.0, figure.head - 15.0, width, 5.0)
+	# La de vida de un mini jefe es más gruesa
+	var bar := Rect2(-width / 2.0, figure.head - (18.0 if is_elite else 15.0), width, 5.0)
 	_rect(bar.grow(1.0), Color(0.05, 0.06, 0.08, 0.9))
 	_rect(Rect2(bar.position, Vector2(bar.size.x * shield / max_shield, bar.size.y)), BAR_COLOR)
 

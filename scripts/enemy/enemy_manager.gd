@@ -28,6 +28,8 @@ const ELITE_WAVES: Array[int] = [GameConfig.ARMORED_MIN_WAVE, GameConfig.BUFFER_
 const FINALS: Array[Enemy.Type] = [Enemy.Type.BOSS_BRUISER, Enemy.Type.BOSS_STALKER, Enemy.Type.BOSS_INFECTOR, Enemy.Type.BOSS_SCRAPPER]
 ## Cada cuánto larga chispas un mini jefe (segundos).
 const EMBER_TIME := 0.06
+## En lugar del número de escupitajo, cuando el charco no lo dejó ninguno.
+const NO_SHOT := 255
 
 var enemies: Array[Enemy] = []
 ## Las camionetas de la partida. Cada zombi va hacia la que tiene más cerca.
@@ -161,6 +163,12 @@ func land_acid(index: int, center: Vector2) -> void:
 	_acid_puddles.append(AcidPuddle.new(center))
 
 
+## Un charco que no viene de un escupitajo: el de un mini jefe.
+func spill_acid(center: Vector2) -> void:
+	_acid_puddles.append(AcidPuddle.new(center))
+	acid_landed.emit(NO_SHOT, center)
+
+
 func add_acid(shot: AcidShot) -> void:
 	_acid_shots.append(shot)
 
@@ -179,6 +187,10 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.leapt.connect(leapt.emit)
 		if not enemy.mirrored:
 			enemy.players = players
+			if enemy.is_elite:
+				enemy.landed.connect(spill_acid)
+	elif enemy is ArmoredZombie:
+		enemy.players = players
 	elif enemy is BufferZombie:
 		enemy.allies = enemies
 		enemy.seen.connect(_on_witch_seen)
@@ -551,6 +563,8 @@ func _remove_dead() -> void:
 			boss = null
 			if current_wave == GameConfig.FINAL_WAVE:
 				_give_respite()
+		if enemy.is_elite and enemy.type == Enemy.Type.BROOD_CARRIER:
+			spill_acid(enemy.position)
 		_drop_xp(enemy)
 		if effects != null:
 			_show_death(enemy)

@@ -416,6 +416,11 @@ func _oval(area: Rect2, color: Color) -> void:
 ## Un resplandor a los pies, con picos que giran a cada paso.
 func _draw_glow() -> void:
 	var radius := size / scale.x * 0.95
+	# El aro: un disco de su color y otro oscuro encima
+	var ring := Vector2(radius, radius * 0.62) * 1.5
+	_oval(Rect2(Vector2(0, figure.feet) - ring, ring * 2.0), Color(glow, 0.75))
+	ring -= Vector2(4.0, 3.2)
+	_oval(Rect2(Vector2(0, figure.feet) - ring, ring * 2.0), Color(0.06, 0.05, 0.06, 0.6))
 	for i in 3:
 		_oval(Rect2(-radius * (1.0 + i * 0.22), figure.feet - radius * 0.62 * (1.0 + i * 0.22), radius * 2.0 * (1.0 + i * 0.22),
 				radius * 1.24 * (1.0 + i * 0.22)), Color(glow, 0.2 - i * 0.05))
@@ -424,11 +429,11 @@ func _draw_glow() -> void:
 		DrawUtil.disc(self, Vector2(0, figure.feet) + way * radius * 1.35, 3.0, Color(glow, 0.85) * tint)
 
 
-## Lo que va sobre la cabeza: la barra, si está lastimado, y la flecha, si lo hechizó una bruja.
+## Lo que va sobre la cabeza: la barra, si está lastimado o es un mini jefe, y la flecha, si lo hechizó una bruja.
 func _draw_health_bar() -> void:
 	if _buff_timer > 0.0:
 		_draw_buff_arrow(figure.head - 18.0)
-	if health >= max_health:
+	if health >= max_health and not is_elite:
 		return
 	var ratio := health / max_health
 	var color := Color(0, 1, 0)
@@ -439,6 +444,11 @@ func _draw_health_bar() -> void:
 	# El dibujo ya viene agrandado
 	var width := size / scale.x
 	var corner := Vector2(-width / 2.0, figure.head - 8.0)
+	if is_elite:
+		# Más ancha y con un borde de su color
+		width += 10.0
+		corner.x -= 5.0
+		_rect(Rect2(corner, Vector2(width, 4)).grow(2.0), glow)
 	_rect(Rect2(corner, Vector2(width, 4)), Color.from_rgba8(64, 64, 64))
 	_rect(Rect2(corner, Vector2(width * ratio, 4)), color)
 

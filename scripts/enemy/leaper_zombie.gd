@@ -4,6 +4,8 @@ extends Enemy
 
 ## Se agazapó para caer en `target`.
 signal leapt(enemy: Enemy, target: Vector2)
+## Cayó.
+signal landed(center: Vector2)
 
 enum State { RUNNING, CROUCHING, LEAPING, TIRED }
 
@@ -126,6 +128,7 @@ func _land() -> void:
 	for player in players:
 		if player.alive and landing.distance_to(player.position) <= leap_radius:
 			player.damage(boosted(_leap_damage), NAMES[type])
+	landed.emit(landing)
 
 
 ## Cuánto lleva del salto, de 0 a 1.

@@ -98,6 +98,7 @@ Entre el mejor y el peor, el conductor normal pasó de 5,6 oleadas de diferencia
 ## Bruja que cura, mini jefes más fuertes y variantes (29 de diciembre de 2026)
 
 - **Bruja:** a los heridos de su círculo les cura 2 % de la vida máxima por segundo (`BUFFER_HEAL`). Ni a ella misma ni a los jefes.
+- **Mini jefes:** 4,8 veces la vida (antes 4) y 18 % más veloces (antes 15 %). Se les ve siempre la barra y tienen un aro en el piso. El blindado golpea alrededor al rompérsele el escudo (la mitad de su golpe), la bruja cura el doble, y el portador al morir y el saltador al caer dejan un charco de ácido.
 
 ## Jefes que cambian, mini jefes, eventos y un solo surtidor (28 de diciembre de 2026)
 
