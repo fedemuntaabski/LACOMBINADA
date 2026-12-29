@@ -8,11 +8,11 @@ enum Type {
 	VEHICLE_BUMPER, VEHICLE_MAGNET, VEHICLE_FIRE_TRAIL, VEHICLE_SHIELD, VEHICLE_TESLA, VEHICLE_ADRENALINE, VEHICLE_GAS_ENGINE,
 	WEAPON_SPECIAL,
 	WEAPON_EVOLUTION,
-	VEHICLE_TOOLBOX, VEHICLE_TURRET, VEHICLE_AMMO_BELT, VEHICLE_NITRO, VEHICLE_DRIFT, VEHICLE_DODGE, VEHICLE_STREAK,
+	VEHICLE_TOOLBOX, VEHICLE_TURRET, VEHICLE_AMMO_BELT, VEHICLE_NITRO, VEHICLE_BOOM, VEHICLE_DODGE, VEHICLE_STREAK,
 	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
 	VEHICLE_BOTH,
-	VEHICLE_BURNOUT,
-	VEHICLE_FUEL_DRIFT, VEHICLE_CHAINS, VEHICLE_PLATING,
+	VEHICLE_TWIN_BOOM,
+	VEHICLE_AIR_INTAKE, VEHICLE_CHAINS, VEHICLE_PLATING,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -25,15 +25,15 @@ const VEHICLE_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_ADRENALINE: ["Motor al límite", "Con menos de %d %% de vida disparás y andás más rápido" % (GameConfig.ADRENALINE_HEALTH * 100)],
 	Type.VEHICLE_GAS_ENGINE: ["Motor a gas", "Gastás la mitad de combustible"],
 }
-## Las que le salen a un solo vehículo (Vehicle.own). El derrape no sale: el auto ya lo trae puesto.
+## Las que le salen a un solo vehículo (Vehicle.own). El estampido no sale: el auto ya lo trae puesto.
 const OWN_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_TOOLBOX: ["Taller a bordo", "Recuperás %d de vida cada 10 segundos" % (GameConfig.TOOLBOX_REPAIR * 10.0 + 0.5)],
 	Type.VEHICLE_TURRET: ["Torreta en la caja", "Te entra %d arma más y todas disparan un %d %% más rápido" % [GameConfig.TURRET_WEAPONS, (GameConfig.TURRET_FIRE_RATE - 1.0) * 100.0 + 0.5]],
 	Type.VEHICLE_AMMO_BELT: ["Cinta de munición", "Todas las armas disparan un %d %% más rápido" % ((GameConfig.AMMO_BELT_RATE - 1.0) * 100.0 + 0.5)],
 	Type.VEHICLE_NITRO: ["Nitro", "Cada %d segundos, un envión %d %% más rápido en el que nada te lastima" % [GameConfig.NITRO_COOLDOWN, (GameConfig.NITRO_SPEED - 1.0) * 100.0 + 0.5]],
-	Type.VEHICLE_DRIFT: ["Derrape", "Al doblar, %d de daño a los zombis que tenés cerca" % GameConfig.DRIFT_DAMAGE],
-	Type.VEHICLE_BURNOUT: ["Goma quemada", "El derrape pega un %d %% más y llega un %d %% más lejos" % [(GameConfig.BURNOUT_DAMAGE - 1.0) * 100.0 + 0.5, (GameConfig.BURNOUT_RADIUS - 1.0) * 100.0 + 0.5]],
-	Type.VEHICLE_FUEL_DRIFT: ["Toma de aire", "El derrape te da combustible y algo de vida por cada zombi que barre"],
+	Type.VEHICLE_BOOM: ["Estampido", "Cada %d segundos, una onda hacia adelante: %d de daño y abre camino" % [GameConfig.BOOM_WAIT, GameConfig.BOOM_DAMAGE]],
+	Type.VEHICLE_TWIN_BOOM: ["Doble escape", "El estampido también sale para atrás y pega un %d %% más" % ((GameConfig.TWIN_BOOM_DAMAGE - 1.0) * 100.0 + 0.5)],
+	Type.VEHICLE_AIR_INTAKE: ["Toma de aire", "El estampido te da combustible y algo de vida por cada zombi que agarra"],
 	Type.VEHICLE_DODGE: ["Esquive", "El %d %% de los golpes pasa de largo" % (GameConfig.DODGE_CHANCE * 100.0 + 0.5)],
 	Type.VEHICLE_STREAK: ["Racha", "Con %d segundos sin golpes llegás a disparar un %d %% más rápido" % [GameConfig.STREAK_TIME, GameConfig.STREAK_RATE * 100.0 + 0.5]],
 	Type.VEHICLE_CHAINS: ["Cadenas", "Andando, %d de daño por segundo a los zombis que pasás rozando" % (GameConfig.CHAINS_DAMAGE / GameConfig.CHAINS_TICK + 0.5)],

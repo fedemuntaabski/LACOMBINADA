@@ -250,39 +250,7 @@ func test_own_gear_of_each_vehicle() -> void:
 	check_equal(player.health, health, "y mientras dura no le pegan")
 	player.step(GameConfig.NITRO_TIME)
 	player.specials.clear()
-	near.position = player.position + Vector2(110, 0)
-	player.add_special(UpgradeOption.Type.VEHICLE_DRIFT)
-	for way: Vector2 in [Vector2.UP, Vector2.RIGHT]:
-		player.set_movement(way)
-		player.step(FRAME)
-		game._gear.step(FRAME)
-	check_near(near.health, 1e6 - GameConfig.DRIFT_DAMAGE, 0.1, "el derrape barre")
-	player.add_special(UpgradeOption.Type.VEHICLE_BURNOUT)
-	near.position = player.position + Vector2(0, 110)
-	for i in 80:
-		game._gear.step(FRAME)
-	player.set_movement(Vector2.UP)
-	player.step(FRAME)
-	game._gear.step(FRAME)
-	check_near(near.health, 1e6 - GameConfig.DRIFT_DAMAGE * (1.0 + GameConfig.BURNOUT_DAMAGE), 0.1, "y con la goma quemada pega más")
-	player.add_special(UpgradeOption.Type.VEHICLE_FUEL_DRIFT)
-	for swept: int in [1, 9]:
-		while game.enemies.enemies.size() < swept:
-			_zombie(game, Vector2.ZERO)
-		for mirrored: bool in [false, true]:
-			for enemy in game.enemies.enemies:
-				enemy.position = player.position + Vector2(60, 60)
-			game._gear.mirrored = mirrored
-			game._gear._drift_wait = 0.0
-			player.fuel = 10.0
-			player.health = 50.0
-			player.rotation += PI / 2.0
-			game._gear.step(FRAME)
-			var gained := 0.0 if mirrored else minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX)
-			check_near(player.fuel, 10.0 + gained, 0.01, "la toma de aire con %d zombis, reflejo: %s" % [swept, mirrored])
-			check_near(player.health, 50.0 + gained * GameConfig.FUEL_DRIFT_REPAIR, 0.01, "y repara")
-	game._gear.mirrored = false
-	player.specials.clear()
+	_check_boom(game, near)
 	player.add_special(UpgradeOption.Type.VEHICLE_CHAINS)
 	near.position = player.position + Vector2(70, 0)
 	var place := near.position
@@ -309,3 +277,50 @@ func test_own_gear_of_each_vehicle() -> void:
 	for i in 1000:
 		player.damage(10.0)
 	check_near((1e6 - player.health) / 10000.0, 1.0 - GameConfig.DODGE_CHANCE, 0.06, "el esquive deja pasar los demás")
+
+
+## Una vuelta del estampido: sale con alguien adelante y se espera a que termine.
+func _boom(game: Game) -> void:
+	game._gear._boom_charge = GameConfig.BOOM_WAIT
+	for i in ceili(GameConfig.BOOM_LENGTH / GameConfig.BOOM_SPEED * 60.0) + 3:
+		game._gear.step(FRAME)
+	game._gear._boom_charge = 0.0
+
+
+func _check_boom(game: Game, near: Enemy) -> void:
+	var player := game.player
+	player.add_special(UpgradeOption.Type.VEHICLE_BOOM)
+	player.set_movement(Vector2.UP)
+	player.step(FRAME)
+	near.health = 1e6
+	near.position = player.position + Vector2(0, 200)
+	_boom(game)
+	check_equal(near.health, 1e6, "sin nadie adelante no sale")
+	near.position = player.position + Vector2(20, -200)
+	_boom(game)
+	check_near(near.health, 1e6 - GameConfig.BOOM_DAMAGE, 0.1, "el estampido pega una sola vez")
+	check_near(near.position.x, player.position.x + 20.0 + GameConfig.BOOM_PUSH, 0.1, "y lo corre al costado")
+	near.position = player.position + Vector2(GameConfig.BOOM_FAR + 40.0, -200)
+	_boom(game)
+	check_near(near.health, 1e6 - GameConfig.BOOM_DAMAGE, 0.1, "al que está al costado no lo toca")
+	player.add_special(UpgradeOption.Type.VEHICLE_TWIN_BOOM)
+	var behind := _zombie(game, Vector2(0, 200))
+	near.position = player.position + Vector2(0, -200)
+	_boom(game)
+	check_near(behind.health, 1e6 - GameConfig.BOOM_DAMAGE * GameConfig.TWIN_BOOM_DAMAGE, 0.1, "con el doble escape también sale para atrás")
+	player.add_special(UpgradeOption.Type.VEHICLE_AIR_INTAKE)
+	for swept: int in [2, 12]:
+		while game.enemies.enemies.size() < swept:
+			_zombie(game, Vector2.ZERO)
+		for mirrored: bool in [false, true]:
+			for i in game.enemies.enemies.size():
+				game.enemies.enemies[i].position = player.position + Vector2(0, -100 - i * 15)
+			game._gear.mirrored = mirrored
+			player.fuel = 10.0
+			player.health = 50.0
+			_boom(game)
+			var gained := 0.0 if mirrored else minf(swept * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX)
+			check_near(player.fuel, 10.0 + gained, 0.01, "la toma de aire con %d zombis, reflejo: %s" % [swept, mirrored])
+			check_near(player.health, 50.0 + gained * GameConfig.AIR_INTAKE_REPAIR, 0.01, "y repara")
+	game._gear.mirrored = false
+	player.specials.clear()

@@ -14,7 +14,7 @@ const PLAYER_MAX_FUEL := 110.0
 ## Combustible inicial del jugador
 const PLAYER_INITIAL_FUEL := 110.0
 ## Consumo de combustible por segundo mientras se mueve
-const FUEL_CONSUMPTION_RATE := 2.3
+const FUEL_CONSUMPTION_RATE := 2.5
 ## Velocidad que se pierde sin combustible (0.5 = queda la mitad)
 const NO_FUEL_SPEED_PENALTY := 0.5
 ## Velocidad del jugador en píxeles por segundo
@@ -64,8 +64,8 @@ const MOTORCYCLE_WIDTH := 42
 const MOTORCYCLE_HEIGHT := 92
 ## Vida del blindado
 const ARMORED_HEALTH := 150.0
-## Qué parte de cada golpe frena la chapa del blindado (0.3 = 30 %)
-const ARMORED_ARMOR := 0.25
+## Qué parte de cada golpe frena la chapa del blindado (0.2 = 20 %)
+const ARMORED_ARMOR := 0.20
 ## Cuánto más lento disparan las armas del blindado (0.92 = 8 % menos): es lo que paga por aguantar
 const ARMORED_FIRE_RATE := 0.92
 ## Tanque del blindado
@@ -589,25 +589,29 @@ const AMMO_BELT_RATE := 1.3
 ## Auto, Nitro: cada cuánto se dispara (segundos)
 const NITRO_COOLDOWN := 9.0
 ## Auto, Nitro: cuánto dura (segundos)
-const NITRO_TIME := 1.6
+const NITRO_TIME := 1.0
 ## Auto, Nitro: cuánto más rápido va
 const NITRO_SPEED := 1.6
-## Auto, Derrape (sale con él): daño a los que están cerca al doblar (crece con las oleadas)
-const DRIFT_DAMAGE := 60.0
-## Auto, Derrape: hasta dónde llega (píxeles)
-const DRIFT_RADIUS := 110.0
-## Auto, Derrape: tiempo mínimo entre uno y otro (segundos)
-const DRIFT_COOLDOWN := 1.2
-## Auto, Goma quemada: cuánto más pega el derrape
-const BURNOUT_DAMAGE := 1.8
-## Auto, Goma quemada: cuánto más lejos llega el derrape
-const BURNOUT_RADIUS := 1.4
-## Auto, Toma de aire: combustible que devuelve cada zombi que barre el derrape
-const FUEL_DRIFT_AMOUNT := 1.0
-## Auto, Toma de aire: lo más que devuelve un derrape
-const FUEL_DRIFT_MAX := 6.0
+## Auto, Estampido (sale con él): segundos andando que tarda en cargarse
+const BOOM_WAIT := 3.0
+## Auto, Estampido: daño a los que agarra la onda (crece con las oleadas)
+const BOOM_DAMAGE := 90.0
+## Auto, Estampido: hasta dónde llega y qué tan rápido viaja (píxeles)
+const BOOM_LENGTH := 380.0
+const BOOM_SPEED := 760.0
+## Auto, Estampido: cuánto abarca a cada lado al salir y al llegar (píxeles)
+const BOOM_NEAR := 55.0
+const BOOM_FAR := 125.0
+## Auto, Estampido: cuánto corre hacia los costados a los que agarra (píxeles)
+const BOOM_PUSH := 70.0
+## Auto, Doble escape: cuánto más pega el estampido, que además sale para atrás
+const TWIN_BOOM_DAMAGE := 1.4
+## Auto, Toma de aire: combustible que devuelve cada zombi que agarra el estampido
+const AIR_INTAKE_FUEL := 1.0
+## Auto, Toma de aire: lo más que devuelve un estampido
+const AIR_INTAKE_MAX := 8.0
 ## Auto, Toma de aire: vida que devuelve cada punto de combustible que junta
-const FUEL_DRIFT_REPAIR := 0.6
+const AIR_INTAKE_REPAIR := 0.6
 ## Moto, Esquive: parte de los golpes que pasan de largo (0.25 = 25 %)
 const DODGE_CHANCE := 0.25
 ## Moto, Racha: segundos sin golpes para llegar al máximo

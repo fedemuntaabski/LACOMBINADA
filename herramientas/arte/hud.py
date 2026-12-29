@@ -184,9 +184,9 @@ PROPIAS = (
     ("  LL   LL     ", " LL     LL    ", " LG     GL    ", " LLG   GLL    ", "  GLLLLLG     ", "    GLG       ", "    LLG  RRR  ", "    LLG  R R  ", "    LLGRRRRRR ", "    LLGRRYRRr ", "     g RRRRRr "),
     ("   LL  LL     ", "   GG  GG     ", "   GG  GG     ", "   GG  GG     ", "  kGGkkGGk    ", "  LLLLLLLL    ", " LGGGRRGGGg   ", " LGGGRRGGGg   ", "  gggggggg    ", "MMMMMMMMMMMM  ", "mmmmmmmmmmmm  "),
     (" M M M M M M  ", " Y Y Y Y Y Y  ", " Y Y Y Y Y Y  ", "gGgGgGgGgGgGg ", " Y Y Y Y Y Yg ", " Y Y Y Y Y YGg", "           gGg", " M M M M M MGg", " Y Y Y Y Y Yg ", "gGgGgGgGgGgG  ", " Y Y Y Y Y Y  "),
-    # Auto: nitro y derrape
+    # Auto: nitro y estampido, una onda que sale para arriba
     ("     gLLg     ", "      GG      ", "    BBBBBB    ", "   BWBBBBBB   ", "   BWBBBBBB   ", "   WWWWWWWW   ", "   WRWWRWWW   ", "   WRRWRWWW   ", "   WRWRRWWW   ", "   WWWWWWWW   ", "   BBBBBBBB   ", "    gggggg    "),
-    ("      RRR     ", "     RBBRR    ", "    RRRRRR    ", "    RRRRR     ", "   kRRBRk     ", " k   RR       ", " k  k      S  ", "  k  k   SS S ", "  k   k S  S  ", "   k   kk  SS ", "    kk   kk   ", "      kk      "),
+    ("   WWWWWWWW   ", " WWBBBBBBBBWW ", "WBB        BBW", "B            B", "    WWWWWW    ", "  WWBBBBBBWW  ", "  B        B  ", "     RRRR     ", "    RRRRRR    ", "    RBBBBR    ", "   kRRRRRRk   ", "   kRRRRRRk   ", "    YRRRRY    "),
     # Moto: esquive y racha
     ("   O      BB  ", "  OYO     BWB ", "   O  BB  BBB ", "      BWB     ", " LLL  BBB  BB ", "           BWB", "LLLLLLL    BBB", "              ", " LLLL    BB   ", "         BWB  ", "  LL     BBB  "),
     ("           Y  ", "          YY  ", "      O  YYYY ", "     OO    Y  ", "  R OOOO   Y  ", " RR   O  YYY  ", "RRRR  O  YYY  ", "  R OOO  YYY  ", "RRR OOO  YYY  ", "RRR OOO  YYY  ", "RRR OOO  YYY  "),
@@ -195,8 +195,8 @@ PROPIAS = (
     ("LL            ", "LG      YYY   ", "LG     YBBY   ", "LG     YBBYYY ", "LGgggggYYYYYYO", "LG   YYYYYYYYO", "LGgggYYYYYYYYO", "LG    kkkkkk  ", "LG   kGkGkGkk ", "LL    kkkkkk  "),
     # Puesta a punto
     ("     VVVV     ", "     VWWV     ", "     VWWV     ", " VVVVVWWVVVVV ", " VWWWWWWWWWWV ", " VWWWWWWWWWWv ", " VVVVVWWVVVVv ", "     VWWv     ", "     VWWv     ", "     vvvv     "),
-    # Auto: goma quemada, una rueda que echa fuego
-    ("  R      R    ", "  RR  R RR    ", " ROR ROROR R  ", " ROOROYYOORR  ", " RkkkkkkkOOR  ", " kkkggggkkkR  ", " kkgGLLGgkk   ", " kkgLWWLgkk S ", " kkgGLLGgkkS S", " kkkggggkkk S ", "  kkkkkkkk S S", "   kkkkkk     "),
+    # Auto: doble escape, dos caños que largan una onda cada uno
+    (" WWWW    WWWW ", "WB  BW  WB  BW", "      WW      ", "  WW      WW  ", " W  W    W  W ", "              ", "  YY      YY  ", " LkkL    LkkL ", " LGGg    LGGg ", " LGGg    LGGg ", " LGGggggggGGg ", "  gGGGGGGGGg  ", "    gggggg    "),
     # Auto: toma de aire, el aire que entra y sale hecho nafta
     ("  B   B   B   ", "  B   B   B   ", " BBB BBB BBB  ", "  B   B   B   ", "              ", " LLLLLLLLLLL  ", " LkkkkkkkkkG  ", " LGkGkGkGkGG  ", "  GGGGGGGGg   ", "   GGrrrGg    ", "    gRRRg     ", "    gROYg     ", "     ggg      "),
     # Moto: cadenas

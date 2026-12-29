@@ -10,7 +10,7 @@ const FIRE_REACH := 34.0
 const FIRE_TICK := 0.25
 ## Hasta dónde salta el rayo de un zombi al siguiente.
 const JUMP_REACH := 170.0
-## Cuánto empujan el derrape y la coraza explosiva, en píxeles.
+## Cuánto empuja la coraza explosiva, en píxeles.
 const SWEEP_PUSH := 60.0
 const NITRO_FIRE_TIME := 0.03
 
@@ -27,9 +27,13 @@ var _fire_timer := 0.0
 var _tesla_timer := 0.0
 var _struck: Array[Enemy] = []
 var _nitro_timer := 0.0
-var _drift_wait := 0.0
+## El estampido: cuánto lleva cargado, de dónde y hacia dónde salió, cuánto avanzó (-1 si no hay ninguno) y a cuántos agarró.
+var _boom_charge := 0.0
+var _boom_origin := Vector2.ZERO
+var _boom_way := Vector2.UP
+var _boom_run := -1.0
+var _boom_swept := 0
 var _chains_timer := 0.0
-var _last_rotation := 0.0
 ## Las reacciones de la camioneta que ya se mostraron.
 var _reactions := 0
 
@@ -50,8 +54,8 @@ func step(delta: float) -> void:
 		if _nitro_timer >= NITRO_FIRE_TIME:
 			_nitro_timer = 0.0
 			effects.nitro(player.position + exhaust_point().rotated(player.rotation), Vector2.DOWN.rotated(player.rotation))
-	if player.has_special(UpgradeOption.Type.VEHICLE_DRIFT):
-		_step_drift(delta)
+	if player.has_special(UpgradeOption.Type.VEHICLE_BOOM):
+		_step_boom(delta)
 	if player.has_special(UpgradeOption.Type.VEHICLE_CHAINS):
 		_step_chains(delta)
 	if player.reactions != _reactions:
@@ -59,23 +63,73 @@ func step(delta: float) -> void:
 		_react()
 
 
-## Al cambiar de dirección barre lo que tiene alrededor.
-func _step_drift(delta: float) -> void:
-	_drift_wait -= delta
-	var turned := absf(angle_difference(_last_rotation, player.rotation)) > 0.5
-	_last_rotation = player.rotation
-	if not turned or _drift_wait > 0.0 or not player.is_moving():
+## Andando se carga. Cuando está listo y hay alguien adelante, sale solo hacia donde va el auto.
+func _step_boom(delta: float) -> void:
+	if _boom_run >= 0.0:
+		_advance_boom(delta)
 		return
-	_drift_wait = GameConfig.DRIFT_COOLDOWN
-	var is_burning := player.has_special(UpgradeOption.Type.VEHICLE_BURNOUT)
-	var radius := GameConfig.DRIFT_RADIUS * (GameConfig.BURNOUT_RADIUS if is_burning else 1.0)
-	var swept := _sweep(radius, GameConfig.DRIFT_DAMAGE * (GameConfig.BURNOUT_DAMAGE if is_burning else 1.0))
-	if swept > 0 and not mirrored and player.has_special(UpgradeOption.Type.VEHICLE_FUEL_DRIFT):
-		var gained := minf(swept * GameConfig.FUEL_DRIFT_AMOUNT, GameConfig.FUEL_DRIFT_MAX)
-		player.add_fuel(gained)
-		player.heal(gained * GameConfig.FUEL_DRIFT_REPAIR)
+	if not player.is_moving():
+		return
+	_boom_charge += delta
+	if _boom_charge < GameConfig.BOOM_WAIT:
+		return
+	_boom_origin = player.position
+	_boom_way = Vector2.UP.rotated(player.rotation)
+	if not _has_boom_target():
+		return
+	_boom_charge = 0.0
+	_boom_run = 0.0
+	_boom_swept = 0
 	if effects != null:
-		effects.drift(player.position, radius)
+		effects.boom(player.position + _boom_way * player.half_hitbox.y, _boom_way)
+
+
+func _has_boom_target() -> bool:
+	for enemy in enemies.enemies:
+		if enemy.alive and _is_in_boom(enemy.position - _boom_origin, 0.0, GameConfig.BOOM_LENGTH * 0.8):
+			return true
+	return false
+
+
+## La onda avanza y agarra a los que quedan entre donde estaba y donde llegó. Los corre hacia los costados: así a cada uno le pega una sola vez.
+func _advance_boom(delta: float) -> void:
+	var from := _boom_run
+	_boom_run = minf(_boom_run + GameConfig.BOOM_SPEED * delta, GameConfig.BOOM_LENGTH)
+	var is_twin := player.has_special(UpgradeOption.Type.VEHICLE_TWIN_BOOM)
+	var damage := GameConfig.BOOM_DAMAGE * (GameConfig.TWIN_BOOM_DAMAGE if is_twin else 1.0) * enemies.health_scale()
+	var before := _boom_swept
+	for enemy in enemies.enemies:
+		if not enemy.alive:
+			continue
+		var offset := enemy.position - _boom_origin
+		if not _is_in_boom(offset, from, _boom_run) and not (is_twin and _is_in_boom(-offset, from, _boom_run)):
+			continue
+		var side := _boom_way.orthogonal()
+		enemy.push(side * GameConfig.BOOM_PUSH * (1.0 if side.dot(offset) >= 0.0 else -1.0))
+		enemy.take_damage(damage)
+		_boom_swept += 1
+	if _boom_swept > before and not mirrored and player.has_special(UpgradeOption.Type.VEHICLE_AIR_INTAKE):
+		var gained := minf(_boom_swept * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX) - minf(before * GameConfig.AIR_INTAKE_FUEL, GameConfig.AIR_INTAKE_MAX)
+		player.add_fuel(gained)
+		player.heal(gained * GameConfig.AIR_INTAKE_REPAIR)
+	if effects != null:
+		var width := _boom_width(_boom_run)
+		effects.boom_front(_boom_origin + _boom_way * _boom_run, _boom_way, width)
+		if is_twin:
+			effects.boom_front(_boom_origin - _boom_way * _boom_run, -_boom_way, width)
+	if _boom_run >= GameConfig.BOOM_LENGTH:
+		_boom_run = -1.0
+
+
+## Si ese lugar, medido desde donde salió la onda, queda en el tramo que va de `from` a `to`.
+func _is_in_boom(offset: Vector2, from: float, to: float) -> bool:
+	var along := offset.dot(_boom_way)
+	return along >= from and along < to and absf(offset.cross(_boom_way)) <= _boom_width(along)
+
+
+## Cuánto abarca a cada lado, según lo lejos que llegó.
+static func _boom_width(run: float) -> float:
+	return lerpf(GameConfig.BOOM_NEAR, GameConfig.BOOM_FAR, run / GameConfig.BOOM_LENGTH)
 
 
 ## Andando, las cadenas lastiman cada tanto a los que pasan rozando. No los empujan.
@@ -103,16 +157,13 @@ func _react() -> void:
 		effects.dodge(player.position, Vector2.DOWN.rotated(player.rotation))
 
 
-## Lastima y aparta a todos los que estén a esa distancia. Devuelve cuántos fueron.
-func _sweep(radius: float, damage: float) -> int:
-	var swept := 0
+## Lastima y aparta a todos los que estén a esa distancia.
+func _sweep(radius: float, damage: float) -> void:
 	damage *= enemies.health_scale()
 	for enemy in enemies.enemies:
 		if enemy.alive and enemy.position.distance_squared_to(player.position) < (radius + enemy.size / 2.0) ** 2:
 			enemy.push(player.position.direction_to(enemy.position) * SWEEP_PUSH)
 			enemy.take_damage(damage)
-			swept += 1
-	return swept
 
 
 func _step_shield(delta: float) -> void:

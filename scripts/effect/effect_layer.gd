@@ -270,12 +270,22 @@ func nitro(center: Vector2, way: Vector2) -> void:
 	_spark(center, way.angle() + randf_range(-0.4, 0.4), randf_range(200, 420), 16.0, 0.25)
 
 
-## El auto dobla de golpe: polvo en círculo hasta donde pega.
-func drift(center: Vector2, radius: float) -> void:
-	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.5, radius * 2.1), 0.24, Color(1.0, 0.75, 0.4, 0.55))
-	for i in 9:
-		var way := Vector2.from_angle(i * TAU / 9.0 + randf_range(-0.2, 0.2))
-		_smoke(center + way * radius * 0.45, way.rotated(1.1) * randf_range(90, 170), Vector2(18, 56), randf_range(0.4, 0.7), DUST)
+## Sale el estampido: el aire que se parte en la trompa del auto.
+func boom(center: Vector2, way: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(40, 190), 0.24, Color(0.75, 0.92, 1.0, 0.8))
+	for i in 7:
+		_spark(center, way.angle() + (i - 3) * 0.2, randf_range(320, 560), 26.0, 0.25)
+	add_shake(1.0)
+
+
+## La onda que avanza: tres tramos en punta, con polvo que se abre a los costados.
+func boom_front(center: Vector2, way: Vector2, width: float) -> void:
+	var side := way.orthogonal()
+	for i: int in [-1, 0, 1]:
+		_pool.emit(ParticlePool.Kind.TRAIL, center + side * i * width * 0.62 - way * absi(i) * width * 0.24, way * 160.0, Vector2(width, width) * 1.5, 0.13,
+				Color(0.75, 0.92, 1.0, 0.85), side.angle() + i * 0.62)
+	var edge := 1.0 if randf() < 0.5 else -1.0
+	_smoke(center + side * edge * width * 0.7, (way + side * edge * 1.4) * 90.0, Vector2(16, 48), randf_range(0.3, 0.5), DUST)
 
 
 ## Un golpe que pasó de largo: el aire que levanta la moto al correrse.

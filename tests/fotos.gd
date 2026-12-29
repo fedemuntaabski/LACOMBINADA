@@ -17,7 +17,7 @@ func _ready() -> void:
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
 		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
-		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
+		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "estampido": _boom, "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
 		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
 		"minijefe_corre": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 74), "minijefe_escupe": _elite_strikes.bind(Enemy.Type.BROOD_CARRIER, Vector2(340, -90), 54),
@@ -238,10 +238,21 @@ func _own(type: Vehicle.Type) -> Game:
 	return game
 
 
+## La onda del auto a mitad de camino, con el doble escape.
+func _boom() -> Game:
+	var game := _own(Vehicle.Type.CAR)
+	for i in 30:
+		_add(game, Enemy.Type.FAST, game.player.position + Vector2(110 + i % 6 * 55, -110 + i / 6 * 55), 4000.0)
+	game._gear._boom_run = -1.0
+	game._gear._boom_charge = GameConfig.BOOM_WAIT
+	_run(game, 17, Vector2.RIGHT)
+	return game
+
+
 func _own_cards() -> Game:
 	var game := _battle(NOON)
 	var cards: Array[UpgradeOption] = []
-	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_FUEL_DRIFT, UpgradeOption.Type.VEHICLE_CHAINS, UpgradeOption.Type.VEHICLE_PLATING]:
+	for type: UpgradeOption.Type in [UpgradeOption.Type.VEHICLE_AIR_INTAKE, UpgradeOption.Type.VEHICLE_CHAINS, UpgradeOption.Type.VEHICLE_PLATING]:
 		cards.append(UpgradeOption.new(type, UpgradeOption.OWN_SPECIALS[type][0], UpgradeOption.OWN_SPECIALS[type][1]))
 	game.upgrade_menu.open(cards, 4)
 	return game
