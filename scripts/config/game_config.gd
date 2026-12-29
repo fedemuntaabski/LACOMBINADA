@@ -1188,13 +1188,13 @@ const EVENT_STORM_ZOMBIE_DAMAGE := 80.0
 ## Estampida: tandas de zombis rápidos, cada una por un costado distinto
 const EVENT_STAMPEDE_GROUPS := 5
 ## Estampida: segundos entre una tanda y la otra
-const EVENT_STAMPEDE_GAP := 3.5
+const EVENT_STAMPEDE_GAP := 2.0
 ## Estampida: zombis que trae cada tanda
-const EVENT_STAMPEDE_COUNT := 14
+const EVENT_STAMPEDE_COUNT := 24
 ## Estampida: zombis de más en cada tanda, por cada oleada
-const EVENT_STAMPEDE_PER_WAVE := 0.6
+const EVENT_STAMPEDE_PER_WAVE := 1.0
 ## Estampida: cuánta vida tienen, comparados con los rápidos de siempre
-const EVENT_STAMPEDE_HEALTH := 0.6
+const EVENT_STAMPEDE_HEALTH := 0.4
 ## Estampida: cuánto se multiplica la experiencia mientras dura
 const EVENT_STAMPEDE_XP := 1.2
 ## Suministros: cuánta chatarra cae junta

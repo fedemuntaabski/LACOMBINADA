@@ -16,7 +16,7 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _screen.bind(VehicleScreen), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _event.bind(EventManager.Kind.STAMPEDE), "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED),
 		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
@@ -191,6 +191,16 @@ func _target() -> Game:
 	game.missions.start(Mission.Kind.TARGET)
 	game.missions._target.position = game.player.position + Vector2(330, 60)
 	_run(game, 20)
+	return game
+
+
+## Con cuatro tandas ya adentro.
+func _stampede() -> Game:
+	var game := _battle(NOON)
+	game.events.start(EventManager.Kind.STAMPEDE)
+	for i in 21:
+		game.player.health = game.player.max_health
+		_run(game, 20, Vector2.LEFT.rotated(i * 0.5))
 	return game
 
 
