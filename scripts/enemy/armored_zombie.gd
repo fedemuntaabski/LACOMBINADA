@@ -263,7 +263,7 @@ func _draw() -> void:
 		_draw_spell()
 	figure.draw_shadow(self)
 	_draw_shield(false)
-	figure.draw(self, _direction, _frame, Vector2.ZERO, tint)
+	figure.draw(self, _direction, _frame, Vector2.ZERO, _lively(tint))
 	_draw_shield(true)
 	_draw_health_bar()
 	var width := size / scale.x + 8.0

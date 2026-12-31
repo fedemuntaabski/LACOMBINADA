@@ -67,6 +67,7 @@ func _ready() -> void:
 func _save(photo_name: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
+	Lively.step(1.0)  # que no salgan a medio brotar del piso
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(_folder.path_join(photo_name + ".png"))
 

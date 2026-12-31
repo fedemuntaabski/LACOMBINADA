@@ -22,7 +22,7 @@ Está hecho en Godot 4.8 y es la continuación de [Atropellalo](https://github.c
 - **Día y noche.** El sol cae cada cuatro minutos, y entonces solo se ve lo que alumbran los faroles, los focos y los disparos. De noche los zombis pegan un 10 % más, pero a cambio ganás más experiencia o gastás menos nafta.
 - **En equipo.** Hasta cuatro vehículos, cada uno desde su navegador, con charla en la sala de espera y gestos durante la partida. La experiencia es de todos, la arena crece y vienen más zombis.
 - **Surtidores.** Hay uno solo a la vez, o tres en equipo. Te quedás al lado un momento, se arma, te llena el tanque y se rompe. Al rato aparece otro, lejos.
-- **Liviano.** Son 7,3 MB de descarga antes de empezar; la música se baja mientras se juega.
+- **Liviano.** Son 6,1 MB de descarga antes de empezar; la música se baja mientras se juega.
 
 | | |
 |---|---|
@@ -134,6 +134,8 @@ Pensado para computadoras modestas. Medido en Edge con `herramientas/medir.py` e
 Para llegar a 60 cuadros por segundo hay 16,6 ms por cuadro.
 
 Con los eventos, los mini jefes y los jefes nuevos, que son posteriores a esa tabla, jugando sigue en 0,7 ms. Con 100 zombis y 4 armas sube a 3,3 ms, y el 99 % de los cuadros tarda menos de 5,8 ms.
+
+Con las animaciones nuevas y la descarga más comprimida (31 de diciembre de 2026, una sola medición): la descarga bajó de 7,2 a 6,1 MB, pero la memoria del motor subió de 56 a 74 MB, la de la pestaña de 211 a 293 MB, y el menú tarda 2,3 s en vez de 1,8 s. Queda pendiente bajarlas.
 
 En equipo, a cada invitado le llegan entre 1 y 2 KB por segundo al empezar, y 6 con el mapa lleno (170 zombis). El anfitrión manda eso por cada invitado. Los zombis cercanos se actualizan quince veces por segundo y los lejanos, cinco; si una camioneta dobla, el aviso sale antes. Un compañero se ve a unos 5 píxeles de donde está de verdad.
 

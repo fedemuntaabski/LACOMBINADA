@@ -14,7 +14,7 @@ from comun import IMG, RAIZ, acomodar, con_alfa, distancia_al_centro, escribir_l
 from figuras import CAPAS, CELDAS, CUADROS, DIRECCIONES, VEHICULOS
 
 ANCHO, ALTO = 2048, 1024  # con un píxel más, Godot le reserva el doble de memoria al abrirla
-ACHICAR = .872  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
+ACHICAR = .92  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
 ACHICAR_JEFES = .83  # así van casi al mismo tamaño que en pantalla
 ACHICAR_FINAL = .85  # el Sereno se agranda un poco al dibujarlo: a su tamaño, la imagen pesaría el doble
 MARGEN = 1  # de cada lado: entre dos vecinas quedan dos píxeles, para que no se mezclen

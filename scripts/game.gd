@@ -431,6 +431,7 @@ func _step_victory(delta: float) -> void:
 	for truck in trucks:
 		truck.player.animate(delta)
 	effects.step(delta)
+	enemies.step_bodies(delta)
 	_update_camera()
 	end_menu.step(delta)
 

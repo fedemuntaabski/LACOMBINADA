@@ -22,6 +22,8 @@ Fede jugó de a dos, él con el auto y un compañero con la moto. El auto, el co
 
 **Resultado:** Fede pidió probarlo jugando, sin simular. Solo se midió de pasada que las oleadas duran de 40 a 50 segundos, y 16 partidas de a dos con las brujas nuevas contra las viejas: oleada 16 contra 16,4, que con tan pocas es suerte. Lo primero para mirar es cuánto dura el Sereno, si se llega al nivel 40 y si las hordas pasan de divertidas a injustas (`HORDE_COUNT`, `HORDE_PER_WAVE`).
 
+**Red y animaciones:** el balance no cambia. Los avisos de peligro salen en el mismo cuadro y se repiten para el que pierde mensajes. Al que no le da la conexión le van 9 fotos por segundo en vez de 15. Si se corta, se reconecta solo hasta 20 segundos.
+
 ## Más experiencia desde la 10, surtidores y Toma de aire (29 de diciembre de 2026)
 
 Fede jugó con tres vehículos: llegó a la 18 con la camioneta y a la 21 o 22 con el auto. Sintió que desde la oleada 10 se subía poco de nivel.

@@ -1953,3 +1953,50 @@ func test_experience_jumps_every_few_waves() -> void:
 	check_equal(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES - 1), 1.0, "antes no")
 	check_near(EnemyManager.xp_step(GameConfig.XP_STEP_WAVES), 1.0 + GameConfig.XP_STEP_BONUS, 0.001, "el primer salto")
 	check_near(EnemyManager.xp_step(GameConfig.XP_LATE_WAVE + 1), (1.0 + (GameConfig.XP_LATE_WAVE + 1) / GameConfig.XP_STEP_WAVES * GameConfig.XP_STEP_BONUS) * GameConfig.XP_LATE_GROWTH ** 2, 0.001, "desde la 10 crece en cada una")
+
+
+## Lo que viaja en la transparencia tiene que salir igual del otro lado: es la cuenta que hace el shader.
+func test_lively_code_survives_the_trip() -> void:
+	for bend: Vector2 in [Vector2.ZERO, Vector2(-7, 4), Vector2(15, -12), Vector2(500, 500), Vector2(-500, -500)]:
+		for time: float in [0.0, 3.3, 7.999]:
+			Lively.clock = time
+			var trip := PackedFloat32Array([Lively.pack(bend)])  # 32 bits, como en la placa
+			var code := int(trip[0] + 0.5) - 4
+			var seen := bend.clamp(-Lively.LIMIT, Lively.LIMIT)
+			check(trip[0] >= 4.0, "no se confunde con un dibujo común")
+			check_near(((code >> 10) & 127) - 64.0, seen.x, 0.5, "de costado")
+			check_near(((code >> 17) & 63) * 2.0 - 64.0, seen.y, 1.0, "de alto")
+			check_near((code & 1023) / 128.0, time, 0.01, "cuándo")
+	Lively.clock = 0.0
+
+
+func test_hits_and_bites_bend_and_settle() -> void:
+	var enemy := FastZombie.new(CENTER)
+	add_child(enemy)
+	enemy._lively(Color.WHITE)
+	Lively.step(1.0)
+	enemy._direction = 2  # mira a la derecha
+	enemy.take_damage(enemy.max_health * 0.3)
+	enemy._lively(Color.WHITE)
+	check(enemy._bend.x < -5.0, "el golpe lo dobla para atrás: %s" % enemy._bend)
+	Lively.step(1.0)
+	enemy.bite()
+	enemy._lively(Color.WHITE)
+	check(enemy._bend.x > 5.0, "muerde para adelante: %s" % enemy._bend)
+	Lively.step(1.0)
+	enemy._lively(Color.WHITE)
+	check(enemy._bend.length() < 0.5, "y vuelve a su lugar: %s" % enemy._bend)
+
+
+## Los muertos caen, se van solos y no se acumulan.
+func test_fallen_bodies_fade_away() -> void:
+	var fallen := Fallen.new()
+	add_child(fallen)
+	for i in Fallen.CAPACITY * 2:
+		fallen.add(Figure.fast, CENTER, 1.0, i % 48, 1.0, Color.WHITE)
+	fallen.step(FRAME)
+	check(not fallen._is_empty, "se los ve caer")
+	for i in int(Fallen.TOTAL_TIME * 60) + 2:
+		fallen.step(FRAME)
+	check(fallen._is_empty, "y se van")
+	check_equal(fallen.get_child_count(), 0, "sin crear nada")

@@ -691,7 +691,7 @@ func _draw() -> void:
 		var air := clampf((EARTHQUAKE_TIME - _state_timer) / SLAM_TIME, 0.0, 1.0)
 		jump = sin(pow(air, 1.5) * PI) * JUMP
 	figure.draw_shadow(self, Vector2.ZERO, 1.0 - jump / JUMP * 0.45)
-	figure.draw(self, _direction, _frame, Vector2(0, -jump), color)
+	figure.draw(self, _direction, _frame, Vector2(0, -jump), _lively(color))
 	draw_set_transform(Vector2.ZERO)
 	_draw_guard()
 	# Con un auto encima, el nombre va más arriba

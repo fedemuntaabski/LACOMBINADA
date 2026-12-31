@@ -11,6 +11,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).parent))
+import caminatas
 import cuerpo as c
 import escena
 import materiales as m
@@ -26,6 +27,7 @@ def ojos(armazon, material, radio=.0145):
 
 
 def base():
+    c.TELAS.clear()
     figura = c.cargar_cuerpo(FUENTES / "human-base-meshes-bundle-v1.4.1/human_base_meshes_bundle.blend", 1)
     c.anotar_reposo(figura.data)
     return figura, c.esqueleto(figura)
@@ -69,8 +71,8 @@ def cono(lugar, radio, largo, hacia, material, armazon, hueso):
     c.pegar(objeto, armazon, hueso)
 
 
-def pollera(armazon, material, alto=1.0, bajo=.16):
-    """Cono de tela con pliegues y borde deshilachado, de la cintura para abajo."""
+def pollera(armazon, material, alto=1.0, bajo=.16, vuelo=1.0):
+    """Cono de tela con pliegues y borde deshilachado, de la cintura para abajo. `vuelo`: cuánto se mueve."""
     vueltas, filas = 96, 18
     azar = random.Random(4)
     dientes = [azar.uniform(0, .16) for _ in range(vueltas)]
@@ -94,6 +96,7 @@ def pollera(armazon, material, alto=1.0, bajo=.16):
     bpy.context.scene.collection.objects.link(objeto)
     bpy.context.view_layer.update()
     c.pegar(objeto, armazon, "cadera")
+    c.flamear(objeto, alto, bajo, vuelo)
 
 
 def rapido():
@@ -104,36 +107,38 @@ def rapido():
     c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.2), .012, .02, m.tela("jean", "denim_fabric", (.20, .24, .30), semilla=4), roto=.45, semilla=2)
     c.prenda(figura, armazon, "zapatos", c.zapatos, .014, 0, m.liso("zapatos", (.018, .014, .011)), roto=0, alisar=12)
     ojos(armazon, m.brillo("ojos", (1, .55, .2), (.8, .1, .03), 1.12))
-    return armazon, dict(paso=30, rodilla=52, encorvado=26, brazos=(82, 4), brazo_derecho=(66, 10), codo=18, agachado=10, vaiven=8, rengo=.15), .85
+    return armazon, caminatas.RAPIDO, .85
 
 
 def gordo():
     figura, armazon = base()
     c.contextura(figura, dict(cadera=1.5, panza=1.55, pecho=1.36, brazo=1.6, antebrazo=1.4, mano=1.3, muslo=1.45, pierna=1.3, cuello=1.7, cabeza=1.12, pie=1.15),
                  [((0, -.05, 1.02), .42, .17)])
+    c.blando(figura, armazon, "barriga", "panza", (0, -.20, 1.03), .34)
     vestir(figura, m.piel("piel", (.175, .19, .10), (.085, .10, .05), sangre=.45, pelo=.35, semilla=2))
     c.prenda(figura, armazon, "musculosa", c.remera(manga=1.27, bajo=1.0, escote=.13), .014, .025, m.tela("musculosa", "cotton_jersey", (.33, .28, .19), mugre=.75, sangre=.9, semilla=3), roto=.35)
     c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.16, alto=.93), .014, .025, m.tela("pantalon", "denim_fabric", (.23, .19, .15), semilla=6), roto=.3, semilla=2)
     c.prenda(figura, armazon, "zapatos", c.zapatos, .014, 0, m.liso("zapatos", (.018, .014, .011)), roto=0, alisar=12)
     ojos(armazon, m.brillo("ojos", (1, .45, .15), (.7, .08, .03), 0.9))
-    return armazon, dict(paso=17, rodilla=22, abierto=7, encorvado=8, brazos=(20, 16), codo=26, balanceo=14, vaiven=8, cabeza_ladeada=5), .85
+    return armazon, caminatas.GORDO, .85
 
 
 def explosivo():
     figura, armazon = base()
     c.contextura(figura, dict(cadera=1.25, panza=1.4, pecho=1.15, brazo=.95, antebrazo=.95, muslo=1.0, cuello=1.2, cabeza=1.12, mano=1.1),
                  [((0, -.06, 1.08), .40, .21)])
+    c.blando(figura, armazon, "barriga", "panza", (0, -.22, 1.09), .32)
     vestir(figura, m.piel("piel", (.26, .24, .12), (.16, .12, .06), sangre=.5, venas=(1.0, .28, .03), brillo_venas=.9, pelo=.3, semilla=5))
     c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.2, alto=.94), .012, .02, m.tela("pantalon", "denim_fabric", (.30, .20, .14), semilla=3), roto=.5, semilla=2)
     c.prenda(figura, armazon, "camisa", lambda q: min(c.remera(manga=1.15, bajo=.98)(q), abs(q[0]) - .055 if q[1] < .02 else 1), .016, .025,
              m.tela("camisa", "cotton_jersey", (.20, .055, .04), mugre=.8, sangre=.2, semilla=1), roto=.6)
     ampolla = m.brillo("ampolla", (1.0, .62, .08), (.55, .10, .01), .38)
     for centro, _, radio in repartir(17, 3, lambda q: .95 < q.z < 1.3 and q.y < -.02 and abs(q.x) < .17, (.022, .058)):
-        c.bola(centro, radio, ampolla, armazon, "panza")
+        c.bola(centro, radio, ampolla, armazon, "barriga")
     for centro, _, radio in repartir(9, 8, lambda q: 1.2 < q.z < 1.42 and q.y > .02 and abs(q.x) < .2, (.025, .05)):
         c.bola(centro, radio, ampolla, armazon, "pecho")
     ojos(armazon, m.brillo("ojos", (1, .8, .3), (1, .3, .05), 1.35))
-    return armazon, dict(paso=20, rodilla=30, abierto=4, encorvado=-4, brazos=(24, 24), codo=34, vaiven=9), .85
+    return armazon, caminatas.EXPLOSIVO, .85
 
 
 def escupidor():
@@ -149,7 +154,7 @@ def escupidor():
     for centro, _, radio in repartir(10, 4, lambda q: 1.32 < q.z < 1.46 and q.y < .06 and abs(q.x) < .1, (.018, .036)):
         c.bola(centro, radio, acido, armazon, "cuello")
     ojos(armazon, m.brillo("ojos", (.85, 1, .3), (.3, .8, .05), 1.35))
-    return armazon, dict(paso=24, rodilla=40, encorvado=40, agachado=14, brazos=(38, 20), codo=48, mano=30, vaiven=6, cabeceo=6), .85
+    return armazon, caminatas.ESCUPIDOR, .85
 
 
 def potenciador():
@@ -162,29 +167,30 @@ def potenciador():
         cara = math.dist(q, (0, -.17, 1.56)) - .115
         return min(q[2] - .88, cara, q[2] - .98 if abs(q[0]) > .25 else 1)
     c.prenda(figura, armazon, "tunica", manto, .025, .035, tunica, roto=.35)
-    pollera(armazon, tunica)
+    pollera(armazon, tunica, vuelo=1.5)
     luz = m.brillo("luz", (.85, .45, 1.0), (.45, .08, .9), 1.1)
     for x, z in ((0, 1.24), (.07, 1.19), (-.07, 1.19), (0, 1.12)):
         c.bola((x, -.165, z), .017, luz, armazon, "pecho")
     for lado in (-1, 1):
         c.bola((.445 * lado, -.14, .73), .04, luz, armazon, "mano.L" if lado > 0 else "mano.R")
     ojos(armazon, luz, .017)
-    return armazon, dict(paso=16, rodilla=20, encorvado=8, brazos=(70, 38), codo=52, mano=-10, balanceo=6, vaiven=4, rengo=0), .85
+    return armazon, caminatas.BRUJA, .85
 
 
 def portador():
     figura, armazon = base()
     c.contextura(figura, dict(cadera=1.3, panza=1.35, pecho=1.3, brazo=1.0, antebrazo=1.15, mano=1.35, muslo=1.05, cuello=1.4, cabeza=1.05),
                  [((0, .06, 1.24), .36, .15), ((0, -.05, 1.0), .33, .11)])
+    c.blando(figura, armazon, "joroba", "pecho", (0, .20, 1.27), .32)
     vestir(figura, m.piel("piel", (.27, .16, .12), (.14, .07, .055), sangre=.5, venas=(.10, .015, .02), pelo=.2, semilla=13))
     c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.35, alto=.93), .012, .02, m.tela("pantalon", "brown_leather", (.25, .20, .16), semilla=9), roto=.6, semilla=3)
     huevo = m.brillo("huevo", (.42, .17, .085), (.17, .02, .018), .12, .15)
     for centro, normal, radio in repartir(26, 5, lambda q: 1.06 < q.z < 1.42 and q.y > .03 and abs(q.x) < .2, (.035, .085)):
-        c.bola(centro + normal * radio * .3, radio, huevo, armazon, hueso_en(centro.z), 1.15)
+        c.bola(centro + normal * radio * .3, radio, huevo, armazon, "joroba", 1.15)
     for centro, normal, radio in repartir(9, 6, lambda q: .95 < q.z < 1.2 and q.y < -.05 and abs(q.x) < .13, (.025, .05)):
         c.bola(centro, radio, huevo, armazon, "panza")
     ojos(armazon, m.brillo("ojos", (1, .4, .25), (.8, .05, .03), 1.35))
-    return armazon, dict(paso=18, rodilla=26, agachado=14, abierto=6, encorvado=46, brazos=(34, 14), codo=30, vaiven=7), .85
+    return armazon, caminatas.PORTADOR, .85
 
 
 def aplastador():
@@ -200,13 +206,15 @@ def aplastador():
     for centro, normal, radio in espalda + hombros:
         cono(centro + normal * radio * 1.4, radio, radio * 4, normal, hueso, armazon, "pecho" if centro.z > 1.18 else "panza")
     ojos(armazon, m.brillo("ojos", (1, .35, .1), (1, .1, .03), 2.2), .019)
-    return armazon, dict(paso=22, rodilla=30, agachado=14, abierto=9, encorvado=24, mirada=26, brazos=(20, 24), codo=30, mano=8, balanceo=20, vaiven=9, cabeza_ladeada=0, rengo=0), .82
+    return armazon, caminatas.APLASTADOR, .82
 
 
 def infectador():
     figura, armazon = base()
     c.contextura(figura, dict(cadera=1.65, panza=1.8, pecho=1.6, brazo=1.75, antebrazo=1.7, mano=1.6, muslo=1.55, pierna=1.45, pie=1.35, cuello=2.0, cabeza=1.15),
                  [((0, -.05, 1.04), .46, .22), ((0, .10, 1.28), .34, .13)])
+    c.blando(figura, armazon, "barriga", "panza", (0, -.24, 1.04), .36)
+    c.blando(figura, armazon, "joroba", "pecho", (0, .22, 1.30), .30)
     c.rugosidad(figura, .02, 7, 3)
     vestir(figura, m.piel("piel", (.17, .26, .09), (.07, .13, .05), sangre=.1, venas=(.4, .95, .08), brillo_venas=.3, pelo=0, semilla=19))
     traje = m.tela("traje", "cotton_jersey", (.80, .58, .05), escala=1.5, mugre=.85, sangre=.15, semilla=12)
@@ -215,15 +223,15 @@ def infectador():
     ampolla = m.brillo("ampolla", (.36, .58, .07), (.07, .20, .02), .22, .12)
     pus = m.brillo("pus", (.70, .56, .14), (.30, .20, .03), .2, .12)
     for i, (centro, normal, radio) in enumerate(repartir(34, 21, lambda q: 1.12 < q.z < 1.45 and q.y > -.02 and abs(q.x) < .24, (.03, .09))):
-        c.bola(centro + normal * radio * .2, radio, pus if i % 4 == 0 else ampolla, armazon, hueso_en(centro.z))
+        c.bola(centro + normal * radio * .2, radio, pus if i % 4 == 0 else ampolla, armazon, "joroba" if centro.y > .06 else hueso_en(centro.z))
     for i, (centro, _, radio) in enumerate(repartir(16, 22, lambda q: .98 < q.z < 1.3 and q.y < -.05 and abs(q.x) < .16, (.025, .06))):
-        c.bola(centro, radio, pus if i % 3 == 0 else ampolla, armazon, "panza")
+        c.bola(centro, radio, pus if i % 3 == 0 else ampolla, armazon, "barriga")
     for lado in ("L", "R"):
         signo = 1 if lado == "L" else -1
         for centro, _, radio in repartir(6, 23, lambda q: 1.1 > q.z > .88 and q.x * signo > .25, (.02, .045)):
             c.bola(centro, radio, ampolla, armazon, "antebrazo." + lado)
     ojos(armazon, m.brillo("ojos", (1, 1, .4), (.8, .7, .1), 1.35), .017)
-    return armazon, dict(paso=15, rodilla=20, agachado=8, abierto=9, encorvado=18, brazos=(28, 24), codo=36, vaiven=9, cabeceo=5), .85
+    return armazon, caminatas.INFECTADOR, .85
 
 
 def saltador():
@@ -239,7 +247,7 @@ def saltador():
         for hueso in ("antebrazo", "mano"):
             armazon.data.bones[hueso + lado].inherit_scale = "NONE"
     ojos(armazon, m.brillo("ojos", (1, .9, .2), (1, .6, .03), 1.6), .018)
-    return armazon, dict(paso=26, rodilla=40, agachado=50, abierto=18, encorvado=56, mirada=22, brazos=(86, 18), codo=16, mano=-20, balanceo=24, vaiven=6, cabeza_ladeada=4, rengo=0), .6
+    return armazon, caminatas.SALTADOR, .5
 
 
 def placa(lugar, medidas, material, armazon, hueso, giro=(0, 0, 0)):
@@ -303,7 +311,7 @@ def blindado():
     casquete(casco, (.126, .146, .134), lambda x, y, z: abs(x) < .16 and z > .42, claro, armazon, "cabeza")
     for x in (-.043, .043):
         c.bola((x, -.172, 1.598), .021, m.brillo("ojos", (1, .12, .05), (1, .02, .01), 2.6), armazon, "cabeza")
-    return armazon, dict(paso=18, rodilla=24, agachado=8, abierto=7, encorvado=8, mirada=20, brazos=(44, 20), brazo_derecho=(58, 16), codo=32, balanceo=12, vaiven=7, cabeza_ladeada=4, rengo=.2), .85
+    return armazon, caminatas.BLINDADO, .85
 
 
 def acechador():
@@ -326,7 +334,7 @@ def acechador():
         for bone in ("antebrazo", "mano"):
             armazon.data.bones[bone + lado].inherit_scale = "NONE"
     ojos(armazon, m.brillo("ojos", (1, .75, .15), (1, .35, .02), 2.4), .021)
-    return armazon, dict(paso=28, rodilla=42, agachado=44, abierto=16, encorvado=50, mirada=26, brazos=(80, 22), codo=20, mano=-12, balanceo=26, vaiven=7, cabeza_ladeada=0, rengo=0), .66
+    return armazon, caminatas.ACECHADOR, .66
 
 
 def chatarrero():
@@ -361,7 +369,7 @@ def chatarrero():
     casquete((0, -.045, 1.615), (.135, .155, .145), lambda x, y, z: z > .1 or y > -.2, oxido, armazon, "cabeza")
     placa((0, -.205, 1.575), (.20, .035, .21), acero, armazon, "cabeza", (-8, 0, 0))
     placa((0, -.226, 1.605), (.145, .02, .042), m.brillo("ranura", (1, .55, .12), (1, .25, .02), 2.6), armazon, "cabeza", (-8, 0, 0))
-    return armazon, dict(paso=18, rodilla=24, agachado=8, abierto=9, encorvado=14, mirada=20, brazos=(30, 24), codo=34, balanceo=16, vaiven=9, cabeza_ladeada=0, rengo=0), .82
+    return armazon, caminatas.CHATARRERO, .82
 
 
 def sereno():
@@ -393,16 +401,17 @@ def sereno():
     placa((0, -.175, 1.655), (.21, .10, .018), hierro, armazon, "cabeza", (4, 0, 0))
     c.bola((0, -.20, 1.70), .028, luz, armazon, "cabeza")
     ojos(armazon, m.brillo("ojos", (1, 1, .9), (1, .85, .4), 3.4), .03)
-    # El farol, colgado del cuello con una cadena
+    # El farol, colgado del cuello con una cadena: se hamaca desde arriba
+    c.hueso_nuevo(armazon, "farol", "pecho", (0, -.30, 1.38))
     for x in (-.1, .1):
         for i in range(4):
-            c.bola((x * (1 - i * .16), -.27 - i * .022, 1.38 - i * .045), .018, hierro, armazon, "pecho", 1.4)
-    placa((0, -.36, 1.225), (.13, .12, .03), hierro, armazon, "pecho")
-    placa((0, -.36, 1.045), (.14, .13, .03), hierro, armazon, "pecho")
-    c.bola((0, -.37, 1.135), .085, luz, armazon, "pecho", 1.15)
+            c.bola((x * (1 - i * .16), -.27 - i * .022, 1.38 - i * .045), .018, hierro, armazon, "farol", 1.4)
+    placa((0, -.36, 1.225), (.13, .12, .03), hierro, armazon, "farol")
+    placa((0, -.36, 1.045), (.14, .13, .03), hierro, armazon, "farol")
+    c.bola((0, -.37, 1.135), .085, luz, armazon, "farol", 1.15)
     for x, y in ((-.055, -.41), (.055, -.41), (-.055, -.31), (.055, -.31)):
-        placa((x, y, 1.135), (.012, .012, .17), hierro, armazon, "pecho")
-    return armazon, dict(paso=16, rodilla=20, agachado=6, abierto=9, encorvado=10, mirada=22, brazos=(34, 26), codo=40, mano=6, balanceo=14, vaiven=7, cabeza_ladeada=0, rengo=0), .86
+        placa((x, y, 1.135), (.012, .012, .17), hierro, armazon, "farol")
+    return armazon, caminatas.SERENO, .86
 
 
 def vara(desde, hasta, radio, material, armazon, hueso):
@@ -432,12 +441,12 @@ def cazador():
     acero = m.liso("acero", (.10, .105, .12), .35, .6)
     madera = m.liso("madera", (.22, .10, .04), .5)
     # En reposo el brazo cuelga: lo que va hacia abajo queda apuntando al frente cuando lo levanta
-    vara((-.40, -.10, .92), (-.445, -.29, .22), .021, acero, armazon, "mano.R")
+    vara((-.40, -.10, .92), (-.44, -.262, .34), .021, acero, armazon, "mano.R")
     vara((-.40, -.145, .80), (-.435, -.295, .30), .016, acero, armazon, "mano.R")
     placa((-.375, -.055, 1.03), (.05, .085, .30), madera, armazon, "mano.R", (15, 3, 0))
     placa((-.43, -.24, .46), (.055, .06, .20), madera, armazon, "mano.R", (15, 3, 0))
     ojos(armazon, m.brillo("ojos", (1, .25, .1), (1, .05, .02), 2.2), .017)
-    return armazon, dict(paso=20, rodilla=28, encorvado=10, mirada=8, brazos=(70, -14), brazo_derecho=(82, -4), codo=14, vaiven=5, balanceo=6, rengo=.1), .85
+    return armazon, caminatas.CAZADOR, .95
 
 
 def carnicero():
@@ -445,6 +454,7 @@ def carnicero():
     figura, armazon = base()
     c.contextura(figura, dict(cadera=1.5, panza=1.65, pecho=1.5, brazo=1.8, antebrazo=1.75, mano=1.5, muslo=1.5, pierna=1.35, pie=1.25, cuello=1.9, cabeza=1.12),
                  [((0, -.05, 1.05), .42, .17)])
+    c.blando(figura, armazon, "barriga", "panza", (0, -.20, 1.05), .34)
     vestir(figura, m.piel("piel", (.40, .27, .23), (.24, .13, .11), sangre=.8, pelo=0, semilla=47))
     c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.14, alto=.97), .015, .03, m.tela("pantalon", "denim_fabric", (.10, .11, .15), mugre=.5, sangre=.5, semilla=5), roto=.3, semilla=4)
     c.prenda(figura, armazon, "botas", lambda q: .28 - q[2], .022, 0, m.liso("botas", (.02, .017, .016)), roto=0, alisar=25)
@@ -469,7 +479,7 @@ def carnicero():
         a = math.pi * i / 6
         c.bola((.48, -.22 - .09 * (1 - math.cos(a)), .42 - .11 * math.sin(a)), .028 - i * .002, acero, armazon, "mano.L")
     ojos(armazon, m.brillo("ojos", (1, .5, .2), (1, .1, .03), 2.2), .018)
-    return armazon, dict(paso=17, rodilla=22, agachado=6, abierto=9, encorvado=10, mirada=14, brazos=(44, 22), brazo_derecho=(72, 18), codo=26, balanceo=16, vaiven=9, cabeza_ladeada=5, rengo=0), .85
+    return armazon, caminatas.CARNICERO, 1.1
 
 
 def electricista():
@@ -505,7 +515,7 @@ def electricista():
         c.bola((.195 * signo, .245, 1.84), .075, rayo, armazon, "pecho")
         c.bola((.45 * signo, -.15, .69), .055, rayo, armazon, "mano.L" if signo > 0 else "mano.R")
     ojos(armazon, rayo, .021)
-    return armazon, dict(paso=20, rodilla=28, agachado=8, abierto=6, encorvado=14, mirada=16, brazos=(62, 24), codo=30, vaiven=8, balanceo=10, cabeza_ladeada=0, rengo=0), .92
+    return armazon, caminatas.ELECTRICISTA, .92
 
 
 def sepulturero():
@@ -519,21 +529,21 @@ def sepulturero():
         cara = math.dist(q, (0, -.17, 1.56)) - .12
         return min(q[2] - .86, cara, q[2] - .92 if abs(q[0]) > .25 else 1)
     c.prenda(figura, armazon, "capa", manto, .035, .05, capa, roto=.6)
-    pollera(armazon, capa, 1.05, .22)
+    pollera(armazon, capa, 1.05, .22, 1.7)
     c.prenda(figura, armazon, "botas", lambda q: .3 - q[2], .02, 0, m.liso("botas", (.03, .022, .015)), roto=0, alisar=25)
     tierra = m.liso("tierra", (.10, .065, .035), .95)
     for centro, normal, radio in repartir(16, 31, lambda q: 1.2 < q.z < 1.46 and .06 < abs(q.x) < .24, (.02, .045)):
         c.bola(centro + normal * .03, radio, tierra, armazon, "pecho", .7)
     madera = m.liso("madera", (.30, .17, .07), .6)
     acero = m.liso("acero", (.38, .39, .40), .35, .6)
-    vara((-.43, .42, .79), (-.44, -.58, .665), .024, madera, armazon, "mano.R")
-    placa((-.44, -.73, .647), (.23, .34, .03), acero, armazon, "mano.R", (7, 0, 0))
-    placa((-.43, .44, .79), (.16, .04, .04), madera, armazon, "mano.R", (7, 0, 0))
+    vara((-.43, .52, .803), (-.44, -.48, .678), .024, madera, armazon, "mano.R")
+    placa((-.44, -.63, .660), (.23, .34, .03), acero, armazon, "mano.R", (7, 0, 0))
+    placa((-.43, .54, .803), (.16, .04, .04), madera, armazon, "mano.R", (7, 0, 0))
     luz = m.brillo("luz", (.75, 1, .55), (.25, .9, .15), 2.8)
     ojos(armazon, luz, .021)
     # Un farolito verde en la cintura
     c.bola((.16, -.19, .93), .045, luz, armazon, "cadera", 1.3)
-    return armazon, dict(paso=20, rodilla=26, agachado=6, abierto=5, encorvado=26, mirada=22, brazos=(30, 20), brazo_derecho=(58, 20), codo=30, vaiven=6, balanceo=8, cabeza_ladeada=0, rengo=0), .92
+    return armazon, caminatas.SEPULTURERO, .92
 
 
 # nombre: (función, píxeles de la foto, metros que entran en ella). arte/figuras.py la achica a la mitad
@@ -543,8 +553,8 @@ FIGURAS = {
     "bruiser_boss": (aplastador, 680, 2.45), "infector_boss": (infectador, 544, 2.35),
     "leaper_zombie": (saltador, 250, 2.15), "armored_zombie": (blindado, 268, 2.15),
     "stalker_boss": (acechador, 480, 2.35), "scrapper_boss": (chatarrero, 528, 2.35), "night_guard": (sereno, 560, 2.45),
-    "hunter_zombie": (cazador, 312, 2.35), "butcher_zombie": (carnicero, 400, 2.25), "electrician_zombie": (electricista, 400, 2.35),
-    "digger_zombie": (sepulturero, 400, 2.6),
+    "hunter_zombie": (cazador, 312, 2.35), "butcher_zombie": (carnicero, 452, 2.54), "electrician_zombie": (electricista, 400, 2.35),
+    "digger_zombie": (sepulturero, 424, 2.75),
 }
 
 
@@ -552,7 +562,7 @@ def retrato(destino):
     """Un zombi de frente, de los hombros para arriba: el ícono del juego."""
     escena.limpiar()
     armazon, estilo, _ = gordo()
-    c.caminar(armazon, 0, c.ESTILO | estilo | dict(encorvado=6, mirada=4, cabeza_ladeada=11, brazos=(0, 8)))
+    c.caminar(armazon, 0, estilo | dict(encorvado=6, mirada=4, cabeza_ladeada=11, brazos=(0, 8, 22, 20), tumbo=0))
     escena.ambiente((.62, .68, .78), .3)
     escena.sol((-.5, .8, -.7), 3.6, (1, .93, .8))
     escena.sol((1, -.5, -.3), 4, (1, .32, .16), 8)
@@ -581,13 +591,16 @@ def main():
         eje = bpy.data.objects.new("eje", None)
         bpy.context.scene.collection.objects.link(eje)
         armazon.parent = eje
-        escena.camara((0, 0, centro), ELEVACION, ancho, 420 if prueba else lado)
+        escena.camara((0, 0, centro), ELEVACION, ancho, 200 if prueba else lado)
+        if prueba:
+            bpy.context.scene.cycles.samples = 12
         for direccion in (0, 1, 2, 4) if prueba else range(DIRECCIONES):
             eje.rotation_euler.z = math.radians(45 * direccion)
-            for cuadro in (1,) if prueba else range(CUADROS):
-                c.caminar(armazon, cuadro / CUADROS, c.ESTILO | estilo)
+            for cuadro in range(CUADROS):
+                metros = c.caminar(armazon, cuadro / CUADROS, estilo)
                 escena.foto(destino / f"{nombre}_{direccion}_{cuadro}.png")
-        print("LISTO", nombre, flush=True)
+        # Con esto sale `stride` en scripts/figure.gd: metros * lado en pantalla / metros que entran en la foto
+        print(f"LISTO {nombre}: avanza {metros:.2f} m de {ancho}", flush=True)
 
 
 main()

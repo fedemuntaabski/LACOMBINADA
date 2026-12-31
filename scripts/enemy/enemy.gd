@@ -48,6 +48,11 @@ const FRENZY_TRAIL_GAP := 15.0
 const WARD_COLOR := Color(1.0, 0.76, 0.2)
 ## Cada cuánto quema el fuego, en segundos.
 const BURN_TICK := 0.3
+## Cuánto se le va la cabeza hacia atrás con un golpe que le saca un cuarto de la vida, y hacia adelante al morder.
+const RECOIL := 9.0
+const BITE := 15.0
+## Lo más que se estira para pasar de un cuadro al siguiente sin que la cabeza salte.
+const STEP_BEND := 14.0
 ## Cuánto se abren para rodear la camioneta, según lo lejos que estén.
 const FLANK := 0.4
 ## Cuánto puede sobresalir el dibujo de un enemigo (el terremoto del Aplastador es lo más grande).
@@ -146,6 +151,12 @@ var _direction := 0
 var _frame := 0
 ## Cuánto avanzó del paso, de 0 a 1.
 var _step_progress := 0.0
+## Cuánto está corrida la cabeza y desde qué momento (ver Lively), lo que se le suma la próxima vez que se dibuje, y qué
+## cuadro mostraba.
+var _bend := Vector2.ZERO
+var _bend_time := 0.0
+var _shove := Vector2.ZERO
+var _drawn_frame := 0
 ## Hasta dónde puede llegar el centro sin salirse del mapa.
 var _low_limit := Vector2.ZERO
 var _high_limit := Vector2.ZERO
@@ -177,6 +188,9 @@ func _spawn(corner: Vector2, scales: Vector3) -> void:
 	# Que no caminen todos al mismo compás
 	_step_progress = fposmod(corner.x * 0.37 + corner.y * 0.23, 1.0)
 	_flank = Vector2.from_angle(corner.x * 1.7 + corner.y * 2.9) * FLANK
+	material = Lively.material
+	# Aparece brotando del piso
+	_shove.y = Lively.LIMIT.y
 
 
 func step(delta: float, player_position: Vector2) -> void:
@@ -212,6 +226,7 @@ func take_damage(amount: float) -> void:
 		health -= amount * weakness * endurance
 	if _flash_timer <= 0.0:
 		_set_tint(skin * HIT_COLOR)
+		_shove -= _ahead() * minf(1.0, amount / max_health * 4.0) * RECOIL
 	_flash_timer = HIT_TIME
 	timers_running = true
 	if health <= 0.0:
@@ -466,6 +481,24 @@ func is_burning() -> bool:
 	return _burn_timer > 0.0
 
 
+## Se tira a morder: la cabeza va para adelante y vuelve.
+func bite() -> void:
+	_shove += _ahead() * BITE
+	queue_redraw()
+
+
+## En un invitado llegó a una camioneta: muerde cada tanto, como en el anfitrión. Es solo para verlo.
+func mirror_bite() -> void:
+	if can_damage():
+		reset_damage_cooldown()
+		bite()
+
+
+## Hacia dónde está mirando, visto desde arriba y de costado.
+func _ahead() -> Vector2:
+	return Vector2(0, 0.6).rotated(_direction * -Figure.EIGHTH) * Vector2(1.6, 1.0)
+
+
 func can_damage() -> bool:
 	return _damage_cooldown <= 0.0
 
@@ -508,6 +541,8 @@ func _animate_walk(way: Vector2, distance: float) -> void:
 func follow(delta: float, target: Vector2, blend: float) -> void:
 	if attack != null and alive:
 		attack.advance(delta)
+	if _damage_cooldown > 0.0:
+		_damage_cooldown -= delta
 	var here := get_position()
 	var way := target - here
 	set_position(here + way * blend)
@@ -527,6 +562,12 @@ func _facing(way: Vector2) -> Vector2:
 
 func _die() -> void:
 	alive = false
+
+
+## Queda cayendo donde murió, para atrás.
+func leave_body(fallen: Fallen) -> void:
+	var side := -signf(_ahead().x) if _direction & 3 != 0 else (1.0 if _frame < 3 else -1.0)
+	fallen.add(figure, position, scale.x, _direction * Figure.FRAMES + _frame, side, skin)
 
 
 func _cool_down(delta: float) -> void:
@@ -549,7 +590,19 @@ func _draw_figure(color := Color.WHITE) -> void:
 	if _buff_timer > 0.0:
 		_draw_spell()
 	figure.draw_shadow(self)
-	figure.draw(self, _direction, _frame, Vector2.ZERO, color * tint)
+	figure.draw(self, _direction, _frame, Vector2.ZERO, _lively(color * tint))
+
+
+## Le agrega al color de su dibujo cuánto está corrida la cabeza: lo que quedaba, más el salto entre los dos cuadros.
+## Una sola vez por `_draw`.
+func _lively(color: Color) -> Color:
+	_bend = _bend * Lively.swing(_bend_time) + _shove
+	_bend.y += clampf(figure.tops[_drawn_frame] - figure.tops[_frame], -STEP_BEND, STEP_BEND)
+	_bend_time = Lively.clock
+	_shove = Vector2.ZERO
+	_drawn_frame = _frame
+	color.a = Lively.pack(_bend)
+	return color
 
 
 ## Como los de DrawUtil, pero teñidos. Sin el color de su piel: la barra y la flecha son iguales en todos.

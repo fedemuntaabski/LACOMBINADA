@@ -166,13 +166,13 @@ func _draw() -> void:
 			figure.draw_shadow(self)
 			# Se aplasta sin despegar los pies del piso
 			draw_set_transform(Vector2(0, figure.feet * 0.25), 0.0, Vector2(1.12, 0.75))
-			figure.draw(self, _direction, _frame, Vector2.ZERO, tint)
+			figure.draw(self, _direction, _frame, Vector2.ZERO, _lively(tint))
 			draw_set_transform(Vector2.ZERO)
 		State.LEAPING:
 			var lift := sin(_progress() * PI)
 			figure.draw_shadow(self, Vector2.ZERO, 1.0 - lift * SHADOW_FADE)
 			draw_set_transform(Vector2(0, -lift * GameConfig.LEAPER_LEAP_HEIGHT))
-			figure.draw(self, _direction, _frame, Vector2.ZERO, tint)
+			figure.draw(self, _direction, _frame, Vector2.ZERO, _lively(tint))
 			_draw_health_bar()
 			draw_set_transform(Vector2.ZERO)
 			return

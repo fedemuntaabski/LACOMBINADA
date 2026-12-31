@@ -140,8 +140,11 @@ func step(delta: float) -> void:
 			if prey == Vector2.INF:  # recién cayó: va por otra
 				_preys[id] = _closest_prey(point)
 				prey = _truck_places[_preys[id]] if _truck_places[_preys[id]] != Vector2.INF else point
-			ahead = minf(ahead * enemy.speed * pace, maxf(0.0, point.distance_to(prey) - TOUCHING))
+			var gap := point.distance_to(prey) if prey != point else INF
+			ahead = minf(ahead * enemy.speed * pace, maxf(0.0, gap - TOUCHING))
 			point += enemy.heading(point, prey) * ahead
+			if gap < Player.REACH + enemy.size / 2.0:
+				enemy.mirror_bite()
 		else:
 			point += _speeds[id] * ahead
 		# Con el ritmo que les marca el evento, igual que en el anfitrión: si no, los ataques se desfasan

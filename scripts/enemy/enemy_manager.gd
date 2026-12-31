@@ -38,6 +38,8 @@ const EMBER_TIME := 0.06
 const RECALLS := 2
 ## En lugar del número de escupitajo, cuando el charco no lo dejó ninguno.
 const NO_SHOT := 255
+## Los que revientan: no queda nada que caiga.
+const BURSTING: Array[Enemy.Type] = [Enemy.Type.EXPLOSIVE, Enemy.Type.BROOD_CARRIER, Enemy.Type.BOSS_INFECTOR, Enemy.Type.BOSS_NIGHT_GUARD]
 
 var enemies: Array[Enemy] = []
 ## Los que son mini jefes.
@@ -95,6 +97,7 @@ var _pending: Array[Enemy] = []
 var _acid_shots: Array[AcidShot] = []
 var _acid_puddles: Array[AcidPuddle] = []
 var _bullets: Array[EnemyBullet] = []
+var _fallen := Fallen.new()
 var _had_ground := false
 var _target := Vector2.ZERO
 ## Dónde están las camionetas en pie, cuando juegan varias.
@@ -104,6 +107,7 @@ var _prey := PackedVector2Array()
 func _init() -> void:
 	# Los que están más abajo en la pantalla tapan a los de atrás
 	y_sort_enabled = true
+	add_child(_fallen)
 
 
 ## Los que estaban por nacer todavía no cuelgan de nadie: hay que soltarlos a mano.
@@ -115,6 +119,7 @@ func _exit_tree() -> void:
 
 func step(delta: float, player_position: Vector2) -> void:
 	_target = player_position
+	step_bodies(delta)
 	_update_wave(delta)
 	_recall_far()
 	_show_embers(delta)
@@ -156,9 +161,16 @@ func step(delta: float, player_position: Vector2) -> void:
 	_had_ground = has_ground
 
 
+## Lo que solo se ve: los que se bambolean y los que caen.
+func step_bodies(delta: float) -> void:
+	Lively.step(delta)
+	_fallen.step(delta)
+
+
 ## Lo mismo en la computadora de un invitado: el anfitrión decide y acá solo se ve.
 func step_mirror(delta: float) -> void:
 	is_mirror = true
+	step_bodies(delta)
 	_show_embers(delta)
 	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty() or not _bullets.is_empty()
 	for enemy in enemies:
@@ -767,6 +779,7 @@ func _check_contact(player: Player) -> void:
 					continue
 			player.damage(hit, Enemy.NAMES[enemy.type])
 			enemy.reset_damage_cooldown()
+			enemy.bite()
 		var push := player.push_vector(enemy.position, radius)
 		if push != Vector2.ZERO and not enemy.is_rooted:
 			enemy.position = enemy.clamped_to_world(enemy.position + push)
@@ -914,6 +927,8 @@ func fall_all() -> void:
 
 func _show_death(enemy: Enemy) -> void:
 	effects.death(enemy.position, enemy.size, enemy.blood)
+	if enemy.type not in BURSTING and Enemy.view.has_point(enemy.position):
+		enemy.leave_body(_fallen)
 	if enemy.is_elite:
 		effects.elite_death(enemy.position, enemy.size, enemy.glow)
 		Sound.play_explosion()
