@@ -677,6 +677,24 @@ func flame(weapon: Flamethrower, delta: float) -> void:
 	_set_light(0, Vector4(weapon.nozzle.x, weapon.nozzle.y, weapon.attack_range * 3.0, randf_range(0.8, 1.0)), 0.18)
 
 
+## Humo o polvo de un vehículo. `luck`, de 0 a 1, elige el dibujo y el giro: TruckMotion trae su propia suerte para no
+## correr la de la partida.
+func puff(center: Vector2, velocity: Vector2, sizes: Vector2, life: float, color: Color, luck: float) -> void:
+	_pool.emit(ParticlePool.Kind.SMOKE_A if luck < 0.5 else ParticlePool.Kind.SMOKE_B, center, velocity, sizes, life, color, luck * TAU)
+
+
+## Una chispa que salta de un motor a punto de romperse.
+func engine_spark(center: Vector2, angle: float) -> void:
+	_spark(center, angle, 170.0, 13.0, 0.28)
+
+
+## Un tramo de goma marcada en el piso.
+func skid(from: Vector2, to: Vector2, width: float, strength: float) -> void:
+	if ground_marks != null:
+		ground_marks.emit(ParticlePool.Kind.SKID, (from + to) / 2.0, Vector2.ZERO, Vector2(from.distance_to(to) + 2.0, width), 7.0,
+				Color(0.03, 0.028, 0.026, strength), from.angle_to_point(to))
+
+
 ## Un destello de luz que ilumina la noche y se apaga en `life` segundos.
 func flash(center: Vector2, radius: float, strength: float, life: float) -> void:
 	# El lugar 0 queda para el lanzallamas, que se renueva en cada cuadro

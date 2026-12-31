@@ -96,6 +96,7 @@ func _step_boom(delta: float) -> void:
 	_boom_swept = 0
 	if effects != null:
 		effects.boom(player.position + _boom_way * player.half_hitbox.y, _boom_way)
+	player.motion.kick(-_boom_way, 110.0)
 
 
 func _has_boom_target() -> bool:

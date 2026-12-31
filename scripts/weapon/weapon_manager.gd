@@ -7,6 +7,8 @@ const SNIPER_TRAIL_PIECE := 70.0
 
 var weapons: Array[Weapon] = [Weapon.create(Weapon.Type.PISTOL)]
 var effects: EffectLayer
+## El movimiento del vehículo que las lleva: acusa el retroceso.
+var motion: TruckMotion
 ## Cuánto más rápido disparan todas (1 = normal).
 var fire_rate := 1.0
 ## Cuántas armas entran.
@@ -42,6 +44,8 @@ func step(delta: float, origin: Vector2, enemies: Array[Enemy]) -> void:
 			_add_projectile(shot)
 		if effects != null:
 			_show_shots(weapon, origin, shots, delta)
+		if motion != null:
+			motion.on_shots(weapon, shots)
 	for projectile in _projectiles:
 		projectile.step(delta)
 		if projectile.active and projectile.check_hits(enemies) and not projectile is Grenade:

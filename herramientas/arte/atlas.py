@@ -11,13 +11,12 @@ import numpy as np
 from PIL import Image
 
 from comun import IMG, RAIZ, acomodar, con_alfa, distancia_al_centro, escribir_lugares, mascara, ruido, ruido_en_angulo, suave
-from figuras import CELDAS, CUADROS, DIRECCIONES
+from figuras import CAPAS, CELDAS, CUADROS, DIRECCIONES, VEHICULOS
 
 ANCHO, ALTO = 2048, 1024  # con un píxel más, Godot le reserva el doble de memoria al abrirla
-ACHICAR = .88  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
+ACHICAR = .872  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
 ACHICAR_JEFES = .83  # así van casi al mismo tamaño que en pantalla
 ACHICAR_FINAL = .85  # el Sereno se agranda un poco al dibujarlo: a su tamaño, la imagen pesaría el doble
-VEHICULOS = ("player", "car", "motorcycle", "armored")
 MARGEN = 1  # de cada lado: entre dos vecinas quedan dos píxeles, para que no se mezclen
 
 
@@ -127,6 +126,12 @@ def trazadora():
     return con_alfa(np.array((255, 150, 50)) * (1 - nucleo) + np.array((255, 250, 220)) * nucleo, fuerza)
 
 
+def tira():
+    """Una banda blanca con los costados suaves: antenas y telas que flamean, a cualquier ángulo sin escalones."""
+    alto = 1 - suave(np.abs((np.arange(16) + .5) / 8 - 1), .35, 1)
+    return con_alfa((255, 255, 255), np.repeat(alto[:, None], 16, 1))
+
+
 def orbe(base, oscuro):
     """Degradado de blanco a oscuro."""
     lado = 48
@@ -218,6 +223,12 @@ def ajustado(imagen):
     return imagen.crop((x, y, ancho - x, alto - y))
 
 
+def suelta(imagen):
+    """Le saca todo lo vacío. Devuelve el recorte y dónde va su esquina respecto del centro."""
+    caja = imagen.getbbox()
+    return imagen.crop(caja), (caja[0] - imagen.width / 2, caja[1] - imagen.height / 2)
+
+
 def caminata(hoja, celda):
     """Recorta cada cuadro. Devuelve los recortes y dónde va cada uno respecto del centro de la celda."""
     recortes, esquinas = [], []
@@ -230,8 +241,8 @@ def caminata(hoja, celda):
     return recortes, esquinas
 
 
-def armar(archivo, clase, comentario, imagenes, caminatas, achicar=1):
-    """Junta las imágenes en una hoja y anota los lugares. De las caminatas van todos los cuadros."""
+def armar(archivo, clase, comentario, imagenes, caminatas, achicar=1, capas=None):
+    """Junta las imágenes en una hoja y anota los lugares. De las caminatas van todos los cuadros; de las `capas`, dónde van."""
     esquinas = {}
     for nombre, imagen in caminatas.items():
         celda = round(CELDAS[nombre] * achicar)
@@ -244,7 +255,7 @@ def armar(archivo, clase, comentario, imagenes, caminatas, achicar=1):
         lugares["white"] = (x + 12, y + 12, ancho - 24, alto - 24)  # solo el medio: el borde se mezcla con el fondo
     usado = math.ceil(usado / 4) * 4
     hoja.crop((0, 0, ANCHO, usado)).save(IMG / archivo, optimize=True)
-    lineas = []
+    lineas = [f"const {nombre.upper()}_AT := Vector2({x:g}, {y:g})" for nombre, (x, y) in sorted((capas or {}).items())]
     for nombre, puntos in sorted(esquinas.items()):
         cuadros = [f"Rect2({', '.join(map(str, lugares.pop(f'{nombre} {i}')))})" for i in range(len(puntos))]
         lineas += [f"const {nombre.upper()}: Array[Rect2] = [{', '.join(cuadros)}]",
@@ -260,6 +271,11 @@ def armar(archivo, clase, comentario, imagenes, caminatas, achicar=1):
 def main():
     sueltas = {a.stem: Image.open(a).convert("RGBA") for a in sorted((RAIZ / "arte").glob("*.png"))}
     sueltas |= {nombre: ajustado(sueltas[nombre]) for nombre in (*VEHICULOS, "station")}
+    capas = {f"{nombre}_{capa}": None for nombre in VEHICULOS for capa in CAPAS}
+    for nombre in capas:
+        sueltas[nombre], capas[nombre] = suelta(sueltas[nombre])
+    rueda = sueltas["wheel"]  # cuatro cuadros de 24 píxeles, uno al lado del otro
+    sueltas["wheel"] = rueda.crop((16, rueda.getbbox()[1], 112, rueda.getbbox()[3]))
     caminatas = {nombre: sueltas.pop(nombre) for nombre in CELDAS}
     # Los jefes van aparte: juntos, descomprimir la imagen al empezar le pediría casi el doble de memoria al navegador
     jefes = {nombre: caminatas.pop(nombre) for nombre in list(caminatas) if nombre.endswith("_boss")}
@@ -276,9 +292,10 @@ def main():
         "chain_face": eslabon(34, 24, 7, 3.6, 71),
         "chain_edge": eslabon(32, 12, 0, 4.4, 83),
         "chain_ball": bola(),
+        "strip": tira(),
         "orb_normal": orbe((100, 180, 255), (50, 100, 200)),
         "orb_special": orbe((255, 180, 100), (200, 100, 50)),
         "orb_unique": orbe((255, 100, 255), (200, 50, 200)),
-    }, caminatas, ACHICAR)
+    }, caminatas, ACHICAR, capas)
     armar("jefes.png", "BossAtlas", "Dónde está cada cuadro de los jefes dentro de jefes.png.", {"cracks": quebrado()}, jefes, ACHICAR_JEFES)
     armar("sereno.png", "NightGuardAtlas", "Dónde está cada cuadro del Sereno y de los mini jefes dentro de sereno.png.", {}, final, ACHICAR_FINAL)

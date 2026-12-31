@@ -353,6 +353,34 @@ func test_mission_place_and_boosts_travel() -> void:
 	check(_games[0].events.damage_time > 0.0 and _games[1].events.damage_time > 0.0, "el premio con reloj corre en las dos")
 
 
+## Cómo se mueve cada vehículo no viaja: el invitado lo saca de lo que ve.
+func test_trucks_look_alive_to_everyone() -> void:
+	_connect_crew(3)
+	_run(1.0)
+	_immortal()
+	var most := PackedFloat32Array([0.0, 0.0, 0.0])
+	var turned := PackedFloat32Array([0.0, 0.0, 0.0])
+	for i in 150:
+		_run(FRAME, func(_slot: int, _time: float) -> Vector2: return Vector2.RIGHT if i / 40 % 2 else Vector2.UP)
+		for truck in _games[1].trucks:
+			most[truck.slot] = maxf(most[truck.slot], truck.player.motion._shift.length())
+			turned[truck.slot] = maxf(turned[truck.slot], absf(truck.player.motion.swing))
+	for slot in 3:
+		check(most[slot] > 0.8, "la %d se inclina en la pantalla del invitado: %.2f" % [slot, most[slot]])
+		check(turned[slot] > 0.5, "y gira con envión: %.2f" % turned[slot])
+	_run(1.5)
+	for truck in _games[1].trucks:
+		check(truck.player.motion._shift.length() < 0.5 and absf(truck.player.motion.swing) < 0.05, "quieta, la %d se calma" % truck.slot)
+	_wire.loss = 0.0
+	_games[0].trucks[2].player.god_mode = false
+	_games[0].trucks[2].player.damage(40.0)
+	var shaken := 0.0
+	for i in 30:
+		_run(FRAME)
+		shaken = maxf(shaken, _games[1].trucks[2].player.motion._shift_speed.length())
+	check(shaken > 15.0, "el golpe a un compañero se ve: %.1f" % shaken)
+
+
 func test_own_reactions_travel() -> void:
 	_connect_crew(2)
 	_run(1.5)

@@ -5,10 +5,10 @@ extends MultiMeshInstance2D
 ## El lugar es fijo: cuando se llena, cada partícula nueva reemplaza a la más vieja. Así la memoria
 ## no crece durante la partida.
 
-## En el orden de efectos.png y de la tabla del shader.
+## En el orden de efectos.png y de la tabla del shader. SKID no tiene dibujo propio, y sus dos tamaños son largo y ancho.
 enum Kind {
 	GLOW, SPARK, SMOKE_A, SMOKE_B, FIRE_A, FIRE_B, MUZZLE, SHOCKWAVE,
-	CASING, DROPS, SPLAT_A, SCORCH, DEBRIS, BURST, TRAIL, SPLAT_B,
+	CASING, DROPS, SPLAT_A, SCORCH, DEBRIS, BURST, TRAIL, SPLAT_B, SKID,
 }
 
 const SHEET := preload("res://assets/img/efectos.png")

@@ -8,16 +8,20 @@ const MARGIN := 14.0
 const BAR_STEP := 20.0
 ## Con poco lugar van más juntas.
 const COMPACT_BAR_STEP := 18.0
+## Cuánto de la partida entra en la foto, a lo alto.
+const PHOTO_HEIGHT := 146.0
 
 
-## `area` es toda la chapa. Con poco lugar no entran la descripción ni el nombre del arma: `compact`.
-static func draw(item: CanvasItem, area: Rect2, vehicle: Vehicle, title: String, paint: Color, highlighted: bool, compact := false) -> void:
+## `area` es toda la chapa. Con poco lugar no entran la descripción ni el nombre del arma: `compact`. Sin `with_vehicle`
+## el lugar de la foto queda libre, para ponerle uno con el motor en marcha (LiveVehicle).
+static func draw(item: CanvasItem, area: Rect2, vehicle: Vehicle, title: String, paint: Color, highlighted: bool, compact := false, with_vehicle := true) -> void:
 	DrawUtil.plate(item, area, highlighted)
 	var center := area.get_center().x
-	var photo := Rect2(area.position + Vector2(MARGIN, MARGIN), Vector2(area.size.x - MARGIN * 2.0, area.size.y * (0.42 if compact else 0.34)))
+	var photo := photo_of(area, compact)
 	DrawUtil.window(item, photo)
 	# Todos a la misma escala: se ve cuál es más grande
-	vehicle.draw_on(item, photo.get_center(), photo.size.y / 146.0, paint)
+	if with_vehicle:
+		vehicle.draw_on(item, photo.get_center(), photo.size.y / PHOTO_HEIGHT, paint)
 	var y := photo.end.y + (26.0 if compact else 30.0)
 	DrawUtil.text_centered(item, Fonts.plate, center, y, title, 20 if compact else 28, GameHUD.AMBER if highlighted else GameHUD.BONE)
 	if not compact:
@@ -32,6 +36,10 @@ static func draw(item: CanvasItem, area: Rect2, vehicle: Vehicle, title: String,
 		var text_x := area.position.x + MARGIN + icon.x + 14.0
 		item.draw_string(Fonts.regular, Vector2(text_x, y + 14.0), "Sale con", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Screen.MUTED_TEXT)
 		item.draw_string(Fonts.bold, Vector2(text_x, y + 32.0), Weapon.NAMES[vehicle.weapon], HORIZONTAL_ALIGNMENT_LEFT, area.end.x - text_x - 8.0, 15, GameHUD.BONE)
+
+
+static func photo_of(area: Rect2, compact := false) -> Rect2:
+	return Rect2(area.position + Vector2(MARGIN, MARGIN), Vector2(area.size.x - MARGIN * 2.0, area.size.y * (0.42 if compact else 0.34)))
 
 
 static func _draw_bars(item: CanvasItem, area: Rect2, vehicle: Vehicle, compact: bool) -> void:

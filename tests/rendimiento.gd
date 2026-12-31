@@ -46,6 +46,7 @@ func _step_in_parts(delta: float, direction: Vector2) -> void:
 		_game.loot.collect(_game.player))
 	_measure("enemigos", _game.enemies.step.bind(delta, target))
 	_measure("armas", _game.weapons.step.bind(delta, target, _game.enemies.enemies))
+	_measure("dibujo del vehículo", _game.player.animate.bind(delta))
 	_measure("efectos", _game.effects.step.bind(delta))
 	_measure("día y cámara", func() -> void:
 		_game.day.step(delta)

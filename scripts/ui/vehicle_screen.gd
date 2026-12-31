@@ -13,11 +13,15 @@ const PLAY_BUTTON := Rect2(490, 610, 300, 50)
 var _selected := Settings.vehicle
 var _is_over_play := false
 var _play_label := ""
+## El elegido, con el motor en marcha.
+var _live := LiveVehicle.new()
 
 
 func _init(play_label := "SALIR A JUGAR") -> void:
 	super()
 	_play_label = play_label
+	add_child(_live)
+	_select(_selected)
 
 
 func handle_key(key: Key) -> void:
@@ -36,6 +40,9 @@ func handle_key(key: Key) -> void:
 
 func _select(index: int) -> void:
 	_selected = index
+	var photo := VehicleCard.photo_of(_card_rect(index))
+	_live.position = photo.get_center()
+	_live.start(Vehicle.ALL[index], photo.size.y / VehicleCard.PHOTO_HEIGHT)
 	queue_redraw()
 
 
@@ -74,7 +81,7 @@ func _draw() -> void:
 	DrawUtil.text_centered(self, Fonts.plate, SCREEN_SIZE.x / 2.0, 101.0, "Cada uno maneja distinto y arranca con otra arma", 18, TEXT)
 	for i in Vehicle.ALL.size():
 		var vehicle := Vehicle.ALL[i]
-		VehicleCard.draw(self, _card_rect(i), vehicle, vehicle.name, Color.WHITE, i == _selected)
+		VehicleCard.draw(self, _card_rect(i), vehicle, vehicle.name, Color.WHITE, i == _selected, false, i != _selected)
 	VehicleDetails.draw(self, DETAILS, Vehicle.ALL[_selected])
 	DrawUtil.button(self, PLAY_BUTTON, _play_label, _is_over_play, 26)
 	_draw_back_hint()

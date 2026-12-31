@@ -62,7 +62,7 @@ var weapon_reach := 1.0
 ## Con el paragolpes: cuánto lastima al atropellar, y cuánta vida recupera con cada zombi que mata así.
 var ram_damage := GameConfig.BUMPER_DAMAGE
 var ram_repair := 0.0
-## Su dibujo en el atlas.
+## Su carrocería en el atlas. Las ruedas y lo que se mueve aparte los sabe TruckMotion.
 var region: Rect2
 
 
@@ -109,7 +109,6 @@ func fuel_range() -> float:
 	return tank / maxf(0.01, GameConfig.FUEL_CONSUMPTION_RATE * consumption)
 
 
-## `size` es cuántas veces más grande que en la partida.
+## Quieto. `size` es cuántas veces más grande que en la partida.
 func draw_on(item: CanvasItem, center: Vector2, size := 1.0, color := Color.WHITE) -> void:
-	var area := region.size * DRAW_SCALE * size
-	DrawUtil.sprite(item, region, Rect2(center - area / 2.0, area), color)
+	TruckMotion.draw_still(item, self, center, size, color)

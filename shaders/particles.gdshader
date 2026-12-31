@@ -14,7 +14,7 @@ uniform float now = 0.0;
 uniform vec3 ambient = vec3(1.0);
 
 // Una fila por figura, en el orden de ParticlePool.Kind: frenado, caída, luz propia, vueltas por segundo
-const vec4 MOTION[16] = {
+const vec4 MOTION[17] = {
 	vec4(0.0, 0.0, 1.0, 0.0),     // GLOW
 	vec4(4.5, 0.0, 1.0, 0.0),     // SPARK
 	vec4(2.2, -25.0, 0.0, 0.08),  // SMOKE_A
@@ -30,7 +30,8 @@ const vec4 MOTION[16] = {
 	vec4(3.2, 0.0, 0.0, 1.2),     // DEBRIS
 	vec4(0.0, 0.0, 1.0, 0.0),     // BURST
 	vec4(0.0, 0.0, 0.85, 0.0),    // TRAIL
-	vec4(0.0, 0.0, 0.0, 0.0)      // SPLAT_B
+	vec4(0.0, 0.0, 0.0, 0.0),     // SPLAT_B
+	vec4(0.0, 0.0, 0.0, 0.0)      // SKID
 };
 
 varying flat float self_light;
@@ -47,7 +48,7 @@ void vertex() {
 	float travel = motion.x > 0.0 ? (1.0 - exp(-motion.x * age)) / motion.x : age;
 	vec2 center = MODEL_MATRIX[3].xy + velocity * travel + vec2(0.0, 0.5 * motion.y * age * age);
 
-	bool lasts = kind == 8 || kind == 10 || kind == 11 || kind == 12 || kind == 15;
+	bool lasts = kind == 8 || kind == 10 || kind == 11 || kind == 12 || kind >= 15;
 	bool is_smoke = kind == 2 || kind == 3;
 	bool is_fire = kind == 4 || kind == 5;
 	float fade = lasts ? 1.0 - smoothstep(0.7, 1.0, t) : (is_fire ? 1.0 - t * t : 1.0 - t);
@@ -60,6 +61,10 @@ void vertex() {
 	if (kind == 6) {
 		corner.x += size * 0.5;
 	}
+	// Las huellas de goma usan los dos tamaños de otro modo: largo y ancho
+	if (kind == 16) {
+		corner = (UV - 0.5) * INSTANCE_CUSTOM.yz;
+	}
 	float angle = INSTANCE_CUSTOM.w + motion.w * TAU * travel;
 	corner = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle))) * corner;
 
@@ -68,6 +73,11 @@ void vertex() {
 	if (is_fire) {
 		COLOR.rgb *= mix(vec3(1.0), vec3(0.85, 0.3, 0.12), smoothstep(0.15, 0.9, t));
 		self_light = mix(motion.z, 0.35, t);
+	}
+	if (kind == 16) {
+		// Salen de la parte pareja de TRAIL: no tienen dibujo propio
+		UV = vec2(0.6, 0.3) + UV * vec2(0.3, 0.4);
+		kind = 14;
 	}
 	UV = (UV + vec2(float(kind % 4), float(kind / 4))) * 0.25;
 	// Las que no nacieron o ya terminaron se juntan en un punto y no se dibujan

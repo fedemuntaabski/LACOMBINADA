@@ -28,7 +28,9 @@ CELDAS = {"fast_zombie": 126, "slow_zombie": 166, "explosive_zombie": 134, "spit
           "brood_carrier": 166, "bruiser_boss": 290, "infector_boss": 232,
           "leaper_zombie": 116, "armored_zombie": 124, "stalker_boss": 218, "scrapper_boss": 240, "night_guard": 300,
           "hunter_zombie": 152, "butcher_zombie": 180, "electrician_zombie": 180, "digger_zombie": 192}
-OBJETOS = {"player": 256, "car": 256, "motorcycle": 256, "armored": 256, "scrap": 96, "station": 160}
+OBJETOS = {"player": 256, "car": 256, "motorcycle": 256, "armored": 256, "wheel": 128, "scrap": 96, "station": 160}
+VEHICULOS = ("player", "car", "motorcycle", "armored")
+CAPAS = ("top", "load")  # lo que se mueve aparte de la carrocería: con el borde más suave, porque va encima
 
 
 def bajar(direccion, destino):
@@ -119,6 +121,8 @@ def main():
             for nombre in objetos:
                 lado = OBJETOS[nombre]
                 terminar(Image.open(fotos / f"{nombre}.png"), lado).save(RAIZ / f"arte/{nombre}.png", optimize=True)
+                for capa in CAPAS if nombre in VEHICULOS else ():
+                    terminar(Image.open(fotos / f"{nombre}_{capa}.png"), lado, contorno=.55).save(RAIZ / f"arte/{nombre}_{capa}.png", optimize=True)
         if not pedidas or "icono" in pedidas:
             print("Ícono…", flush=True)
             blender("figuras.py", fotos, "icono")

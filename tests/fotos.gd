@@ -45,6 +45,7 @@ func _ready() -> void:
 		"sereno_reflectores": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.SPOTS, 3.1), "sereno_laberinto": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.GATES, 1.9), "sereno_faro": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.LIGHTHOUSE, 7.3), "sereno_farol_final": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.LIGHTHOUSE, 1.1),
 		"sereno_cambia": _guard_changes, "sereno_estalla": _guard_bursts,
 		"completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
+		"vehiculos_vivos": _alive,
 	}
 	if args.size() > 1 and args[1] == "lista":
 		print("FOTOS ", " ".join(scenes.keys()))
@@ -1165,6 +1166,26 @@ func _crew() -> Game:
 	for i in 80:
 		game.trucks[2].direction = Vector2.UP
 		game.step(DT, Vector2.UP if i < 8 else Vector2.ZERO)
+	return game
+
+
+## Los cuatro en plena curva: inclinados, con las ruedas dobladas, humo y huellas. El auto, muy lastimado.
+func _alive() -> Game:
+	Arena.fit(4)
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.crew.assign(range(4))
+	game.vehicles = PackedByteArray([0, 1, 2, 3])
+	add_child(game)
+	game.set_process(false)
+	game.day.moment = NOON
+	game.enemies.spawn_enabled = false
+	for i in 4:
+		game.trucks[i].player.position = Arena.size / 2.0 + Vector2([0, -240, 200, 400][i], 60)
+	game.trucks[1].player.health = 16.0
+	for i in 64:
+		for truck in game.trucks:
+			truck.direction = Vector2.UP if i < 50 else Vector2.RIGHT
+		game.step(DT, Vector2.UP if i < 50 else Vector2.RIGHT)
 	return game
 
 

@@ -21,6 +21,12 @@ func _init() -> void:
 	add_child(Ground.new(Arena.SOLO))
 	_actors.draw.connect(_draw_actors)
 	add_child(_actors)
+	var truck := LiveVehicle.new()
+	truck.position = TRUCK
+	truck.rotation = TRUCK_ROTATION
+	truck.has_shadow = true
+	truck.start(Vehicle.of(Vehicle.Type.PICKUP), 1.0)
+	add_child(truck)
 	_day.moment = 0.75
 	add_child(_day)
 
@@ -46,6 +52,3 @@ func _draw_actors() -> void:
 		var place: Vector2 = _crowd[i][0]
 		figure.draw_shadow(_actors, TRUCK + place)
 		figure.draw(_actors, Figure.direction_of(-place, 0), i % Figure.FRAMES, TRUCK + place)
-	_actors.draw_set_transform(TRUCK, TRUCK_ROTATION)
-	DrawUtil.sprite(_actors, Atlas.SHADOW, Rect2(-46, -74, 92, 152))
-	Vehicle.of(Vehicle.Type.PICKUP).draw_on(_actors, Vector2.ZERO)

@@ -23,6 +23,9 @@ func _init(crew_slot: int, player_: Player, weapons_: WeaponManager, enemies: En
 	player = player_
 	weapons = weapons_
 	weapons.effects = effects
+	weapons.motion = player.motion
+	player.motion.enemies = enemies
+	player.motion.effects = effects
 	gear.player = player
 	gear.enemies = enemies
 	gear.effects = effects

@@ -100,7 +100,7 @@ func _ready() -> void:
 	end_menu.menu_requested.connect(menu_requested.emit)
 	if session != null:
 		session.emoted.connect(show_emote)
-	effects.ground_marks = ParticlePool.new(220)
+	effects.ground_marks = ParticlePool.new(300)
 	ground_marks.add_child(effects.ground_marks)
 	hud.player = player
 	hud.enemies = enemies
@@ -376,6 +376,7 @@ func _step_truck(truck: Truck, delta: float) -> void:
 		truck.relics.hide()
 		# Caída no dispara, pero lo que ya había tirado sigue su camino
 		truck.weapons.step(delta, truck.player.position, _nobody)
+	truck.player.animate(delta)
 
 
 ## Un compañero que se queda cerca levanta a la caída.
@@ -427,6 +428,8 @@ func _step_victory(delta: float) -> void:
 		effects.elite_death(player.position + Vector2.from_angle(randf() * TAU) * randf_range(120, 420), 34.0, FIREWORKS.pick_random())
 		Sound.play_explosion()
 	_victory_time += delta
+	for truck in trucks:
+		truck.player.animate(delta)
 	effects.step(delta)
 	_update_camera()
 	end_menu.step(delta)
@@ -441,6 +444,8 @@ func _step_death(delta: float) -> void:
 				_wreck(truck)
 	if _death_timer < DEATH_TIME:
 		_death_timer += delta
+		for truck in trucks:
+			truck.player.animate(delta * DEATH_SPEED)
 		effects.step(delta * DEATH_SPEED)
 		_update_camera()
 	end_menu.step(delta)
@@ -483,7 +488,7 @@ func _axis(negative: Key, negative_arrow: Key, positive: Key, positive_arrow: Ke
 func _update_camera() -> void:
 	camera_offset = camera_for(player.position)
 	world.position = effects.shake_offset() - camera_offset
-	day.update_view(camera_offset, player.position, player.rotation, effects.lights)
+	day.update_view(camera_offset, player.position, player.rotation + player.motion.swing, effects.lights)
 	Enemy.view = Rect2(camera_offset, VIEW_SIZE).grow(Enemy.DRAW_MARGIN)
 
 

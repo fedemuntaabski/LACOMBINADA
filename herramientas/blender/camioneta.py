@@ -1,8 +1,13 @@
 """Los vehículos vistos desde arriba, el surtidor y la caja de herramientas que se junta en el piso.
 
-Lo corre herramientas/arte/figuras.py: blender -b -P camioneta.py -- fuentes destino [player car motorcycle armored scrap station]
+Lo corre herramientas/arte/figuras.py: blender -b -P camioneta.py -- fuentes destino [player car motorcycle armored wheel scrap station]
 La trompa apunta a +Y, que en el juego es arriba. Medidas en metros.
+
+Cada vehículo sale en capas, que el juego mueve por separado (scripts/entity/truck_motion.gd): la carrocería, lo de
+arriba (`top`: techo, motoquero o torreta) y algo suelto (`load`: la carga, la toma de aire, la horquilla o la pala).
+Las ruedas no van en la foto: las pone el juego con la de `wheel`.
 """
+import contextlib
 import math
 import sys
 from pathlib import Path
@@ -107,14 +112,33 @@ def traer(nombre, lugar, tamano, giro=(0, 0, 0)):
     return eje
 
 
-def rueda(x, y, material):
-    cilindro((x, y, .40), .40, .30, material, redondeo=.06)
-    for i in range(26):  # tacos
-        a = math.tau * i / 26
-        for lado in (-1, 1):
-            taco = caja((-.075, -.03, -.02), (.075, .03, .02), material, .008)
-            taco.location = (x + lado * .075, y + math.cos(a + lado * .06) * .41, .40 + math.sin(a + lado * .06) * .41)
-            taco.rotation_euler.x = a + math.pi / 2
+CAPAS = {}
+
+
+@contextlib.contextmanager
+def capa(nombre):
+    """Lo que se dibuje adentro va en esa capa."""
+    antes = set(bpy.data.objects)
+    yield
+    CAPAS.setdefault(nombre, set()).update(o for o in bpy.data.objects if o not in antes)
+
+
+TACOS, CUADROS_RUEDA = 12, 4
+
+
+def ruedas():
+    """La misma rueda en cuatro momentos: entre el primero y el que sigue al último avanza justo un taco."""
+    goma = m.liso("goma", (.010, .010, .010), .95)
+    taco_gastado = m.liso("taco", (.040, .036, .030), .85)
+    for cuadro in range(CUADROS_RUEDA):
+        x = (cuadro - (CUADROS_RUEDA - 1) / 2) * .45
+        cilindro((x, 0, .40), .385, .29, goma, redondeo=.06)
+        for i in range(TACOS):
+            for lado in (-1, 1):
+                a = math.tau * (i + cuadro / CUADROS_RUEDA + (lado > 0) * .5) / TACOS
+                taco = caja((-.066, -.058, -.03), (.066, .058, .03), taco_gastado, .012)
+                taco.location = (x + lado * .076, math.cos(a) * .392, .40 + math.sin(a) * .392)
+                taco.rotation_euler = (a - math.pi / 2, 0, 0)
 
 
 def camioneta():
@@ -122,17 +146,15 @@ def camioneta():
     techo = chapa("techo", (.135, .155, .12), oxido=.35, mugre=.35, semilla=4)
     remiendo = chapa("remiendo", (.16, .10, .065), oxido=.9, mugre=.4, semilla=8)
     negro = m.liso("negro", (.018, .018, .02), .65)
-    goma = m.liso("goma", (.016, .016, .016), .9)
     acero = chapa("acero", (.055, .058, .06), oxido=.45, mugre=.3, semilla=6)
     vidrio = m.liso("vidrio", (.012, .02, .026), .08)
     sombra = m.liso("sombra", (.004, .004, .004), 1.0)
 
-    # Chasis y ruedas
+    # Chasis y guardabarros: las ruedas asoman para afuera
     caja((-.80, -2.0, .35), (.80, 2.0, .58), sombra, .02)
-    for x in (-.86, .86):
+    for x in (-.83, .83):
         for y in (-1.32, 1.36):
-            rueda(x, y, goma)
-            caja((x - .19, y - .52, .72), (x + .19, y + .52, .93), negro, .09, (.86, .84))
+            caja((x - .13, y - .47, .72), (x + .13, y + .47, .93), negro, .07, (.86, .84))
 
     # Trompa: laterales, capó con nervios y tomas de aire
     caja((-.84, .72, .55), (.84, 2.02, 1.0), pintura, .10, (.93, .97), (0, -.02))
@@ -150,7 +172,8 @@ def camioneta():
     # Cabina: vidrio inclinado, techo, parantes y puertas
     caja((-.86, -.86, .55), (.86, .76, 1.08), pintura, .09, (.97, .99))
     caja((-.80, -.82, 1.05), (.80, .74, 1.62), vidrio, .05, (.84, .66), (0, -.06))
-    caja((-.70, -.66, 1.58), (.70, .42, 1.70), techo, .09, (.94, .95))
+    with capa("top"):
+        caja((-.70, -.66, 1.58), (.70, .42, 1.70), techo, .09, (.94, .95))
     for x in (-1, 1):
         cano([(x * .79, .72, 1.08), (x * .67, .42, 1.63)], .038, pintura)
         cano([(x * .79, -.80, 1.08), (x * .67, -.62, 1.63)], .045, pintura)
@@ -158,7 +181,8 @@ def camioneta():
         caja((x * .80 - .02, .0, 1.08), (x * .80 + .02, .60, 1.36), remiendo, .015)  # chapa soldada en la ventana
         cano([(x * .84, .56, 1.08), (x * 1.0, .60, 1.16)], .022, negro)
         caja((x * 1.02 - .085, .54, 1.06), (x * 1.02 + .085, .66, 1.28), negro, .04)
-    caja((-.62, .30, 1.695), (-.18, .02, 1.71), remiendo, .01)
+    with capa("top"):
+        caja((-.62, .30, 1.695), (-.18, .02, 1.71), remiendo, .01)
 
     # Caja de carga: piso acanalado, paredes y portón
     caja((-.80, -2.04, .60), (.80, -.84, .70), acero, .01)
@@ -188,27 +212,29 @@ def camioneta():
         cilindro((x * .27, 2.34, .94), .075, .05, faro, "Y", .01)
 
     # Portaequipaje con carga y barra de luces
-    for x in (-.60, .60):
-        cano([(x, -.60, 1.80), (x, .40, 1.80)], .024, negro)
-        for y in (-.55, .35):
-            cano([(x, y, 1.80), (x * 1.04, y, 1.66)], .018, negro)
-    for y in (-.60, -.35, -.10, .15, .40):
-        cano([(-.60, y, 1.80), (.60, y, 1.80)], .02, negro)
-    caja((-.56, .40, 1.76), (.56, .47, 1.85), negro, .02)
-    for i in range(4):
-        cilindro((-.42 + i * .28, .475, 1.81), .062, .05, faro, "Y", .012)
-    traer("metal_jerrycan_green", (-.36, -.30, 1.90), .46, (90, 0, 90))
-    traer("metal_jerrycan_green", (.05, -.33, 1.90), .46, (90, 0, 96))
-    traer("metal_toolbox", (.38, -.12, 1.90), .46, (0, 0, 84))
+    with capa("top"):
+        for x in (-.60, .60):
+            cano([(x, -.60, 1.80), (x, .40, 1.80)], .024, negro)
+            for y in (-.55, .35):
+                cano([(x, y, 1.80), (x * 1.04, y, 1.66)], .018, negro)
+        for y in (-.60, -.35, -.10, .15, .40):
+            cano([(-.60, y, 1.80), (.60, y, 1.80)], .02, negro)
+        caja((-.56, .40, 1.76), (.56, .47, 1.85), negro, .02)
+        for i in range(4):
+            cilindro((-.42 + i * .28, .475, 1.81), .062, .05, faro, "Y", .012)
+        traer("metal_jerrycan_green", (-.36, -.30, 1.90), .46, (90, 0, 90))
+        traer("metal_jerrycan_green", (.05, -.33, 1.90), .46, (90, 0, 96))
+        traer("metal_toolbox", (.38, -.12, 1.90), .46, (0, 0, 84))
 
     # En la caja: rueda de auxilio, barreta y una lona enrollada
-    traer("old_tyre", (.18, -1.50, .84), .84, (90, 0, 20))
-    traer("rusted_wheel_rim_01", (.18, -1.50, .86), .50, (90, 0, 0))
-    traer("crowbar_01", (.12, -1.46, 1.04), .95, (0, 90, 38))
-    lona = m.tela("lona", "cotton_jersey", (.30, .25, .15), mugre=.6, sangre=.3)
-    cilindro((-.56, -1.42, .84), .115, .95, lona, "Y", .05)
-    for y in (-1.70, -1.15):
-        cano([(-.68, y, .80), (-.63, y, .945), (-.56, y, .968), (-.48, y, .94), (-.44, y, .80)], .013, negro)
+    with capa("load"):
+        traer("old_tyre", (.18, -1.50, .84), .84, (90, 0, 20))
+        traer("rusted_wheel_rim_01", (.18, -1.50, .86), .50, (90, 0, 0))
+        traer("crowbar_01", (.12, -1.46, 1.04), .95, (0, 90, 38))
+        lona = m.tela("lona", "cotton_jersey", (.30, .25, .15), mugre=.6, sangre=.3)
+        cilindro((-.56, -1.42, .84), .115, .95, lona, "Y", .05)
+        for y in (-1.70, -1.15):
+            cano([(-.68, y, .80), (-.63, y, .945), (-.56, y, .968), (-.48, y, .94), (-.44, y, .80)], .013, negro)
 
 
 def esfera(centro, radio, material, escala=(1, 1, 1)):
@@ -233,17 +259,15 @@ def auto():
     remiendo = chapa("remiendo", (.17, .12, .08), oxido=.85, mugre=.35, semilla=8)
     acero = chapa("acero", (.07, .073, .075), oxido=.45, mugre=.3, semilla=6)
     negro = m.liso("negro", (.018, .018, .02), .6)
-    goma = m.liso("goma", (.016, .016, .016), .9)
     vidrio = m.liso("vidrio", (.012, .02, .026), .08)
     sombra = m.liso("sombra", (.004, .004, .004), 1.0)
     faro = m.brillo("faro", (1.0, .93, .72), (.62, .50, .30), .25)
     rojo = m.brillo("rojo", (.65, .03, .015), (.3, .008, .005), .2)
 
     caja((-.68, -1.9, .25), (.68, 1.9, .5), sombra, .02)
-    for x in (-.71, .71):
+    for x in (-.69, .69):
         for y in (-1.22, 1.26):
-            rueda(x, y, goma)
-            caja((x - .16, y - .50, .62), (x + .16, y + .50, .82), pintura, .09, (.8, .78))
+            caja((x - .13, y - .46, .62), (x + .13, y + .46, .82), pintura, .08, (.8, .78))
     # Carrocería con cintura: trompa, cabina y cola
     caja((-.76, .45, .35), (.76, 2.02, .80), pintura, .13, (.90, .95), (0, -.03))
     caja((-.70, -.85, .35), (.70, .55, .82), pintura, .09, (.96, 1))
@@ -254,13 +278,15 @@ def auto():
     for x in (-.36, .36):
         caja((x - .06, .66, .845), (x + .06, 1.82, .858), crema, .004)
         caja((x - .06, -1.88, .845), (x + .06, -1.28, .858), crema, .004)
-    caja((-.22, .84, .84), (.22, 1.44, 1.04), acero, .05, (.78, .84))
-    caja((-.17, 1.34, .88), (.17, 1.46, 1.0), sombra, .02)
-    for y in (.96, 1.08, 1.20):
-        caja((-.13, y - .025, 1.03), (.13, y + .025, 1.052), sombra, .008)
+    with capa("load"):
+        caja((-.22, .84, .84), (.22, 1.44, 1.04), acero, .05, (.78, .84))
+        caja((-.17, 1.34, .88), (.17, 1.46, 1.0), sombra, .02)
+        for y in (.96, 1.08, 1.20):
+            caja((-.13, y - .025, 1.03), (.13, y + .025, 1.052), sombra, .008)
     # Cabina: parabrisas, techo, luneta y chapas soldadas
     caja((-.66, -1.05, .78), (.66, .62, 1.22), vidrio, .05, (.80, .52), (0, -.10))
-    caja((-.55, -.76, 1.18), (.55, .16, 1.29), techo, .07, (.93, .94))
+    with capa("top"):
+        caja((-.55, -.76, 1.18), (.55, .16, 1.29), techo, .07, (.93, .94))
     for x in (-1, 1):
         cano([(x * .64, .58, .82), (x * .52, .14, 1.23)], .034, pintura)
         cano([(x * .64, -1.02, .82), (x * .52, -.72, 1.23)], .045, pintura)
@@ -269,8 +295,9 @@ def auto():
     for y in (.30, .44):
         cano([(-.56, y, 1.22 - (y - .16) * .8), (.56, y, 1.22 - (y - .16) * .8)], .022, acero)
     caja((-.40, -.98, 1.02), (.10, -.78, 1.10), remiendo, .01)
-    caja((.10, -.55, 1.285), (.42, -.20, 1.30), remiendo, .01)
-    bulones([(.14, -.51), (.38, -.51), (.14, -.24), (.38, -.24)], 1.305, acero, .02)
+    with capa("top"):
+        caja((.10, -.55, 1.285), (.42, -.20, 1.30), remiendo, .01)
+        bulones([(.14, -.51), (.38, -.51), (.14, -.24), (.38, -.24)], 1.305, acero, .02)
     # Cola: tapa del baúl y alerón
     caja((-.55, -1.92, .78), (.55, -1.22, .85), pintura, .04, (.95, .96))
     caja((-.68, -2.06, .96), (.68, -1.88, 1.0), acero, .02)
@@ -292,8 +319,6 @@ def moto():
     pintura = chapa("tanque", (.30, .10, .025), oxido=.35, mugre=.3, semilla=2)
     acero = chapa("acero", (.20, .20, .20), oxido=.4, mugre=.25, semilla=6)
     negro = m.liso("negro", (.02, .02, .022), .55)
-    goma = m.liso("goma", (.018, .018, .018), .9)
-    sombra = m.liso("sombra", (.004, .004, .004), 1.0)
     cuero = m.liso("cuero", (.075, .042, .024), .5)
     campera = m.liso("campera", (.045, .036, .032), .42)
     jean = m.liso("jean", (.045, .065, .10), .9)
@@ -302,24 +327,21 @@ def moto():
     faro = m.brillo("faro", (1.0, .93, .72), (.62, .50, .30), .25)
     rojo = m.brillo("rojo", (.65, .03, .015), (.3, .008, .005), .2)
 
-    # Ruedas a lo largo, con guardabarros
-    for y, ancho in ((1.0, .20), (-.90, .30)):
-        cilindro((0, y, .34), .34, ancho, goma, redondeo=.07)
-        for i in range(9):  # dibujo de la cubierta
-            a = -1.2 + i * .3
-            taco = caja((-ancho * .42, -.022, -.015), (ancho * .42, .022, .015), sombra, .005)
-            taco.location, taco.rotation_euler.x = (0, y + math.sin(a) * .34, .34 + math.cos(a) * .34), -a
-    caja((-.17, -1.20, .62), (.17, -.55, .74), pintura, .06, (.8, .85))
-    caja((-.12, .78, .64), (.12, 1.12, .73), pintura, .05, (.8, .8))
-    # Horquilla, manubrio ancho y faro
-    for x in (-.13, .13):
-        cano([(x, 1.02, .34), (x, .55, .95)], .035, acero)
-    cano([(-.47, .30, 1.06), (-.36, .42, 1.08), (-.12, .52, 1.0), (.12, .52, 1.0), (.36, .42, 1.08), (.47, .30, 1.06)], .032, acero)
-    cilindro((0, .72, .88), .11, .14, negro, "Y", .03)
-    cilindro((0, .80, .88), .09, .03, faro, "Y", .01)
-    for x in (-1, 1):
-        cano([(x * .30, .46, 1.08), (x * .37, .56, 1.18)], .012, negro)
-        esfera((x * .38, .57, 1.18), .055, negro, (1.2, .6, 1))
+    # Guardabarros cortos, que dejan ver las ruedas
+    caja((-.17, -1.12, .62), (.17, -.55, .74), pintura, .06, (.8, .85))
+    # Horquilla y faro: doblan con la rueda de adelante
+    with capa("load"):
+        caja((-.10, .74, .64), (.10, 1.0, .73), pintura, .05, (.8, .8))
+        for x in (-.13, .13):
+            cano([(x, 1.02, .34), (x, .55, .95)], .035, acero)
+        cilindro((0, .72, .88), .11, .14, negro, "Y", .03)
+        cilindro((0, .80, .88), .09, .03, faro, "Y", .01)
+    # Manubrio ancho: va con los brazos del motoquero
+    with capa("top"):
+        cano([(-.47, .30, 1.06), (-.36, .42, 1.08), (-.12, .52, 1.0), (.12, .52, 1.0), (.36, .42, 1.08), (.47, .30, 1.06)], .032, acero)
+        for x in (-1, 1):
+            cano([(x * .30, .46, 1.08), (x * .37, .56, 1.18)], .012, negro)
+            esfera((x * .38, .57, 1.18), .055, negro, (1.2, .6, 1))
     # Motor en V, tanque, asiento y escapes
     caja((-.24, -.30, .25), (.24, .36, .55), negro, .05)
     for y in (-.02, .24):
@@ -334,13 +356,20 @@ def moto():
         caja((x * .31 - .12, -1.02, .40), (x * .31 + .12, -.55, .74), cuero, .06, (.9, .92))
         caja((x * .31 - .10, -.82, .735), (x * .31 + .10, -.77, .75), negro, .006)
     traer("metal_jerrycan_green", (0, -.98, .86), .42, (90, 0, 90))
-    caja((-.10, -1.28, .52), (.10, -1.22, .62), rojo, .02)
+    caja((-.10, -1.16, .72), (.10, -1.10, .78), rojo, .02)
     # Motoquero: piernas, espalda, brazos al manubrio y casco
     for x in (-1, 1):
         cano([(x * .12, -.38, .84), (x * .30, .08, .82)], .088, jean)
         cano([(x * .30, .08, .82), (x * .31, .02, .40)], .072, jean)
         esfera((x * .30, .09, .83), .092, jean)
         caja((x * .32 - .055, -.06, .30), (x * .32 + .055, .22, .42), negro, .04)
+    with capa("top"):
+        motoquero(campera, guante, casco, pintura, negro)
+
+
+def motoquero(campera, guante, casco, pintura, negro):
+    """De la cintura para arriba, que se inclina aparte."""
+    for x in (-1, 1):
         esfera((x * .235, -.12, 1.24), .115, campera)
         cano([(x * .235, -.12, 1.24), (x * .42, .08, 1.15)], .075, campera)
         esfera((x * .42, .08, 1.15), .077, campera)
@@ -353,6 +382,10 @@ def moto():
     esfera((0, .17, 1.42), .15, negro, (1.0, 1.0, .75))
 
 
+# Dónde está el eje de la torreta, a lo largo
+TORRETA = -.66
+
+
 def blindado():
     """Camión blindado con topadora: ancho, cuadrado y lleno de bulones."""
     pintura = chapa("arena", (.23, .19, .12), oxido=.38, mugre=.42, semilla=2)
@@ -361,15 +394,11 @@ def blindado():
     acero = chapa("acero", (.085, .088, .09), oxido=.5, mugre=.3, semilla=6)
     clavo = m.liso("clavo", (.20, .19, .17), .5)
     negro = m.liso("negro", (.018, .018, .02), .65)
-    goma = m.liso("goma", (.016, .016, .016), .9)
     vidrio = m.liso("vidrio", (.012, .02, .026), .08)
     sombra = m.liso("sombra", (.004, .004, .004), 1.0)
     faro = m.brillo("faro", (1.0, .93, .72), (.62, .50, .30), .25)
 
     caja((-.85, -2.6, .35), (.85, 2.3, .62), sombra, .02)
-    for x in (-.98, .98):
-        for y in (-1.95, -1.0, 1.45):
-            rueda(x, y, goma)
     # Trompa blindada, con rejilla
     caja((-.90, 1.10, .55), (.90, 2.28, 1.22), pintura, .08, (.90, .94), (0, -.03))
     caja((-.62, 1.24, 1.20), (.62, 2.10, 1.28), placa, .03)
@@ -377,7 +406,7 @@ def blindado():
         caja((-.34, 1.42 + i * .10, 1.27), (.34, 1.46 + i * .10, 1.30), sombra, .008)
     bulones([(x, y) for x in (-.54, .54) for y in (1.32, 1.67, 2.02)], 1.285, clavo)
     for x in (-1, 1):
-        caja((x * .98 - .17, .95, .85), (x * .98 + .17, 1.98, 1.0), pintura, .05, (.9, .9))
+        caja((x * .93 - .14, .97, .85), (x * .93 + .14, 1.93, 1.0), pintura, .05, (.9, .9))
     # Cabina: parabrisas partido con rendija
     caja((-1.0, .10, .55), (1.0, 1.14, 1.35), pintura, .06)
     caja((-.88, .14, 1.32), (.88, 1.10, 1.75), vidrio, .04, (.92, .72), (0, -.08))
@@ -394,26 +423,39 @@ def blindado():
         caja((x * 1.09 - .04, -2.5, .80), (x * 1.09 + .04, -.10, 1.55), placa, .015)
         bulones([(x * 1.09, -2.35 + i * .43) for i in range(6)], 1.56, clavo, .024)
         caja((x * 1.10 - .07, .82, 1.30), (x * 1.10 + .07, .94, 1.52), negro, .03)
-    # Torreta giratoria, sin arma: anillo, escudo y escotilla
-    cilindro((0, -1.02, 2.02), .50, .12, acero, "Z", .03)
-    cilindro((0, -1.02, 2.12), .40, .14, placa, "Z", .04)
-    cilindro((0, -1.02, 2.20), .24, .05, sombra, "Z", .01)
-    cilindro((0, -1.08, 2.225), .20, .04, pintura, "Z", .015)
-    cano([(-.08, -1.08, 2.27), (.08, -1.08, 2.27)], .018, negro)
-    bulones([(math.cos(i * math.tau / 10) * .45, -1.02 + math.sin(i * math.tau / 10) * .45) for i in range(10)], 2.09, clavo, .024)
+    # Torreta giratoria: aro fijo en el techo, y arriba el escudo, la escotilla y el pico del lanzallamas
+    cilindro((0, TORRETA, 2.0), .50, .10, acero, "Z", .03)
+    bulones([(math.cos(i * math.tau / 10) * .45, TORRETA + math.sin(i * math.tau / 10) * .45) for i in range(10)], 2.06, clavo, .024)
+    with capa("top"):
+        cilindro((0, TORRETA, 2.12), .40, .16, placa, "Z", .04)
+        caja((-.30, TORRETA + .20, 2.05), (.30, TORRETA + .46, 2.24), pintura, .04, (.86, .8))
+        cilindro((0, TORRETA - .08, 2.22), .23, .05, sombra, "Z", .01)
+        cilindro((0, TORRETA - .12, 2.245), .19, .04, pintura, "Z", .015)
+        cano([(-.08, TORRETA - .12, 2.29), (.08, TORRETA - .12, 2.29)], .018, negro)
+        cilindro((.31, TORRETA - .20, 2.24), .085, .34, remiendo, "Y", .03)  # tanquecito de nafta
+        cano([(.31, TORRETA - .02, 2.24), (.27, TORRETA + .20, 2.26), (.08, TORRETA + .40, 2.26)], .022, negro)
+    with capa("top_sin_sombra"):
+        cilindro((0, TORRETA + .66, 2.18), .062, .52, acero, "Y", .01)
+        cilindro((0, TORRETA + .92, 2.18), .092, .16, negro, "Y", .02)
     # Rueda de auxilio y bidones sobre el techo
     traer("old_tyre", (-.44, -2.16, 2.09), .78, (90, 0, 20))
     traer("rusted_wheel_rim_01", (-.44, -2.16, 2.10), .46, (90, 0, 0))
     traer("metal_jerrycan_green", (.36, -2.18, 2.08), .50, (90, 0, 90))
     traer("metal_jerrycan_green", (.70, -2.18, 2.08), .50, (90, 0, 96))
     # Topadora en cuña, con cuchilla y brazos
+    with capa("load"):
+        topadora(acero, clavo, negro)
+    for x in (-1, 1):
+        caja((x * .70 - .13, 2.16, .95), (x * .70 + .13, 2.28, 1.12), faro, .03)
+
+
+def topadora(acero, clavo, negro):
     for x in (-1, 1):
         hoja = caja((-.62, -.05, -.32), (.62, .05, .32), acero, .02)
         hoja.location, hoja.rotation_euler = (x * .56, 2.55, .62), (.55, 0, -x * .22)
         filo = caja((-.62, -.03, -.05), (.62, .03, .05), clavo, .01)
         filo.location, filo.rotation_euler = (x * .56, 2.74, .34), (.55, 0, -x * .22)
         cano([(x * .72, 2.10, .60), (x * .72, 2.50, .60)], .06, negro)
-        caja((x * .70 - .13, 2.16, .95), (x * .70 + .13, 2.28, 1.12), faro, .03)
     caja((-.05, 2.50, .35), (.05, 2.80, .92), acero, .02)
 
 
@@ -474,6 +516,21 @@ def medir():
 VEHICULOS = {"player": (camioneta, 5.9), "car": (auto, 5.9), "motorcycle": (moto, 4.4), "armored": (blindado, 6.1)}
 
 
+def retratar(archivo, capa_, muestras):
+    """Una capa sola: las otras no se ven, pero siguen haciéndole sombra."""
+    for objeto in bpy.data.objects:
+        if objeto.type not in ("MESH", "CURVE"):
+            continue
+        suya = next((nombre for nombre, objetos in CAPAS.items() if objeto in objetos), "")
+        objeto.visible_camera = suya.removesuffix("_sin_sombra") == capa_
+        if suya.endswith("_sin_sombra") and capa_ == "":
+            objeto.hide_render = True
+        elif suya.endswith("_sin_sombra"):
+            objeto.hide_render = False
+    bpy.context.scene.cycles.samples = muestras
+    escena.foto(archivo)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     m.PH, destino = Path(args[0]), Path(args[1])
@@ -482,14 +539,22 @@ def main():
         if pedidas and nombre not in pedidas:
             continue
         escena.limpiar()
+        CAPAS.clear()
         dibujar()
         print("MIDE", nombre, medir())
         # Casi cenital y pareja: la imagen gira con el vehículo y la luz gira con ella
         escena.ambiente((.70, .76, .85), .55)
         escena.sol((0, -.35, -1), 2.6, (1, .95, .87), 25)
         escena.camara((0, 0, 0), 90, metros, 640)
-        bpy.context.scene.cycles.samples = 128 if nombre == "player" else 48
-        escena.foto(destino / f"{nombre}.png")
+        for capa_ in ("", "top", "load"):
+            retratar(destino / f"{nombre}{'_' * bool(capa_)}{capa_}.png", capa_, 128 if nombre == "player" else 64)
+    if not pedidas or "wheel" in pedidas:
+        escena.limpiar()
+        ruedas()
+        escena.ambiente((.70, .76, .85), .6)
+        escena.sol((0, -.35, -1), 3.0, (1, .95, .87), 25)
+        escena.camara((0, 0, 0), 90, 2.4, 640)
+        escena.foto(destino / "wheel.png")
     if not pedidas or "scrap" in pedidas:
         escena.limpiar()
         traer("metal_toolbox", (0, 0, 0), 1.0, (0, 0, 18))

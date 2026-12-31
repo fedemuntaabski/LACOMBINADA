@@ -44,6 +44,7 @@ var vehicle := Vehicle.of(Vehicle.Type.PICKUP):
 	set(value):
 		vehicle = value
 		half_hitbox = value.half_hitbox
+		motion.vehicle = value
 		max_health = value.health
 		health = value.health
 		armor = value.armor
@@ -121,6 +122,9 @@ var burst_wait := 0.0
 var salvaged := 0.0
 ## A cuántos más puede aplastar ahora mismo sin pasarse del tope.
 var _salvage_room: float = GameConfig.ARMORED_RAM_REPAIR_BURST
+
+## Cómo se mueve el dibujo: inclinación, ruedas, humo. No cambia nada de la partida.
+var motion := TruckMotion.new()
 
 var _velocity := Vector2.ZERO
 ## Las cadenas de la moto, solo para verlas: hacia dónde apunta cada una (en el mundo), cuánto llevan girado y
@@ -212,6 +216,13 @@ func _step_timers(delta: float) -> void:
 		if nitro_wait <= 0.0 and is_moving():
 			nitro_wait = GameConfig.NITRO_COOLDOWN
 			nitro_left = GameConfig.NITRO_TIME
+
+
+## Mueve el dibujo un cuadro. Va al final, cuando ya se sabe dónde quedó.
+func animate(delta: float) -> void:
+	motion.step(self, delta)
+	if motion.is_seen:
+		queue_redraw()
 
 
 ## Unos segundos sin recibir daño.
@@ -460,18 +471,22 @@ func _xp_needed() -> int:
 func _draw() -> void:
 	if curse_left > 0.0:
 		_draw_curse()
-	var shadow := half_hitbox * Vector2(1.3, 1.03)
-	DrawUtil.sprite(self, Atlas.SHADOW, Rect2(-shadow + Vector2(0, 1), shadow * 2.0))
+	motion.place_at(Vector2.ZERO, rotation)
+	motion.draw_shadow(self)
 	# Van antes que el vehículo: salen de abajo y no lo tapan
+	draw_set_transform(Vector2.ZERO)
 	if has_special(UpgradeOption.Type.VEHICLE_CHAINS):
 		_draw_chains()
-	vehicle.draw_on(self, Vector2.ZERO, 1.0, paint * CURSED if curse_left > 0.0 else paint)
+	motion.draw(self, paint * CURSED if curse_left > 0.0 else paint)
+	draw_set_transform_matrix(motion.body)
 	if has_special(UpgradeOption.Type.VEHICLE_BULLDOZER):
 		_draw_blade()
 	if has_special(UpgradeOption.Type.VEHICLE_GRINDER):
 		_draw_grinder()
 	if has_special(UpgradeOption.Type.VEHICLE_TURRET):
+		draw_set_transform_matrix(motion.body * Transform2D(motion.aim, Vector2(0, half_hitbox.y * 0.45)))
 		_draw_turret()
+	draw_set_transform_matrix(motion.base)
 	if shield_ready or grace > 0.0:
 		DrawUtil.oval(self, Rect2(-half_hitbox * 1.25 - Vector2(12, 2), half_hitbox * 2.5 + Vector2(24, 4)), Color(0.45, 0.78, 1.0, 0.16))
 		DrawUtil.oval(self, Rect2(-half_hitbox * 1.18 - Vector2(9, 0), half_hitbox * 2.36 + Vector2(18, 0)), Color(0.6, 0.88, 1.0, 0.1))
@@ -608,9 +623,9 @@ func _draw_chain_trail(angle: float) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## La torreta atornillada en la caja.
+## La torreta atornillada en la caja. Gira sobre su centro hacia donde se dispara.
 func _draw_turret() -> void:
-	var center := Vector2(0, half_hitbox.y * 0.45)
+	var center := Vector2.ZERO
 	DrawUtil.disc(self, center, 13.0, Color(0.07, 0.07, 0.07))
 	DrawUtil.disc(self, center, 11.0, Color(0.38, 0.41, 0.4))
 	for side: float in [-4.5, 1.5]:
