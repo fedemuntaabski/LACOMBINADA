@@ -87,21 +87,52 @@ def ruido_en_angulo(angulo, puntas, semilla):
     return valores[i % puntas] * (1 - f) + valores[(i + 1) % puntas] * f
 
 
+def _repartir(medidas, lado_x, lado_y, orden, puntaje):
+    """Pone cada rectángulo en el hueco libre donde mejor calza, y parte los huecos que toca. None si alguno no entra."""
+    libres, puestos = np.array([[0, 0, lado_x, lado_y]]), {}
+    for nombre, ancho, alto in sorted(medidas, key=orden):
+        sobra_x, sobra_y = libres[:, 2] - libres[:, 0] - ancho, libres[:, 3] - libres[:, 1] - alto
+        entra = (sobra_x >= 0) & (sobra_y >= 0)
+        if not entra.any():
+            return None
+        nota = np.where(entra, puntaje(libres, sobra_x, sobra_y, alto), np.inf)
+        x, y = (int(v) for v in libres[nota.argmin()][:2])
+        puestos[nombre] = (x, y)
+        toca = (libres[:, 0] < x + ancho) & (libres[:, 2] > x) & (libres[:, 1] < y + alto) & (libres[:, 3] > y)
+        x1, y1, x2, y2 = libres[toca].T
+        partes = np.concatenate([np.stack(lados, 1) for lados in (
+            (x1, y1, np.full_like(x1, x), y2), (np.full_like(x1, x + ancho), y1, x2, y2),
+            (x1, y1, x2, np.full_like(x1, y)), (x1, np.full_like(x1, y + alto), x2, y2))])
+        partes = partes[(partes[:, 2] > partes[:, 0]) & (partes[:, 3] > partes[:, 1])]
+        libres = np.unique(np.concatenate([libres[~toca], partes]), axis=0)
+        # Los huecos que están enteros adentro de otro sobran
+        adentro = ((libres[:, None, :2] >= libres[None, :, :2]).all(2) & (libres[:, None, 2:] <= libres[None, :, 2:]).all(2)).sum(1)
+        libres = libres[adentro == 1]
+    return puestos
+
+
+ORDENES = (lambda m: (-m[2], -m[1], m[0]), lambda m: (-m[1] * m[2], m[0]), lambda m: (-max(m[1:]), -min(m[1:]), m[0]), lambda m: (-m[1] - m[2], m[0]))
+PUNTAJES = (lambda libres, dx, dy, alto: np.minimum(dx, dy) * 4096 + np.maximum(dx, dy),
+            lambda libres, dx, dy, alto: (libres[:, 1] + alto) * 4096 + libres[:, 0],
+            lambda libres, dx, dy, alto: (libres[:, 2] - libres[:, 0]) * (libres[:, 3] - libres[:, 1]) * 4096 + np.minimum(dx, dy))
+
+
 def acomodar(imagenes, lado_x, lado_y, margen):
-    """Ubica las imágenes, de mayor a menor, en el hueco más alto donde entren. Devuelve la hoja y el lugar de cada una."""
-    hoja, lugares, usado = Image.new("RGBA", (lado_x, lado_y)), {}, 0
-    perfil = np.zeros(lado_x, int)  # hasta dónde está ocupada cada columna
-    for nombre, imagen in sorted(imagenes.items(), key=lambda par: (-par[1].height, -par[1].width, par[0])):
-        ancho, alto = imagen.width + margen * 2, imagen.height + margen * 2
-        if ancho > lado_x:
-            raise SystemExit(f"{nombre} es más ancha que la hoja")
-        alturas = np.lib.stride_tricks.sliding_window_view(perfil, ancho).max(1)
-        x = int(alturas.argmin())
-        y = int(alturas[x])
-        if y + alto > lado_y:
-            raise SystemExit(f"No entra {nombre}: hay que agrandar la hoja")
-        perfil[x:x + ancho] = y + alto
-        usado = max(usado, y + alto)
+    """Ubica las imágenes lo más juntas que puede: prueba varias maneras y se queda con la que ocupa menos alto.
+    Devuelve la hoja, el lugar de cada una y hasta dónde llega."""
+    medidas = [(nombre, imagen.width + margen * 2, imagen.height + margen * 2) for nombre, imagen in imagenes.items()]
+    mejor, usado = None, lado_y + 1
+    for orden in ORDENES:
+        for puntaje in PUNTAJES:
+            puestos = _repartir(medidas, lado_x, lado_y, orden, puntaje)
+            alto = max(puestos[n][1] + a for n, _, a in medidas) if puestos else lado_y + 1
+            if alto < usado:
+                mejor, usado = puestos, alto
+    if mejor is None:
+        raise SystemExit(f"No entran {len(medidas)} imágenes en {lado_x} x {lado_y}: hay que achicarlas")
+    hoja, lugares = Image.new("RGBA", (lado_x, lado_y)), {}
+    for nombre, (x, y) in mejor.items():
+        imagen = imagenes[nombre]
         hoja.paste(imagen, (x + margen, y + margen))
         lugares[nombre] = (x + margen, y + margen, imagen.width, imagen.height)
     return hoja, lugares, usado

@@ -384,34 +384,6 @@ func test_evolution_needs_level_and_special_and_comes_once() -> void:
 		check(_offered_evolution(player, manager) == null, "no vuelve a aparecer")
 
 
-## Con todo conseguido solo quedan vida y velocidad.
-func test_only_stats_when_everything_is_done() -> void:
-	var player := create_player(CENTER)
-	var manager := WeaponManager.new()
-	add_child(manager)
-	var stats: Array[UpgradeOption.Type] = [UpgradeOption.Type.VEHICLE_HEALTH, UpgradeOption.Type.VEHICLE_SPEED, UpgradeOption.Type.VEHICLE_BOTH]
-	var is_done := false
-	for i in 200:
-		player.level += 1
-		var options := UpgradeManager.generate_options(player, manager)
-		check_equal(options.size(), 3, "siempre tres")
-		if options.all(func(option: UpgradeOption) -> bool: return option.type in stats):
-			is_done = true
-			break
-		for option in options:
-			if option.type not in stats:
-				check(UpgradeManager.apply(option, player, manager), "se aplica %s" % option.title)
-				break
-	check(is_done, "en algún momento se consigue todo")
-	for weapon in manager.weapons:
-		check(weapon.evolved, "todas las armas terminadas")
-	check_equal(UpgradeManager.specials_taken(player), GameConfig.MAX_VEHICLE_SPECIALS, "el vehículo, con sus lugares llenos")
-	var health := player.max_health
-	var speed := player.speed
-	UpgradeManager.apply(UpgradeOption.new(UpgradeOption.Type.VEHICLE_BOTH, "", ""), player, manager)
-	check(player.max_health > health and player.speed > speed, "la puesta a punto suma las dos cosas")
-
-
 func test_only_three_vehicle_specials() -> void:
 	for vehicle in Vehicle.ALL:
 		var player := create_player(CENTER)
@@ -420,7 +392,8 @@ func test_only_three_vehicle_specials() -> void:
 		add_child(manager)
 		var taken := 0
 		for i in 120:
-			player.level += 1
+			# Sin llegar a las reliquias, que se llevan las tres tarjetas
+			player.level = mini(player.level + 1, GameConfig.RELIC_FIRST_LEVEL - 1)
 			var options := UpgradeManager.generate_options(player, manager)
 			for option in options:
 				if option.is_special() and option.is_vehicle_upgrade():

@@ -19,6 +19,13 @@ const REPAIR := Color(0.45, 1.0, 0.4)
 const TALLY_TIME := 0.9
 const TALLY_RISE := 46.0
 const TALLY_JOIN := 0.35
+## Una palabra que sube desde una camioneta: cuánto dura.
+const WORD_TIME := 1.5
+## Las cruces verdes de los que curó una bruja: cuántas puede haber a la vez, cuánto duran y cuánto suben.
+const MAX_MENDS := 40
+const MEND_TIME := 0.85
+const MEND_RISE := 34.0
+const MEND := Color(0.4, 1.0, 0.45)
 const MAX_SHAKE := 9.0
 ## Hasta dónde llevan el temblor las explosiones, por más seguidas que vengan.
 const MAX_EXPLOSION_SHAKE := 4.0
@@ -38,12 +45,22 @@ var _next_light := 0
 var _flame_timer := 0.0
 ## Los números verdes: lugar (x, y), cuánto dicen (z) y hace cuánto salieron (w), del más viejo al más nuevo.
 var _tallies := PackedVector4Array()
+## Las palabras que suben, y de cada una el lugar (x, y) y hace cuánto salió (z).
+var _words: Array[String] = []
+var _word_places := PackedVector3Array()
+var _word_colors := PackedColorArray()
 var _tally_layer := Node2D.new()
+## Las cruces: lugar (x, y), tamaño (z) y hace cuánto salieron (w). Y cuánto falta para que se apague la última.
+var _mends := PackedVector4Array()
+var _next_mend := 0
+var _mends_left := 0.0
 
 
 func _init() -> void:
 	lights.resize(LIGHTS)
 	_light_lives.resize(LIGHTS)
+	_mends.resize(MAX_MENDS)
+	_mends.fill(Vector4(0, 0, 0, MEND_TIME))
 	add_child(_pool)
 	_tally_layer.draw.connect(_draw_tallies)
 	add_child(_tally_layer)
@@ -63,6 +80,19 @@ func step(delta: float) -> void:
 		if _tallies[0].w >= TALLY_TIME:
 			_tallies.remove_at(0)
 		_tally_layer.queue_redraw()
+	if not _words.is_empty():
+		for i in _words.size():
+			_word_places[i].z += delta
+		if _word_places[0].z >= WORD_TIME:
+			_words.remove_at(0)
+			_word_places.remove_at(0)
+			_word_colors.remove_at(0)
+		_tally_layer.queue_redraw()
+	if _mends_left > 0.0:
+		_mends_left -= delta
+		for i in MAX_MENDS:
+			_mends[i].w += delta
+		_tally_layer.queue_redraw()
 
 
 func set_ambient(color: Color) -> void:
@@ -71,7 +101,7 @@ func set_ambient(color: Color) -> void:
 
 ## Cuántas cosas siguen en pantalla: 0 si no hay nada que dibujar.
 func is_idle() -> bool:
-	return _pool.is_idle() and _tallies.is_empty()
+	return _pool.is_idle() and _tallies.is_empty() and _words.is_empty() and _mends_left <= 0.0
 
 
 func shake_offset() -> Vector2:
@@ -297,7 +327,36 @@ func salvage(center: Vector2, amount: int) -> void:
 	_tallies.append(Vector4(center.x, center.y, amount, 0.0))
 
 
+## Una bruja curó a un zombi: una cruz verde que sube, y unas chispas. `center` es su cabeza.
+func mend(center: Vector2, size: float) -> void:
+	_mends[_next_mend] = Vector4(center.x, center.y, size, 0.0)
+	_next_mend = (_next_mend + 1) % MAX_MENDS
+	_mends_left = MEND_TIME
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-0.5, 0.5), randf_range(0.2, 0.9)) * size, Vector2(0, -60), Vector2(20, 4),
+				randf_range(0.4, 0.7), MEND)
+
+
+func _draw_mends() -> void:
+	for mend_ in _mends:
+		if mend_.w >= MEND_TIME:
+			continue
+		var age := mend_.w / MEND_TIME
+		var fade := minf(1.0, (1.0 - age) * 2.5)
+		var arm := clampf(mend_.z * 0.27, 7.0, 13.0) * minf(1.0, 0.5 + age * 4.0)
+		var place := Vector2(mend_.x, mend_.y - MEND_RISE * ease(age, 0.5))
+		for i in 2:
+			var edge := 2.0 - i * 2.0
+			var color := Color(MEND, fade) if i == 1 else Color(0.02, 0.16, 0.04, 0.85 * fade)
+			var long := Vector2(arm + edge, arm * 0.36 + edge)
+			DrawUtil.rect(_tally_layer, Rect2(place - long, long * 2.0), color)
+			long = Vector2(long.y, long.x)
+			DrawUtil.rect(_tally_layer, Rect2(place - long, long * 2.0), color)
+
+
 func _draw_tallies() -> void:
+	if _mends_left > 0.0:
+		_draw_mends()
 	for tally in _tallies:
 		var age := tally.w / TALLY_TIME
 		# Nace grande y se acomoda; al final se apaga
@@ -307,6 +366,22 @@ func _draw_tallies() -> void:
 		var place := Vector2(tally.x - Fonts.plate.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0, tally.y - 74.0 - TALLY_RISE * ease(age, 0.5))
 		_tally_layer.draw_string_outline(Fonts.plate, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0, 0, 0, 0.85 * fade))
 		_tally_layer.draw_string(Fonts.plate, place, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(REPAIR, fade))
+	for i in _words.size():
+		var age := _word_places[i].z / WORD_TIME
+		var fade := minf(1.0, (1.0 - age) * 3.0)
+		var size := roundi(lerpf(34.0, 26.0, minf(1.0, age * 6.0)))
+		var place := Vector2(_word_places[i].x - Fonts.plate.get_string_size(_words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x / 2.0,
+				_word_places[i].y - 92.0 - TALLY_RISE * ease(age, 0.5))
+		_tally_layer.draw_string_outline(Fonts.plate, place, _words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 7, Color(0, 0, 0, 0.85 * fade))
+		_tally_layer.draw_string(Fonts.plate, place, _words[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(_word_colors[i], fade))
+
+
+## Una palabra que sube desde ese lugar y se apaga.
+func say(center: Vector2, word: String, color: Color) -> void:
+	_words.append(word)
+	_word_places.append(Vector3(center.x, center.y, 0.0))
+	_word_colors.append(color)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(260, 170), 0.35, Color(color, 0.5))
 
 
 ## La llamarada del nitro.
@@ -342,6 +417,59 @@ func dodge(center: Vector2, way: Vector2) -> void:
 
 ## Un rayo entre dos puntos, quebrado en tramos.
 func lightning(from: Vector2, to: Vector2) -> void:
+	_bolt(from, to, Color(0.6, 0.85, 1.0))
+	_pool.emit(ParticlePool.Kind.GLOW, to, Vector2.ZERO, Vector2(70, 30), 0.2, Color(0.5, 0.8, 1.0))
+	flash(to, 200.0, 0.9, 0.2)
+
+
+## El cable que une a dos compañeros. Sale varias veces por segundo: no lleva destello.
+func bond(from: Vector2, to: Vector2) -> void:
+	_bolt(from, to, Color(1.0, 0.78, 0.3))
+	_bolt(from, to, Color(0.75, 0.9, 1.0, 0.8))
+	_spark(from.lerp(to, randf()), randf() * TAU, randf_range(80, 220), 16.0, 0.25)
+
+
+## Un tiro del dron, desde el dron hasta el zombi.
+func drone_shot(from: Vector2, to: Vector2, blood: Color) -> void:
+	var length := from.distance_to(to)
+	var angle := from.angle_to_point(to)
+	_pool.emit(ParticlePool.Kind.TRAIL, (from + to) / 2.0, Vector2.ZERO, Vector2(length, length) * 1.7, 0.11, Color(1.0, 0.85, 0.4), angle)
+	_pool.emit(ParticlePool.Kind.MUZZLE, from, Vector2.ZERO, Vector2(34, 26), 0.06, Color.WHITE, angle)
+	hit(to, angle, blood)
+
+
+## El corazón de hielo: una onda que escarcha todo hasta el borde.
+func frost(center: Vector2, radius: float) -> void:
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.4, Color(0.65, 0.92, 1.0, 0.9), 0.0, i * 0.09)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.2, radius * 1.4), 0.35, Color(0.4, 0.75, 1.0, 0.8))
+	for i in 18:
+		var way := Vector2.from_angle(i * TAU / 18.0 + randf_range(-0.12, 0.12))
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * radius * randf_range(0.3, 0.9), way * randf_range(20, 70), Vector2(24, 6), randf_range(0.6, 1.3), Color(0.8, 0.95, 1.0))
+		_smoke(center + way * radius * 0.3, way * randf_range(140, 300), Vector2(24, 76), randf_range(0.5, 0.9), Color(0.75, 0.9, 1.0, 0.4))
+	flash(center, radius * 3.5, 1.0, 0.4)
+	add_shake(2.0)
+
+
+## El segundo aliento: una explosión dorada que barre todo alrededor.
+func second_wind(center: Vector2, radius: float) -> void:
+	add_explosion(center, radius * 0.6)
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.5, Color(1.0, 0.85, 0.35, 0.95), 0.0, i * 0.12)
+	for i in 20:
+		var way := Vector2.from_angle(i * TAU / 20.0)
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * 40.0, way * randf_range(120, 300) + Vector2(0, -60), Vector2(34, 6), randf_range(0.6, 1.1), Color(1.0, 0.82, 0.3))
+	add_shake(6.0)
+
+
+## Dos compañeros que se arreglan juntos: cruces de luz verde que suben.
+func mend_truck(center: Vector2) -> void:
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-45, 45), randf_range(-30, 40)), Vector2(0, -60), Vector2(24, 4),
+				randf_range(0.5, 0.9), REPAIR)
+
+
+func _bolt(from: Vector2, to: Vector2, color: Color) -> void:
 	var pieces := maxi(2, int(from.distance_to(to) / 34.0))
 	var side := from.direction_to(to).orthogonal()
 	var start := from
@@ -351,10 +479,8 @@ func lightning(from: Vector2, to: Vector2) -> void:
 			end += side * randf_range(-15, 15)
 		var length := start.distance_to(end)
 		_pool.emit(ParticlePool.Kind.TRAIL, (start + end) / 2.0, Vector2.ZERO, Vector2(length, length) * 1.9, 0.2,
-				Color(0.6, 0.85, 1.0), start.angle_to_point(end))
+				color, start.angle_to_point(end))
 		start = end
-	_pool.emit(ParticlePool.Kind.GLOW, to, Vector2.ZERO, Vector2(70, 30), 0.2, Color(0.5, 0.8, 1.0))
-	flash(to, 200.0, 0.9, 0.2)
 
 
 ## Un rayo que cae del cielo.
@@ -434,27 +560,43 @@ func aura_mote(center: Vector2, radius: float, color: Color) -> void:
 			randf_range(0.8, 1.4), Color(color, 0.8))
 
 
-## La invocadora trae una tanda: una onda y un chorro de luz donde sale cada cría.
+## La invocadora abre las tumbas donde van a salir sus crías: se parte la tierra.
+func open_tombs(center: Vector2, radius: float, count: int, color: Color) -> void:
+	for i in count:
+		var place := center + SummonerZombie.brood_place(i, count, radius)
+		_pool.emit(ParticlePool.Kind.GLOW, place, Vector2.ZERO, Vector2(24, 84), 0.3, color)
+		for j in 3:
+			_pool.emit(ParticlePool.Kind.DEBRIS, place, Vector2.from_angle(randf() * TAU) * randf_range(50, 160), Vector2(8, 5), randf_range(0.4, 0.7),
+					Color(0.3, 0.26, 0.2), randf() * TAU)
+	flash(center, radius * 4.0, 0.6, 0.3)
+
+
+## La invocadora trae una tanda: una onda, y un chorro de luz y tierra donde sale cada cría.
 func summoning(center: Vector2, radius: float, count: int, color: Color) -> void:
 	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.4, radius * 3.0), 0.35, Color(color, 0.8))
 	for i in count:
 		var place := center + SummonerZombie.brood_place(i, count, radius)
-		_pool.emit(ParticlePool.Kind.GLOW, place, Vector2.ZERO, Vector2(70, 20), 0.35, color)
-		for j in 3:
-			_pool.emit(ParticlePool.Kind.GLOW, place + Vector2(randf_range(-12, 12), 0), Vector2(randf_range(-14, 14), randf_range(-130, -60)),
-					Vector2(20, 4), randf_range(0.35, 0.6), color)
-		_smoke(place, Vector2(randf_range(-20, 20), -18), Vector2(20, 56), randf_range(0.5, 0.8), FUMES)
-	flash(center, radius * 4.0, 0.7, 0.3)
+		_pool.emit(ParticlePool.Kind.GLOW, place, Vector2.ZERO, Vector2(110, 30), 0.45, color)
+		# La columna de luz
+		_pool.emit(ParticlePool.Kind.TRAIL, place - Vector2(0, 52), Vector2.ZERO, Vector2(150, 190), 0.4, color, PI / 2.0)
+		for j in 4:
+			_pool.emit(ParticlePool.Kind.GLOW, place + Vector2(randf_range(-14, 14), 0), Vector2(randf_range(-14, 14), randf_range(-170, -70)),
+					Vector2(24, 4), randf_range(0.35, 0.7), color)
+			_pool.emit(ParticlePool.Kind.DEBRIS, place, Vector2.from_angle(randf() * TAU) * randf_range(80, 230), Vector2(9, 5), randf_range(0.4, 0.8),
+					Color(0.3, 0.26, 0.2), randf() * TAU)
+		_smoke(place, Vector2(randf_range(-20, 20), -18), Vector2(24, 66), randf_range(0.5, 0.8), Color(color.darkened(0.35), 0.45))
+	flash(center, radius * 5.0, 1.0, 0.35)
+	shake = maxf(shake, minf(shake + 1.5, MAX_EXPLOSION_SHAKE))
 
 
 ## Revienta la maldición de la bruja mini jefe. La onda termina en el borde del daño.
-func hex_burst(center: Vector2, radius: float) -> void:
+func hex_burst(center: Vector2, radius: float, color: Color) -> void:
 	for i in 2:
-		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.34, Color(0.85, 0.45, 1.0, 0.9), 0.0, i * 0.08)
-	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.4, radius), 0.3, Color(0.75, 0.35, 1.0))
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.34, Color(color, 0.9), 0.0, i * 0.08)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.4, radius), 0.3, color)
 	for i in 16:
 		var way := Vector2.from_angle(i * TAU / 16.0 + randf_range(-0.15, 0.15))
-		_pool.emit(ParticlePool.Kind.GLOW, center + way * radius * 0.4, way * randf_range(60, 170) + Vector2(0, -40), Vector2(26, 5), randf_range(0.4, 0.8), Color(0.88, 0.5, 1.0))
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * radius * 0.4, way * randf_range(60, 170) + Vector2(0, -40), Vector2(26, 5), randf_range(0.4, 0.8), color.lightened(0.2))
 	flash(center, radius * 4.0, 1.0, 0.35)
 	add_shake(2.5)
 
@@ -490,17 +632,35 @@ func elite_death(center: Vector2, size: float, color: Color) -> void:
 	add_shake(5.0)
 
 
-## Onda que recorre el círculo de la bruja cuando hechiza.
-func aura_pulse(center: Vector2, radius: float) -> void:
-	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.1), 0.5, Color(0.8, 0.45, 1.0, 0.7))
+## La bruja larga su onda: un estallido en ella y un anillo que corre hasta el borde del círculo.
+func aura_pulse(center: Vector2, radius: float, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(170, 60), 0.35, color)
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(20, radius * 2.15), GameConfig.BUFFER_WAVE_SPREAD * 1.3, Color(color, 1.0), 0.0, i * 0.07)
+	flash(center, radius * 2.4, 0.8, 0.4)
 
 
-## Murió la bruja: el hilo que la unía a un zombi se corta en pedazos.
-func spell_broken(from: Vector2, to: Vector2) -> void:
+## Murió una bruja: toda su magia estalla y se apaga, hasta el borde de lo que alcanzaba.
+func spell_end(center: Vector2, radius: float, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.6, radius * 1.2), 0.45, color)
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(120, 220), 0.16, Color.WHITE, randf() * TAU)
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(40, radius * 2.3), 0.6, Color(color, 1.0), 0.0, i * 0.1)
+	for i in 18:
+		var way := Vector2.from_angle(i * TAU / 18.0 + randf_range(-0.15, 0.15))
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * 16.0, way * randf_range(120, 330) + Vector2(0, -30), Vector2(38, 6), randf_range(0.5, 0.9), color)
+	for i in 6:
+		_smoke(center, Vector2.from_angle(randf() * TAU) * randf_range(20, 90), Vector2(34, 96), randf_range(0.6, 1.1), Color(color.darkened(0.55), 0.65))
+	flash(center, radius * 4.0, 1.4, 0.5)
+	add_shake(3.0)
+
+
+## El hilo que unía a la bruja con un zombi se corta en pedazos.
+func spell_broken(from: Vector2, to: Vector2, color: Color) -> void:
 	for i in 4:
 		_pool.emit(ParticlePool.Kind.GLOW, from.lerp(to, (i + 0.5) / 4.0), Vector2.from_angle(randf() * TAU) * randf_range(30, 90),
-				Vector2(26, 4), randf_range(0.3, 0.6), Color(0.85, 0.45, 1.0))
-	_pool.emit(ParticlePool.Kind.SHOCKWAVE, to, Vector2.ZERO, Vector2(56, 10), 0.3, Color(0.85, 0.5, 1.0, 0.9))
+				Vector2(26, 4), randf_range(0.3, 0.6), color)
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, to, Vector2.ZERO, Vector2(20, 90), 0.4, Color(color, 0.9))
 
 
 ## Llamas del lanzallamas mientras dispara.
@@ -577,3 +737,9 @@ func _fire(center: Vector2, velocity: Vector2, sizes: Vector2, life: float) -> v
 func _mark(kind: ParticlePool.Kind, center: Vector2, size: float, color: Color, life: float) -> void:
 	if ground_marks != null:
 		ground_marks.emit(kind, center, Vector2.ZERO, Vector2(size * 0.8, size), life, color, randf() * TAU)
+
+
+## El fogonazo de un cazador.
+func enemy_shot(muzzle: Vector2, angle: float) -> void:
+	_muzzle_flash(muzzle, angle, 46.0, 0.07)
+	_smoke(muzzle, Vector2.from_angle(angle) * 40.0, Vector2(10, 34), 0.45, Color(0.5, 0.48, 0.45, 0.35))

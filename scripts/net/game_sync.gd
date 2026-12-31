@@ -4,26 +4,34 @@ extends RefCounted
 
 ## Lo que avisa el anfitrión y no se puede perder, en orden.
 enum Event { ITEM_ADDED, ORB_ADDED, TAKEN, ACID_SPAT, ACID_LANDED, BOMB, CHOOSE, PICKED, RESUME, LEFT, OVER, LEAPT, MISSION_STARTED, MISSION_FINISHED, VOLLEY,
-		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, HUNT_ENDED, SPECIAL, SUMMONED, ELITE_WARNED }
-## Qué le pasa a cada zombi, en los cuatro bits que sobran del tipo. La vida viaja solo si está lastimado.
-## VARIANT es el mismo bit que DYING: los que tienen variante mueren en el acto y nunca viajan muriéndose. En una bruja
-## quiere decir que es la invocadora, en una bruja mini jefe, que es la invocadora mayor, y en un Aplastador, que es el Sereno.
-enum Flag { CHILLED = 16, BURNING = 32, DYING = 64, VARIANT = 64, WOUNDED = 128 }
+		EVENT_STARTED, NIGHT, STRIKE, BLAST, WON, SPECIAL, SUMMONED, ELITE_WARNED, PRIZE, RELIC, TOMBS_OPENED, CURSED }
+## Qué le pasa a cada zombi. La vida viaja solo si está lastimado, y de qué tipo es, solo con TOLD.
+enum Flag { CHILLED = 1, BURNING = 2, DYING = 4, WOUNDED = 8, TOLD = 16 }
+const FLAG_BITS := 5
+## El tipo ocupa cinco bits; los otros tres dicen si es un mini jefe, si es la versión distinta y si lo trajo una invocadora.
+enum Look { ELITE = 32, VARIANT = 64, SUMMONED = 128 }
+const LOOK_BITS := 8
+const TYPE_MASK := 31
 ## Lo mismo para las camionetas, en los que sobran del lugar. REACTION cambia cada vez que esquiva o le salta la coraza.
 ## Con EXTRAS vienen también el combustible y cuánto falta para levantarla.
 enum TruckFlag { ALIVE = 4, MOVING = 8, SHIELD = 16, GRACE = 32, REACTION = 64, EXTRAS = 128 }
 
 ## Hasta cuánto se adivina dónde está algo cuando no llegan noticias, en segundos.
 const MAX_GUESS := 0.45
-## Los zombis lejanos se reparten en tantos grupos (según el resto de su número) y en cada foto va uno solo.
+## Los zombis que un invitado no ve se reparten en tantos grupos (según el resto de su número) y en cada foto va uno solo.
 const GROUPS := 4
-## En lugar del grupo, en las fotos que solo traen camionetas.
-const TRUCKS_ONLY := 7
-## Se suma al grupo en las fotos que traen los números del tablero.
-const WITH_BOARD := 8
-## Con más zombis que estos en el grupo, sus números viajan como una lista de sí o no: ocho bytes para todos.
-const MAX_LISTED := 8
-const GROUP_MASK_BYTES := 8
+## En las fotos que solo traen camionetas, y en las que traen los números del tablero.
+const TRUCKS_ONLY := 1
+const WITH_BOARD := 2
+## Con más zombis que estos, los números de los vivos viajan como una lista de sí o no: 32 bytes para todos.
+const MAX_LISTED := 32
+const ALIVE_MASK_BYTES := 32
+## Lo que se ve y un poco más: ahí adentro el lugar de un zombi se mide desde la esquina de la pantalla del invitado y
+## ocupa menos, con el mismo detalle.
+const SCREEN_MARGIN := 110.0
+const SCREEN_BITS := 10
+const SCREEN_STEPS := 1023.0
+const SCREEN_SIZE := Game.VIEW_SIZE + Vector2(SCREEN_MARGIN, SCREEN_MARGIN) * 2.0
 
 ## Qué parte de la demora habitual se actualiza con cada mensaje, y cuándo la diferencia es tanta que se empieza de nuevo
 ## (la partida estuvo frenada).
@@ -54,8 +62,13 @@ func receive(_from: int, _type: CoopSession.Message, _packet: Packet) -> void:
 	pass
 
 
-## Se abrió la elección de una mejora para todos.
-func on_choice_opened(_level: int) -> void:
+## Se abrió la elección de una mejora para los lugares de `_choosers`: a los demás no les queda nada por conseguir.
+func on_choice_opened(_level: int, _choosers: Array[int]) -> void:
+	pass
+
+
+## La camioneta de ese lugar cobró un premio sin elegir.
+func on_prize_given(_slot: int, _prize: UpgradeOption) -> void:
 	pass
 
 
@@ -80,6 +93,11 @@ func _lateness(lags: PackedFloat32Array, slot: int, sent: int, now: float) -> fl
 		return 0.0
 	lags[slot] = fposmod(lags[slot] + off * LAG_BLEND, CLOCK_TURN)
 	return off / 1000.0
+
+
+## La esquina de lo que ve la camioneta que está en `point`, con el margen.
+static func screen_corner(point: Vector2) -> Vector2:
+	return Game.camera_for(point) - Vector2(SCREEN_MARGIN, SCREEN_MARGIN)
 
 
 func _message(type: CoopSession.Message) -> Packet:

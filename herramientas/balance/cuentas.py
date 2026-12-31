@@ -22,6 +22,7 @@ ENEMIGOS = {  # nombre: (prefijo de sus constantes, experiencia, peso en el sort
     "Portador": ("BROOD_CARRIER", "XP_BROOD_CARRIER", "BROOD_CARRIER_SPAWN_CHANCE", "BROOD_CARRIER_MIN_WAVE"),
     "Saltador": ("LEAPER_ZOMBIE", "XP_LEAPER_ZOMBIE", "LEAPER_ZOMBIE_SPAWN_CHANCE", "LEAPER_MIN_WAVE"),
     "Blindado": ("ARMORED_ZOMBIE", "XP_ARMORED_ZOMBIE", "ARMORED_ZOMBIE_SPAWN_CHANCE", "ARMORED_MIN_WAVE"),
+    "Cazador": ("HUNTER", "XP_HUNTER", "HUNTER_SPAWN_CHANCE", "HUNTER_MIN_WAVE"),
 }
 ARMAS = {
     "Pistola": "PISTOL", "Ametralladora Ligera": "LMG", "Escopeta": "SHOTGUN",

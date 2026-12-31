@@ -13,6 +13,11 @@ const RISE := 46.0
 const STAGGER := 0.2
 ## Color de la tarjeta de una evolución.
 const GOLD := Color(1.0, 0.8, 0.25)
+## Renglones que entran en la tarjeta de una reliquia, y cada cuánto la cruza un brillo (segundos).
+const RELIC_LINES := 3
+const SHINE_TIME := 2.6
+## Color de los premios que se cobran en el momento.
+const PRIZE_COLOR := Color(0.55, 0.92, 0.5)
 ## Color de las que tiene un solo vehículo.
 const OWN_COLOR := Color(0.36, 0.86, 0.72)
 const GRAY := Color(180 / 255.0, 180 / 255.0, 180 / 255.0)
@@ -48,6 +53,9 @@ func open(options: Array[UpgradeOption], new_level: int, specials_taken := 0) ->
 
 func _process(delta: float) -> void:
 	super(delta)
+	if visible and _options[0].is_relic():
+		# El brillo de las reliquias sigue aunque ya se haya terminado de abrir
+		set_process(true)
 	if is_finite(time_left):
 		# La animación se apaga sola al terminar, y con ella este reloj
 		set_process(true)
@@ -94,8 +102,10 @@ func _corner(index: int) -> Vector2:
 
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 1280, 720), Color(0, 0, 0, 0.78))
-	DrawUtil.text_centered(self, Fonts.impact, 643, 133, "¡SUBISTE DE NIVEL!", 50, Color.BLACK)
-	DrawUtil.text_centered(self, Fonts.impact, 640, 130, "¡SUBISTE DE NIVEL!", 50, GameHUD.AMBER)
+	var has_relics := _options[0].is_relic()
+	var title := "¡ELEGÍ UNA RELIQUIA!" if has_relics else "¡SUBISTE DE NIVEL!"
+	DrawUtil.text_centered(self, Fonts.impact, 643, 133, title, 50, Color.BLACK)
+	DrawUtil.text_centered(self, Fonts.impact, 640, 130, title, 50, GOLD if has_relics else GameHUD.AMBER)
 	DrawUtil.text_centered(self, Fonts.plate, 640, 178, "NIVEL %d" % _level, 26, GameHUD.BONE)
 	if is_finite(time_left):
 		DrawUtil.text_centered(self, Fonts.plate, 640, 530, "TODO EL EQUIPO ESTÁ ELIGIENDO · %d" % maxi(0, ceili(time_left)), 22, GameHUD.AMBER)
@@ -125,7 +135,14 @@ func _draw_card(index: int, corner: Vector2) -> void:
 			GameHUD.AMBER if selected else GRAY)
 	var kind := "MEJORA DE ARMA"
 	var color := Color(0.95, 0.45, 0.36)
-	if option.is_evolution():
+	if option.is_relic():
+		kind = "RELIQUIA"
+		color = GOLD
+		_draw_relic_frame(card)
+	elif option.is_prize():
+		kind = "AL TOQUE"
+		color = PRIZE_COLOR
+	elif option.is_evolution():
 		kind = "EVOLUCIÓN"
 		color = GOLD
 		draw_rect(card.grow(-3), Color(GOLD, 0.14))
@@ -150,14 +167,40 @@ func _draw_card(index: int, corner: Vector2) -> void:
 	# "Arma: mejora" va en dos renglones
 	var baseline := corner.y + 120.0
 	for line in wrap_text(option.title, Fonts.plate, 20, text_width):
-		_draw_shadowed(Fonts.plate, Vector2(corner.x + 18, baseline), line, 20, Color.WHITE)
+		_draw_shadowed(Fonts.plate, Vector2(corner.x + 18, baseline), line, 20, GOLD.lightened(0.45) if option.is_relic() else Color.WHITE)
 		baseline += 25.0
-	for line in wrap_text(option.description, Fonts.regular, 15, text_width):
+	for line in wrap_text(option.description, Fonts.regular, 15, text_width, RELIC_LINES if option.is_relic() else MAX_LINES):
 		_draw_shadowed(Fonts.regular, Vector2(corner.x + 18, baseline), line, 15, GameHUD.BONE)
 		baseline += 19.0
+	var note := option.note
 	if option.is_special() and option.is_vehicle_upgrade():
-		draw_string(Fonts.plate, Vector2(corner.x + 18, card.end.y - 12.0), "OCUPA EL LUGAR %d DE %d" % [_specials_taken + 1, GameConfig.MAX_VEHICLE_SPECIALS],
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+		note = "OCUPA EL LUGAR %d DE %d" % [_specials_taken + 1, GameConfig.MAX_VEHICLE_SPECIALS]
+	if not note.is_empty():
+		# En una reliquia el pie lo ocupa el tercer renglón del texto: va al lado del ícono
+		var place := corner + (Vector2(140, 62) if option.is_relic() else Vector2(18, card.size.y - 12.0))
+		draw_string(Fonts.plate, place, note, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+
+
+## Marco dorado doble, con un rombo en cada esquina, rayos detrás del ícono y un brillo que la cruza cada tanto.
+func _draw_relic_frame(card: Rect2) -> void:
+	draw_rect(card.grow(-3), Color(GOLD, 0.2))
+	var window := Rect2(card.position + ICON_WINDOW.position, ICON_WINDOW.size)
+	draw_rect(window.grow(-4), Color(0.45, 0.28, 0.05, 0.9))
+	for i in 3:
+		draw_circle(window.get_center(), 32.0 - i * 9.0, Color(GOLD, 0.16))
+	draw_rect(window.grow(1), GOLD, false, 2.0)
+	# De la punta de arriba a la izquierda a la otra, y descansa la mitad del tiempo
+	var run := fposmod(Time.get_ticks_msec() / 1000.0 / SHINE_TIME + card.position.x / 1280.0, 1.0) * 2.0
+	if run < 1.0:
+		var left := card.position.x + run * card.size.x
+		draw_rect(Rect2(left, card.position.y, 34.0, card.size.y).intersection(card.grow(-3)), Color(1.0, 0.95, 0.7, 0.13))
+		draw_rect(Rect2(left + 10.0, card.position.y, 10.0, card.size.y).intersection(card.grow(-3)), Color(1.0, 0.95, 0.7, 0.2))
+	draw_rect(card.grow(-3), GOLD, false, 4.0)
+	draw_rect(card.grow(-9), Color(GOLD, 0.45), false, 1.0)
+	for i in 4:
+		var point := card.position + Vector2(i % 2, i / 2) * card.size
+		draw_colored_polygon(PackedVector2Array([point + Vector2(0, -11), point + Vector2(11, 0), point + Vector2(0, 11), point + Vector2(-11, 0)]), Color(0.2, 0.12, 0.02))
+		draw_colored_polygon(PackedVector2Array([point + Vector2(0, -8), point + Vector2(8, 0), point + Vector2(0, 8), point + Vector2(-8, 0)]), GOLD)
 
 
 func _draw_shadowed(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:
@@ -173,11 +216,13 @@ static func _icon(option: UpgradeOption) -> Rect2:
 	return special_icon(option.type, option.weapon_type if option.type == UpgradeOption.Type.WEAPON_SPECIAL else 0)
 
 
-## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva. Las especiales de las armas y las propias de
-## cada vehículo van en otras tiras.
+## Los íconos están en el orden de UpgradeOption.Type, sin el arma nueva. Las especiales de las armas, las propias de
+## cada vehículo y las reliquias con los premios van en otras tiras.
 static func special_icon(type: UpgradeOption.Type, weapon_type := 0) -> Rect2:
 	if type == UpgradeOption.Type.WEAPON_SPECIAL:
 		return Rect2(HUDAtlas.SPECIALS.position + Vector2(weapon_type * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
+	if type >= UpgradeOption.Type.RELIC_DRONE:
+		return Rect2(HUDAtlas.RELICS.position + Vector2((type - UpgradeOption.Type.RELIC_DRONE) * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 	if type >= UpgradeOption.Type.VEHICLE_TOOLBOX:
 		return Rect2(HUDAtlas.OWN.position + Vector2((type - UpgradeOption.Type.VEHICLE_TOOLBOX) * GameHUD.ICON_SIZE.x, 0), GameHUD.ICON_SIZE)
 	var index := type if type < UpgradeOption.Type.NEW_WEAPON else type - 1

@@ -108,10 +108,6 @@ func _ready() -> void:
 	hud.day = day
 	hud.trucks = trucks
 	hud.game = self
-	enemies.witch_seen.connect(hud.announce.bind("¡UNA BRUJA!", "Cura y hace más rápidos y fuertes a los que la rodean: matala primero"))
-	enemies.summoner_seen.connect(hud.announce.bind("¡UNA INVOCADORA!", "Llama crías sin parar y se esconde atrás de la horda: buscala y matala"))
-	enemies.great_summoner_seen.connect(hud.announce.bind("¡UNA INVOCADORA MAYOR!", "Llama zombis con escudo y de los que escupen: buscala y matala"))
-	enemies.elite_arrived.connect(hud.welcome_elite)
 	enemies.won.connect(func() -> void: is_won = true)
 	pause_menu.player = player
 	pause_menu.weapons = weapons
@@ -153,6 +149,7 @@ func _form_crew() -> void:
 			truck_player.label = "VOS" if is_mine else Truck.NAMES[truck.slot]
 		if is_mine:
 			_gear = truck.gear
+		truck_weapons.add_sibling(truck.relics)
 		trucks.append(truck)
 		_players.append(truck_player)
 	for truck in trucks:
@@ -264,6 +261,7 @@ func remove_truck(slot: int) -> void:
 	_players.erase(truck.player)
 	truck.player.queue_free()
 	truck.weapons.queue_free()
+	truck.relics.queue_free()
 	_bubbles[slot].queue_free()
 	_bubbles.erase(slot)
 	_match_crew_size()
@@ -369,10 +367,12 @@ func _step_truck(truck: Truck, delta: float) -> void:
 	if truck.standing and not truck.player.alive and not is_lost():
 		_wreck(truck)
 	if truck.standing:
-		truck.weapons.fire_rate = truck.player.fire_rate() * events.weapon_rate()
+		truck.weapons.fire_rate = truck.player.fire_rate() * events.weapon_rate() * events.spot_rate(truck.player.position)
 		truck.weapons.step(delta, truck.player.position, enemies.enemies)
 		truck.gear.step(delta)
+		truck.relics.step(delta)
 	else:
+		truck.relics.hide()
 		# Caída no dispara, pero lo que ya había tirado sigue su camino
 		truck.weapons.step(delta, truck.player.position, _nobody)
 
@@ -501,9 +501,9 @@ func _on_options_requested() -> void:
 func _on_leveled_up(new_level: int) -> void:
 	_pending_levels.append(new_level)
 	if not _choosing_upgrade:
-		_choosing_upgrade = true
-		Sound.stop_effects()
-		_open_next_upgrade()
+		_choosing_upgrade = _open_next_upgrade()
+		if _choosing_upgrade:
+			Sound.stop_effects()
 
 
 func is_choosing() -> bool:
@@ -514,11 +514,13 @@ func _is_guest() -> bool:
 	return session != null and not session.is_host()
 
 
-## El anfitrión avisa que el equipo subió de nivel.
-func open_choice(level: int) -> void:
+## El anfitrión avisa que el equipo subió de nivel. Si a esta camioneta ya no le queda nada por elegir, solo espera.
+func open_choice(level: int, has_choice := true) -> void:
 	for truck in trucks:
 		truck.player.level = level
-	if upgrade_menu.visible:
+	if not has_choice:
+		_choosing_upgrade = true
+	elif upgrade_menu.visible:
 		_pending_levels.append(level)
 	else:
 		_choosing_upgrade = true
@@ -526,15 +528,35 @@ func open_choice(level: int) -> void:
 		_open_upgrade(level)
 
 
-func _open_next_upgrade() -> void:
-	var level: int = _pending_levels.pop_front()
-	_undecided.clear()
-	for truck in trucks:
-		_undecided.append(truck.slot)
-		_owed[truck.slot] += 1
-	if _sync != null:
-		_sync.on_choice_opened(level)
-	_open_upgrade(level)
+## Abre las tarjetas del próximo nivel que falte. Los que ya consiguieron todo cobran un premio en el acto y no eligen;
+## si están todos así, la partida ni se frena. Devuelve si hay que esperar a alguien.
+func _open_next_upgrade() -> bool:
+	while not _pending_levels.is_empty():
+		var level: int = _pending_levels.pop_front()
+		_undecided.clear()
+		for truck in trucks:
+			if UpgradeManager.is_finished(truck.player, truck.weapons):
+				var prize := UpgradeManager.best_prize(truck.player)
+				give_prize(truck, prize)
+				if _sync != null:
+					_sync.on_prize_given(truck.slot, prize)
+			else:
+				_undecided.append(truck.slot)
+				_owed[truck.slot] += 1
+		if _undecided.is_empty():
+			continue
+		if _sync != null:
+			_sync.on_choice_opened(level, _undecided)
+		if my_slot in _undecided:
+			_open_upgrade(level)
+		return true
+	return false
+
+
+## Un premio de los que se cobran sin elegir, con su nombre arriba de la camioneta.
+func give_prize(truck: Truck, prize: UpgradeOption) -> void:
+	UpgradeManager.apply(prize, truck.player, truck.weapons)
+	effects.say(truck.player.position, UpgradeOption.PRIZES[prize.type][0].to_upper(), UpgradeMenu.GOLD)
 
 
 func _open_upgrade(level: int) -> void:
@@ -594,9 +616,6 @@ func _apply(truck: Truck, option: UpgradeOption) -> void:
 func _continue_if_all_chose() -> void:
 	if not _undecided.is_empty() or not _choosing_upgrade or upgrade_menu.visible:
 		return
-	if _pending_levels.is_empty():
-		_choosing_upgrade = false
-		if _sync != null:
-			_sync.on_resumed()
-	else:
-		_open_next_upgrade()
+	_choosing_upgrade = _open_next_upgrade()
+	if not _choosing_upgrade and _sync != null:
+		_sync.on_resumed()

@@ -113,9 +113,9 @@ const SCRAP_HEAL_AMOUNT := 25.0
 ## Tamaño del item de chatarra en píxeles
 const SCRAP_SIZE := 22
 ## Intervalo mínimo de spawn de chatarra (segundos)
-const SCRAP_SPAWN_INTERVAL_MIN := 14.0
+const SCRAP_SPAWN_INTERVAL_MIN := 12.5
 ## Intervalo máximo de spawn de chatarra (segundos)
-const SCRAP_SPAWN_INTERVAL_MAX := 22.0
+const SCRAP_SPAWN_INTERVAL_MAX := 20.0
 ## Cantidad máxima de items de chatarra en el mapa
 const SCRAP_MAX_ON_MAP := 2
 ## Cantidad inicial de chatarra en el mapa
@@ -213,10 +213,10 @@ const BUFFER_ZOMBIE_SIZE := 32
 const BUFFER_ZOMBIE_DAMAGE := 8.0
 ## Radio del círculo donde hechiza a los demás
 const BUFFER_AURA_RADIUS := 150.0
-## Cuánto más rápido van los hechizados (0.2 = 20 %)
-const BUFFER_SPEED_BONUS := 0.20
-## Cuánto más pegan los hechizados (0.15 = 15 %)
-const BUFFER_DAMAGE_BONUS := 0.15
+## Cuánto más rápido van los hechizados (0.3 = 30 %)
+const BUFFER_SPEED_BONUS := 0.30
+## Cuánto más pegan los hechizados (0.25 = 25 %)
+const BUFFER_DAMAGE_BONUS := 0.25
 ## Cuánto les dura el hechizo al salir del círculo (segundos). Si muere la bruja, se corta en el acto
 const BUFFER_BUFF_DURATION := 4.0
 ## Cuánto más dura en cada oleada desde BUFFER_MIN_WAVE, y hasta cuánto (segundos)
@@ -224,14 +224,24 @@ const BUFFER_DURATION_GROWTH := 0.1
 const BUFFER_DURATION_MAX := 6.0
 ## Cada cuánto hechiza a los que están adentro (segundos)
 const BUFFER_AURA_PULSE_RATE := 0.5
-## Qué parte de la vida máxima les cura por segundo a los que están adentro. Ni a ella misma ni a los jefes
-const BUFFER_HEAL := 0.02
+## Cada cuánto larga su onda, si tiene a alguien adentro del círculo, y cuánto tarda la onda en llegar al borde (segundos)
+const BUFFER_WAVE_TIME := 4.0
+const BUFFER_WAVE_SPREAD := 0.55
+## Qué parte de la vida máxima cura la onda a cada uno que alcanza. Ni a ella misma ni a los jefes
+const BUFFER_HEAL := 0.16
+## A un mini jefe le cura solo esta parte de lo que curaría: tiene mucha vida
+const BUFFER_HEAL_ELITE := 0.35
+## Frenesí: al que alcanza la onda, cuánto le dura (segundos) y cuánto más rápido va, además de lo del hechizo. A los jefes no
+const BUFFER_FRENZY_TIME := 1.2
+const BUFFER_FRENZY_SPEED := 1.4
+## Al morir la bruja, los suyos quedan atontados, a media velocidad, este tiempo (segundos)
+const WITCH_BACKLASH := 2.0
 ## Cuánto crece el hechizo en cada oleada desde BUFFER_MIN_WAVE: velocidad, daño (0.008 = 0,8 puntos) y curación
 const BUFFER_SPEED_GROWTH := 0.008
 const BUFFER_DAMAGE_GROWTH := 0.008
-const BUFFER_HEAL_GROWTH := 0.001
+const BUFFER_HEAL_GROWTH := 0.004
 ## Hasta cuántas veces lo del principio pueden llegar las tres cosas
-const BUFFER_GROWTH_MAX := 2.0
+const BUFFER_GROWTH_MAX := 1.5
 ## Cuánto crece el círculo en cada oleada, y hasta dónde (píxeles)
 const BUFFER_RADIUS_GROWTH := 1.5
 const BUFFER_RADIUS_MAX := 180.0
@@ -247,12 +257,19 @@ const SUMMONER_SIZE := 32
 ## Daño de la invocadora por contacto (muy bajo)
 const SUMMONER_DAMAGE := 8.0
 ## Cada cuánto invoca una tanda (segundos)
-const SUMMONER_TIME := 2.0
+const SUMMONER_TIME := 3.0
+## Cuánto antes de que salgan las crías se abren las tumbas en el piso: si la matan en ese rato, no sale ninguna (segundos)
+const SUMMONER_WARNING := 1.2
+## A qué distancia de la camioneta se abren, y hasta cuánto se alejan de ella (píxeles)
+const SUMMONER_TOMB_GAP := 215.0
+const SUMMONER_TOMB_REACH := 380.0
+## Cuánto tardan en salir de la tierra: mientras tanto no caminan ni lastiman (segundos)
+const SUMMONER_RISE := 0.5
 ## Cuántas crías trae cada tanda
 const SUMMONER_BROOD := 5
 ## Cuántas crías suyas puede haber vivas: con todas, espera a que caiga alguna
 const SUMMONER_MAX_BROOD := 10
-## A cuánta distancia de ella nacen (píxeles)
+## A cuánta distancia del centro del ritual se abre cada tumba (píxeles)
 const SUMMONER_RADIUS := 78.0
 ## Vida y daño de las crías, comparados con los del zombi rápido (0.3 = 30 %)
 const SUMMONER_BROOD_HEALTH := 0.3
@@ -278,6 +295,8 @@ const GREAT_SUMMONER_RADIUS := 100.0
 ## Vida y daño de los que trae, comparados con los normales. El escudo baja más que la vida, y es siempre el de chapa
 const GREAT_SUMMONER_BROOD_HEALTH := 0.5
 const GREAT_SUMMONER_BROOD_DAMAGE := 0.6
+## Mientras ella vive, los suyos llevan una coraza dorada: qué parte de cada golpe les entra (0.4 = 40 %)
+const GREAT_SUMMONER_WARD := 0.4
 
 # ---------- ENEMIGOS - CÓMO PELEAN LAS BRUJAS
 
@@ -295,6 +314,32 @@ const WITCH_COVER_GAP := 90.0
 const WITCH_EDGE := 150.0
 ## Nunca van más rápido que esto, ni hechizadas: menos que el vehículo más lento sin nafta (píxeles/segundo)
 const WITCH_TOP_SPEED := 78.0
+
+# ---------- ENEMIGOS - CAZADOR (dispara de lejos y no deja charcos)
+
+## Velocidad, salud, tamaño y daño por contacto
+const HUNTER_SPEED := 62.0
+const HUNTER_HEALTH := 55.0
+const HUNTER_SIZE := 30
+const HUNTER_DAMAGE := 9.0
+## Desde qué distancia apunta, y entre cuáles se queda (píxeles)
+const HUNTER_RANGE := 430.0
+const HUNTER_NEAR := 240.0
+const HUNTER_FAR := 380.0
+## Cuánto apunta antes de tirar, y cuánto espera entre una ráfaga y otra (segundos)
+const HUNTER_AIM_TIME := 0.85
+const HUNTER_WAIT := 3.2
+## La ráfaga: cuántos tiros, cada cuánto (segundos), cuánto se abren (radianes) y cuánto pega cada uno
+const HUNTER_SHOTS := 3
+const HUNTER_SHOT_GAP := 0.12
+const HUNTER_SPREAD := 0.05
+const HUNTER_SHOT_DAMAGE := 6.0
+## Los tiros: velocidad (píxeles por segundo), tamaño y cuánto viajan (segundos)
+const HUNTER_BULLET_SPEED := 460.0
+const HUNTER_BULLET_SIZE := 6.0
+const HUNTER_BULLET_TIME := 1.5
+## Hasta dónde se ve la línea con la que apunta
+const HUNTER_LINE := 620.0
 
 # ---------- ENEMIGOS - ZOMBIE PORTADOR (BROOD CARRIER)
 
@@ -378,11 +423,35 @@ const WAVE_BASE_ENEMIES := 17
 ## Incremento de enemigos por oleada
 const WAVE_ENEMY_INCREMENT := 10
 ## Máximo de enemigos simultáneos en el mapa
-const MAX_ENEMIES_ON_MAP := 140
+const MAX_ENEMIES_ON_MAP := 160
 ## Intervalo de spawn entre enemigos de una oleada (segundos)
 const ENEMY_SPAWN_INTERVAL := 0.26
+## Lo más que tarda en entrar una oleada entera, por grande que sea (segundos)
+const WAVE_SPAWN_TIME := 28.0
+## A los cuántos segundos viene la oleada siguiente aunque queden zombis. Con un jefe vivo se espera a que caiga
+const WAVE_TIME := 50.0
+## Respiro entre una oleada y la siguiente: no entra ningún zombi nuevo (segundos)
+const WAVE_BREAK := 5.0
+## Desde qué oleada los zombis entran en grupos, todos juntos por el mismo lado
+const PACK_MIN_WAVE := 5
+## Cuántos trae cada grupo, y cuántos más por cada oleada siguiente
+const PACK_SIZE := 7.0
+const PACK_PER_WAVE := 0.8
+## Cuánto se desparraman alrededor del lugar por donde entran (píxeles)
+const PACK_SPREAD := 130.0
+## La horda: desde qué oleada, además de los zombis de siempre, entra una avalancha de zombis flojos. En las de un jefe no viene
+const HORDE_MIN_WAVE := 9
+## Cuántos trae la primera, y cuántos más por cada oleada siguiente
+const HORDE_COUNT := 26.0
+const HORDE_PER_WAVE := 4.0
+## Por cuántos lados entra
+const HORDE_SIDES := 2
+## Su vida y su daño, comparados con los del zombi rápido, y la experiencia de cada uno
+const HORDE_HEALTH := 0.35
+const HORDE_DAMAGE := 0.6
+const XP_HORDE := 4
 ## La oleada siguiente empieza cuando quedan estos zombis o menos (y ningún jefe)
-const NEXT_WAVE_ENEMIES := 4
+const NEXT_WAVE_ENEMIES := 8
 ## Peso del zombie rápido en el sorteo de aparición
 const FAST_ZOMBIE_SPAWN_CHANCE := 50
 ## Peso del zombie lento en el sorteo de aparición
@@ -411,6 +480,9 @@ const SUMMONER_MIN_WAVE := 7
 const BROOD_CARRIER_MIN_WAVE := 6
 ## Oleada mínima para spawn de saltadores
 const LEAPER_MIN_WAVE := 3
+## Oleada mínima y probabilidad de aparición del cazador
+const HUNTER_MIN_WAVE := 6
+const HUNTER_SPAWN_CHANCE := 8
 ## Oleada mínima para spawn de blindados
 const ARMORED_MIN_WAVE := 5
 
@@ -582,6 +654,9 @@ const XP_GREAT_SUMMONER_BROOD := 3
 const XP_BROOD_CARRIER := 40
 ## XP base otorgado por zombie saltador
 const XP_LEAPER_ZOMBIE := 28
+## XP base otorgado por el cazador, y por los mini jefes que no son la versión grande de otro (antes de ELITE_XP)
+const XP_HUNTER := 32
+const XP_SOLO_ELITE := 42
 ## XP base otorgado por zombie blindado
 const XP_ARMORED_ZOMBIE := 42
 ## XP requerido para nivel 1 -> 2
@@ -595,8 +670,9 @@ const XP_LEVEL_SCALING := 1.17
 const UPGRADE_HEALTH_AMOUNT := 30.0
 ## Cantidad de mejora de velocidad
 const UPGRADE_SPEED_AMOUNT := 25.0
-## Qué parte de las dos anteriores da la mejora que suma ambas
-const UPGRADE_BOTH_PART := 0.5
+## Cuántas veces se puede elegir cada una de las dos anteriores en una partida: después no salen más
+const MAX_HEALTH_UPGRADES := 5
+const MAX_SPEED_UPGRADES := 3
 ## Factor de mejora de daño de arma
 const UPGRADE_WEAPON_DAMAGE_FACTOR := 1.35
 ## Factor de mejora de cadencia de arma
@@ -736,6 +812,88 @@ const NAPALM_DURATION := 3.0
 const NAPALM_DAMAGE_FACTOR := 3.0
 ## Francotirador, bala explosiva: radio de la explosión
 const SNIPER_BLAST_RADIUS := 95.0
+
+# ---------- RELIQUIAS (las tarjetas doradas: únicas, y cada jugador se lleva unas pocas)
+
+## Cuántas reliquias puede tener cada jugador en toda la partida
+const MAX_RELICS := 3
+## En qué nivel se elige la primera. Si antes se le terminan las mejoras, sale antes
+const RELIC_FIRST_LEVEL := 24
+## Cuántos niveles después llega cada una de las siguientes
+const RELIC_LEVEL_GAP := 8
+## Qué parte del daño de las reliquias reciben los jefes (0.4 = 40 %): son para la horda
+const RELIC_BOSS_DAMAGE := 0.4
+## Hasta dónde se cuenta que un zombi murió cerca (píxeles)
+const RELIC_DEATH_REACH := 430.0
+## Dron guardián: daño de cada tiro (crece con las oleadas)
+const RELIC_DRONE_DAMAGE := 14.0
+## Dron guardián: cada cuánto dispara (segundos) y hasta dónde llega (píxeles)
+const RELIC_DRONE_DELAY := 0.3
+const RELIC_DRONE_RANGE := 340.0
+## Bolas de demolición: daño de cada golpe (crece con las oleadas)
+const RELIC_BALLS_DAMAGE := 30.0
+## Bolas de demolición: cada cuánto golpean a los que tocan (segundos)
+const RELIC_BALLS_TICK := 0.15
+## Bolas de demolición: a qué distancia giran, qué tan rápido (radianes por segundo) y qué radio tiene cada una (píxeles)
+const RELIC_BALLS_ORBIT := 118.0
+const RELIC_BALLS_TURN := 3.4
+const RELIC_BALLS_RADIUS := 19.0
+## Bolas de demolición: cuánto empujan (píxeles)
+const RELIC_BALLS_PUSH := 22.0
+## Bolas de demolición: qué parte de la velocidad le queda al vehículo (0.9 = 10 % más lento)
+const RELIC_BALLS_SPEED := 0.9
+## Tormenta propia: cada cuántas bajas cercanas se larga, y cuántos rayos caen
+const RELIC_STORM_KILLS := 14
+const RELIC_STORM_BOLTS := 4
+## Tormenta propia: daño (crece con las oleadas) y radio de cada rayo (píxeles)
+const RELIC_STORM_DAMAGE := 80.0
+const RELIC_STORM_RADIUS := 95.0
+## Reacción en cadena: en qué parte de las muertes cercanas explota el zombi (0.25 = una de cada cuatro)
+const RELIC_CHAIN_CHANCE := 0.25
+## Reacción en cadena: daño (crece con las oleadas) y radio de cada explosión (píxeles)
+const RELIC_CHAIN_DAMAGE := 45.0
+const RELIC_CHAIN_RADIUS := 90.0
+## Reacción en cadena: lo menos que pasa entre una explosión y la siguiente (segundos)
+const RELIC_CHAIN_GAP := 0.14
+## Tanque de sangre: cada cuántas bajas cercanas cura, y cuánta vida
+const RELIC_BLOOD_KILLS := 5
+const RELIC_BLOOD_HEAL := 1.0
+## Corazón de hielo: cuánto dura el frío, cada cuánto puede saltar (segundos) y hasta dónde llega (píxeles)
+const RELIC_ICE_TIME := 3.0
+const RELIC_ICE_COOLDOWN := 7.0
+const RELIC_ICE_RADIUS := 300.0
+## Segundo aliento: con qué parte de la vida vuelve, y cuánto tiempo no recibe daño (segundos)
+const RELIC_WIND_HEALTH := 0.5
+const RELIC_WIND_GRACE := 3.0
+## Segundo aliento: daño (crece con las oleadas) y radio de la explosión (píxeles)
+const RELIC_WIND_DAMAGE := 150.0
+const RELIC_WIND_RADIUS := 260.0
+## Todo o nada: cuánto más pegan las armas, y qué parte de la vida máxima queda
+const RELIC_ALL_IN_DAMAGE := 1.5
+const RELIC_ALL_IN_HEALTH := 0.5
+## Refinería: nafta que carga cada orbe de experiencia
+const RELIC_REFINERY_FUEL := 0.4
+## Cable pelado: daño cada vez (crece con las oleadas) y cada cuánto quema (segundos)
+const RELIC_BOND_DAMAGE := 20.0
+const RELIC_BOND_TICK := 0.2
+## Cable pelado: hasta qué distancia del compañero se mantiene, y cuánto mide de ancho a cada lado (píxeles)
+const RELIC_BOND_REACH := 620.0
+const RELIC_BOND_WIDTH := 24.0
+## Buena yunta: vida por segundo para los dos, y desde qué distancia (píxeles)
+const RELIC_CREW_HEAL := 1.5
+const RELIC_CREW_REACH := 340.0
+
+# ---------- PREMIOS DE NIVEL (cuando ya no queda nada por conseguir)
+
+## Arreglo rápido: qué parte de la vida recupera, y con cuánta vida o menos es el que se elige solo
+const PRIZE_REPAIR_PART := 0.35
+const PRIZE_REPAIR_BELOW := 0.65
+## Bidón lleno: cuánta nafta carga, y con qué parte del tanque o menos es el que se elige solo
+const PRIZE_FUEL_AMOUNT := 45.0
+const PRIZE_FUEL_BELOW := 0.4
+## Furia: cuánto más rápido disparan las armas, y cuánto dura (segundos)
+const PRIZE_RAGE_RATE := 1.4
+const PRIZE_RAGE_TIME := 12.0
 
 # ---------- EVOLUCIÓN DE ARMAS
 
@@ -1128,7 +1286,11 @@ const COOP_ENEMIES := 0.6
 ## Cuánto más se endurecen los zombis en cada oleada por cada compañero (0.03 = 3 % más de vida por oleada)
 const COOP_WAVE_HEALTH := 0.02
 ## Tope de zombis a la vez en equipo: la arena es más grande
-const COOP_MAX_ENEMIES := 170
+const COOP_MAX_ENEMIES := 225
+## A qué distancia del borde de la pantalla de alguno aparecen los zombis en equipo: afuera, pero cerca (píxeles)
+const COOP_ARRIVAL_GAP := 70.0
+## Más lejos que esto de todas las camionetas, un zombi que nadie ve vuelve a entrar por un lugar más cercano (píxeles)
+const COOP_RECALL_DISTANCE := 950.0
 ## Vida de más de los jefes por cada compañero (1.0 = con dos camionetas, el doble)
 const COOP_BOSS_HEALTH := 0.8
 ## Desde qué distancia se levanta a un compañero caído
@@ -1147,7 +1309,7 @@ const COOP_CHOICE_TIME := 15.0
 ## Cuánto tarda en salir la primera misión (segundos)
 const MISSION_FIRST_WAIT := 30.0
 ## Descanso entre una misión y la siguiente (segundos)
-const MISSION_WAIT := 20.0
+const MISSION_WAIT := 30.0
 ## Lo que se le puede sumar a esa espera, al azar (segundos)
 const MISSION_WAIT_EXTRA := 25.0
 ## Respiro después de un evento, una misión o un jefe: antes de esto no empieza otra cosa (segundos)
@@ -1222,7 +1384,7 @@ const MISSION_TARGET_SPEED := 1.7
 ## Cuánto tarda en llegar el primer evento (segundos)
 const EVENT_FIRST_WAIT := 50.0
 ## Descanso entre un evento y el siguiente (segundos)
-const EVENT_WAIT := 25.0
+const EVENT_WAIT := 45.0
 ## Lo que se le puede sumar a esa espera, al azar (segundos)
 const EVENT_WAIT_EXTRA := 35.0
 ## Cuánto dura un evento (segundos)
@@ -1286,12 +1448,18 @@ const EVENT_SUPPLIES_GUARDS_NEAR := 150.0
 const EVENT_SUPPLIES_GUARDS_FAR := 300.0
 ## Suministros: lo más cerca de un vehículo que puede aparecer uno (píxeles)
 const EVENT_SUPPLIES_GUARDS_GAP := 220.0
-## Cacería: desde qué oleada puede venir
-const EVENT_HUNT_MIN_WAVE := 5
-## Cacería: cuánta chatarra deja el mini jefe si cae a tiempo
-const EVENT_HUNT_SCRAP := 2
-## Cacería: cuánto más rápido va si nadie lo mató a tiempo
-const EVENT_HUNT_ANGER := 1.2
+## Camiones sin frenos: cada cuánto pasa uno (segundos), y con cuánta anticipación se marca su franja
+const EVENT_RUNAWAY_INTERVAL := 2.6
+const EVENT_RUNAWAY_WARNING := 1.5
+## Camiones sin frenos: a qué velocidad cruzan y qué ancho ocupan (píxeles)
+const EVENT_RUNAWAY_SPEED := 1500.0
+const EVENT_RUNAWAY_WIDTH := 150.0
+## Camiones sin frenos: cuánto le sacan a una camioneta, y a un zombi (crece con las oleadas)
+const EVENT_RUNAWAY_DAMAGE := 26.0
+const EVENT_RUNAWAY_ZOMBIE_DAMAGE := 260.0
+## Zona caliente: cuánto más rápido se dispara adentro, y hasta dónde llega (píxeles)
+const EVENT_HOTSPOT_RATE := 1.6
+const EVENT_HOTSPOT_RADIUS := 230.0
 
 # ---------- MINI JEFES (zombis de los difíciles, más grandes, más fuertes y con más premio)
 
@@ -1345,9 +1513,73 @@ const ELITE_HEX_RANGE := 620.0
 const ELITE_HEX_WARNING := 1.3
 const ELITE_HEX_RADIUS := 110.0
 const ELITE_HEX_DAMAGE := 1.0
+## A la camioneta que agarra la deja engrillada: cuánto dura (segundos) y a qué parte de su velocidad anda. La chapa reactiva la salva
+const ELITE_HEX_TIME := 3.0
+const ELITE_HEX_SPEED := 0.6
 ## El saltador encadena tantos saltos, y entre uno y otro se agazapa este tiempo (segundos)
 const ELITE_LEAPS := 3
 const ELITE_LEAP_CROUCH := 0.4
+## Los que solo existen como mini jefes. Los números de vida, velocidad y golpe son antes de ELITE_HEALTH, ELITE_SPEED y
+## ELITE_DAMAGE. Desde qué oleada viene cada uno, y cuánto miden
+const BUTCHER_MIN_WAVE := 6
+const ELECTRICIAN_MIN_WAVE := 7
+const DIGGER_MIN_WAVE := 9
+const SOLO_SIZE := 36
+## Carnicero: vida, velocidad y golpe
+const BUTCHER_HEALTH := 130.0
+const BUTCHER_SPEED := 58.0
+const BUTCHER_DAMAGE := 16.0
+## Su gancho: desde qué distancia lo tira, cuánto avisa, hasta dónde llega, a qué velocidad, su tamaño y cuántas veces su golpe
+const HOOK_RANGE := 430.0
+const HOOK_WARNING := 0.85
+const HOOK_LENGTH := 480.0
+const HOOK_SPEED := 900.0
+const HOOK_SIZE := 22.0
+const HOOK_DAMAGE := 0.4
+## Si agarra: con cuánta fuerza arrastra (píxeles por segundo), cuánto como mucho (segundos) y a qué distancia la deja
+const HOOK_PULL := 430.0
+const HOOK_PULL_TIME := 1.1
+const HOOK_END_GAP := 95.0
+## Después baja la cuchilla: cuánto avisa, hasta dónde llega y cuántas veces su golpe
+const HOOK_CLEAVE_WARNING := 0.75
+const HOOK_CLEAVE_RADIUS := 130.0
+const HOOK_CLEAVE_DAMAGE := 1.3
+## Electricista: vida, velocidad y golpe
+const ELECTRICIAN_HEALTH := 85.0
+const ELECTRICIAN_SPEED := 62.0
+const ELECTRICIAN_DAMAGE := 12.0
+## Su cerco: desde qué distancia, cuánto avisa y cuánto dura prendido
+const FENCE_RANGE := 480.0
+const FENCE_WARNING := 1.2
+const FENCE_TIME := 5.0
+## De cuánto a cuánto se achica (píxeles; al final aprieta al que se quedó adentro), qué tan rápido gira y cada cuánto cambia el lado apagado (segundos)
+const FENCE_RADIUS := 250.0
+const FENCE_RADIUS_END := 36.0
+const FENCE_SPIN := 0.35
+const FENCE_SWITCH := 1.6
+## Qué tan cerca hay que estar para que agarre, cuántas veces su golpe y cada cuánto vuelve a pegar
+const FENCE_REACH := 20.0
+const FENCE_DAMAGE := 0.7
+const FENCE_GRAZE := 0.7
+## Sepulturero: vida, velocidad y golpe
+const DIGGER_HEALTH := 95.0
+const DIGGER_SPEED := 64.0
+const DIGGER_DAMAGE := 14.0
+## Cuando cava: desde qué distancia, cuánto tarda en hundirse, cuánto corre bajo tierra como mucho y a qué velocidad
+const DIG_RANGE := 560.0
+const DIG_SINK_TIME := 0.6
+const DIG_RUN_TIME := 1.8
+const DIG_SPEED := 390.0
+## Al salir: cuánto avisa, hasta dónde llega y cuántas veces su golpe
+const DIG_RISE_WARNING := 0.85
+const DIG_RADIUS := 105.0
+const DIG_DAMAGE := 1.2
+## Qué parte del daño le llega bajo tierra
+const DIGGER_BURIED_DAMAGE := 0.25
+## Cuántos zombis salen con él, y qué parte de la vida y el golpe de un rápido tienen
+const DIGGER_BROOD := 5
+const DIGGER_BROOD_HEALTH := 0.5
+const DIGGER_BROOD_DAMAGE := 0.5
 
 # ---------- VARIANTES (zombis comunes que cada tanto salen distintos: otro color y otro tamaño)
 

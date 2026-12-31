@@ -87,6 +87,8 @@ var _pilots: Array[Pilot] = []
 ## Los zombis que el conductor tiene en la cabeza al decidir: dónde están, hacia dónde van por segundo, cuánto pegan y su radio.
 var _seen_places := PackedVector2Array()
 var _seen_speeds := PackedVector2Array()
+## El centro de cada ritual con las tumbas abiertas.
+var _seen_tombs := PackedVector2Array()
 var _seen_damage := PackedFloat32Array()
 var _seen_radius := PackedFloat32Array()
 var _seen_gaps := PackedFloat32Array()
@@ -172,6 +174,7 @@ func _play(job: Dictionary) -> Dictionary:
 	for truck in game.trucks:
 		truck.weapons.effects = null
 		truck.gear.effects = null
+		truck.relics.effects = null
 		var pilot := Pilot.new()
 		pilot.truck = truck
 		pilot.random.seed = game_seed * 7919 + truck.slot * 104729
@@ -204,7 +207,7 @@ func _play(job: Dictionary) -> Dictionary:
 	var last_boss := 0
 	var frame := 0
 	while not game.is_over() and time < MAX_TIME:
-		if game.upgrade_menu.visible:
+		if game.is_choosing():
 			_choose_all(game, game_seed)
 			continue
 		if only_event > -2:
@@ -319,12 +322,13 @@ func _first_weapon(game_seed: int, slot: int) -> Weapon.Type:
 
 func _choose_all(game: Game, game_seed: int) -> void:
 	for pilot in _pilots:
-		if pilot.truck.slot != game.my_slot:
+		if pilot.truck.slot != game.my_slot and game._owed[pilot.truck.slot] > 0:
 			var option := _pick(pilot, UpgradeManager.generate_options(pilot.truck.player, pilot.truck.weapons), game_seed)
 			game.choose(pilot.truck.slot, option)
-	var mine := _pick(_pilots[0], game.upgrade_menu._options, game_seed)
-	game.upgrade_menu.hide()
-	game.upgrade_menu.option_chosen.emit(mine)
+	if game.upgrade_menu.visible:
+		var mine := _pick(_pilots[0], game.upgrade_menu._options, game_seed)
+		game.upgrade_menu.hide()
+		game.upgrade_menu.option_chosen.emit(mine)
 
 
 func _pick(pilot: Pilot, options: Array[UpgradeOption], game_seed: int) -> UpgradeOption:
@@ -352,7 +356,7 @@ func _choose(pilot: Pilot, options: Array[UpgradeOption]) -> UpgradeOption:
 	var best_score := -INF
 	for option in options:
 		var score := pilot.random.randf()
-		if option.type == UpgradeOption.Type.NEW_WEAPON or option.type == UpgradeOption.Type.WEAPON_EVOLUTION or option.is_special():
+		if option.type == UpgradeOption.Type.NEW_WEAPON or option.type == UpgradeOption.Type.WEAPON_EVOLUTION or option.is_special() or option.is_relic():
 			score += 4.0
 		elif option.type == UpgradeOption.Type.WEAPON_DAMAGE or option.type == UpgradeOption.Type.WEAPON_FIRE_RATE:
 			score += 2.0 + truck.weapons.get_weapon(option.weapon_type).level * 0.4
@@ -390,6 +394,7 @@ func _look(game: Game, pilot: Pilot) -> void:
 	_seen_radius.clear()
 	_seen_gaps.clear()
 	_seen_soft.clear()
+	_seen_tombs.clear()
 	_bulk.fill(0.0)
 	# Con «contra» también juega versiones viejas, que no lo tienen
 	var player := pilot.truck.player
@@ -397,6 +402,8 @@ func _look(game: Game, pilot: Pilot) -> void:
 	if player.vehicle.type == Vehicle.Type.ARMORED and player.has_method(&"ram_damage"):
 		ram = player.call(&"ram_damage") * game.enemies.health_scale()
 	for enemy in game.enemies.enemies:
+		if enemy.type == Enemy.Type.SUMMONER and enemy.get(&"is_open"):
+			_seen_tombs.append(enemy.get(&"tombs"))
 		var gap := here.distance_squared_to(enemy.position)
 		if gap > HORIZON * HORIZON or not enemy.alive or not view.has_point(enemy.position):
 			continue
@@ -503,23 +510,34 @@ func _dodge_leapers(game: Game, here: Vector2, way: Vector2, speed: float) -> Ve
 	return way
 
 
-## Los escupitajos que van a pasar por ahí y los charcos.
+## Los escupitajos que van a pasar por ahí, los charcos y las tumbas abiertas.
 func _acid_danger(manager: EnemyManager, next: Vector2, ahead: float) -> float:
 	var danger := 0.0
 	for shot in manager._acid_shots:
 		if next.distance_to(shot.position + shot.velocity * ahead) < 60.0:
 			danger += 1.0
+	# Con «contra» también juega versiones viejas, que no los tienen
+	var bullets: Variant = manager.get("_bullets")
+	if bullets != null:
+		for bullet: EnemyBullet in bullets:
+			if next.distance_to(bullet.position + bullet.velocity * ahead) < 45.0:
+				danger += 0.6
 	for puddle in manager._acid_puddles:
 		if puddle.contains_point(next):
 			danger += 0.8
+	for center in _seen_tombs:
+		if next.distance_to(center) < GameConfig.SUMMONER_RADIUS + 60.0:
+			danger += 0.5
 	return danger
 
 
-## Los círculos donde va a caer un rayo.
+## Los círculos donde va a caer un rayo y las franjas de los camiones.
 func _lightning_danger(events: EventManager, next: Vector2) -> float:
 	var danger := 0.0
 	for strike in events._strikes:
 		if int(strike.w) == EventManager.Strike.LIGHTNING and next.distance_to(Vector2(strike.x, strike.y)) < GameConfig.EVENT_STORM_RADIUS + 50.0:
+			danger += 1.0
+		elif EventManager.is_runaway(int(strike.w)) and absf((next - Vector2(strike.x, strike.y)).cross(EventManager.runaway_way(int(strike.w)))) < GameConfig.EVENT_RUNAWAY_WIDTH / 2.0 + 60.0:
 			danger += 1.0
 	return danger
 

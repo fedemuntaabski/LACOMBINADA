@@ -6,9 +6,12 @@ const OPTION_COUNT := 3
 
 ## Las tres tarjetas: la evolución de un arma, si alguna puede; un arma nueva o la especial de una, mientras queden; y
 ## siempre una del vehículo. Lo propio del vehículo es seguro a partir de ciertos niveles, y la especial de un arma que ya
-## subió bastante, también. Si queda lugar se completa con las comunes de las armas. Cuando ya no queda nada por conseguir,
-## las tres son de vida y velocidad.
+## subió bastante, también. Si queda lugar se completa con las comunes de las armas, y si no alcanza, con premios.
+##
+## En algunos niveles, y cuando ya no queda nada de eso, las tres son reliquias.
 static func generate_options(player: Player, weapons: WeaponManager) -> Array[UpgradeOption]:
+	if _is_relic_due(player) or (has_relic_room(player) and not _has_upgrades(player, weapons)):
+		return _relic_options(player)
 	var unique := _unique_weapon_options(weapons)
 	unique.shuffle()
 	for i in unique.size():
@@ -22,11 +25,11 @@ static func generate_options(player: Player, weapons: WeaponManager) -> Array[Up
 	var own := _own_specials(player)
 	var specials := own if _is_own_due(player) else own + _vehicle_specials(player)
 	# Las comunes del vehículo; las que sobran rellenan cuando las armas ya están todas al máximo
-	var spare := _common_vehicle_options()
+	var spare := _common_vehicle_options(player)
 	spare.shuffle()
-	if not specials.is_empty() and (_is_own_due(player) or randf() < GameConfig.VEHICLE_SPECIAL_CHANCE):
+	if not specials.is_empty() and (_is_own_due(player) or randf() < GameConfig.VEHICLE_SPECIAL_CHANCE or spare.is_empty()):
 		options.append(specials.pick_random())
-	else:
+	elif not spare.is_empty():
 		options.append(spare.pop_front())
 	var others := _common_weapon_options(weapons) + unique.slice(1)
 	others.shuffle()
@@ -34,21 +37,78 @@ static func generate_options(player: Player, weapons: WeaponManager) -> Array[Up
 	# Con las armas terminadas, lo que le falte al vehículo aparece seguro
 	if options.size() < OPTION_COUNT and not specials.is_empty() and not options.any(func(option: UpgradeOption) -> bool: return option.is_special() and option.is_vehicle_upgrade()):
 		options.append(specials.pick_random())
-	spare.append(UpgradeOption.new(UpgradeOption.Type.VEHICLE_BOTH, "Puesta a punto", "+%d Salud Máxima y +%d Velocidad" % [
-			GameConfig.UPGRADE_HEALTH_AMOUNT * GameConfig.UPGRADE_BOTH_PART, GameConfig.UPGRADE_SPEED_AMOUNT * GameConfig.UPGRADE_BOTH_PART]))
+	if options.size() < OPTION_COUNT:
+		spare.append_array(_prize_options())
 	while options.size() < OPTION_COUNT:
 		options.append(spare.pop_front())
 	options.shuffle()
 	return options
 
 
-static func _common_vehicle_options() -> Array[UpgradeOption]:
-	return [
-		UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Vida +",
-				"+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT),
-		UpgradeOption.new(UpgradeOption.Type.VEHICLE_SPEED, "Motor Mejorado",
-				"+%d Velocidad" % GameConfig.UPGRADE_SPEED_AMOUNT),
-	]
+## Si ya consiguió todo, reliquias incluidas: subir de nivel no abre las tarjetas y le da un premio en el acto.
+static func is_finished(player: Player, weapons: WeaponManager) -> bool:
+	return not has_relic_room(player) and not _has_upgrades(player, weapons)
+
+
+## Si le queda algo por conseguir. Las comunes del vehículo solas no cuentan: son relleno.
+static func _has_upgrades(player: Player, weapons: WeaponManager) -> bool:
+	return weapons.can_add_weapon() or weapons.weapons.any(func(weapon: Weapon) -> bool: return not weapon.evolved) \
+			or not _own_specials(player).is_empty() or not _vehicle_specials(player).is_empty()
+
+
+static func has_relic_room(player: Player) -> bool:
+	return player.relics.size() < GameConfig.MAX_RELICS
+
+
+## Si por el nivel ya le toca elegir una reliquia más.
+static func _is_relic_due(player: Player) -> bool:
+	return has_relic_room(player) and player.level >= GameConfig.RELIC_FIRST_LEVEL + player.relics.size() * GameConfig.RELIC_LEVEL_GAP
+
+
+static func _relic_options(player: Player) -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
+	for type in UpgradeOption.RELICS:
+		if player.has_relic(type) or (Arena.crew == 1 and type in UpgradeOption.TEAM_RELICS):
+			continue
+		var option := _titled(type, UpgradeOption.RELICS[type])
+		option.note = "LA %d DE %d" % [player.relics.size() + 1, GameConfig.MAX_RELICS]
+		options.append(option)
+	options.shuffle()
+	return options.slice(0, OPTION_COUNT)
+
+
+static func _prize_options() -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
+	for type in UpgradeOption.PRIZES:
+		options.append(_titled(type, UpgradeOption.PRIZES[type]))
+	options.shuffle()
+	return options
+
+
+## El premio que más le sirve ahora mismo. A una camioneta caída no se la arregla: hay que rescatarla.
+static func best_prize(player: Player) -> UpgradeOption:
+	var type := UpgradeOption.Type.PRIZE_RAGE
+	if player.alive and player.health < player.max_health * GameConfig.PRIZE_REPAIR_BELOW:
+		type = UpgradeOption.Type.PRIZE_REPAIR
+	elif player.fuel < player.max_fuel * GameConfig.PRIZE_FUEL_BELOW:
+		type = UpgradeOption.Type.PRIZE_FUEL
+	return _titled(type, UpgradeOption.PRIZES[type])
+
+
+static func _titled(type: UpgradeOption.Type, texts: Array) -> UpgradeOption:
+	return UpgradeOption.new(type, texts[0], texts[1])
+
+
+## Las que todavía no llegaron a su tope.
+static func _common_vehicle_options(player: Player) -> Array[UpgradeOption]:
+	var options: Array[UpgradeOption] = []
+	if player.health_upgrades < GameConfig.MAX_HEALTH_UPGRADES:
+		options.append(UpgradeOption.new(UpgradeOption.Type.VEHICLE_HEALTH, "Vida +", "+%d Salud Máxima" % GameConfig.UPGRADE_HEALTH_AMOUNT))
+		options[-1].note = "LA %d DE %d" % [player.health_upgrades + 1, GameConfig.MAX_HEALTH_UPGRADES]
+	if player.speed_upgrades < GameConfig.MAX_SPEED_UPGRADES:
+		options.append(UpgradeOption.new(UpgradeOption.Type.VEHICLE_SPEED, "Motor Mejorado", "+%d Velocidad" % GameConfig.UPGRADE_SPEED_AMOUNT))
+		options[-1].note = "LA %d DE %d" % [player.speed_upgrades + 1, GameConfig.MAX_SPEED_UPGRADES]
+	return options
 
 
 static func _common_weapon_options(weapons: WeaponManager) -> Array[UpgradeOption]:
@@ -131,17 +191,35 @@ static func _vehicle_specials(player: Player) -> Array[UpgradeOption]:
 static func apply(option: UpgradeOption, player: Player, weapons: WeaponManager) -> bool:
 	match option.type:
 		UpgradeOption.Type.VEHICLE_HEALTH:
+			if player.health_upgrades >= GameConfig.MAX_HEALTH_UPGRADES:
+				return false
+			player.health_upgrades += 1
 			player.upgrade_max_health(GameConfig.UPGRADE_HEALTH_AMOUNT)
 			return true
 		UpgradeOption.Type.VEHICLE_SPEED:
+			if player.speed_upgrades >= GameConfig.MAX_SPEED_UPGRADES:
+				return false
+			player.speed_upgrades += 1
 			player.upgrade_speed(GameConfig.UPGRADE_SPEED_AMOUNT)
 			return true
 		UpgradeOption.Type.NEW_WEAPON:
 			return weapons.add_weapon(option.weapon_type)
-		UpgradeOption.Type.VEHICLE_BOTH:
-			player.upgrade_max_health(GameConfig.UPGRADE_HEALTH_AMOUNT * GameConfig.UPGRADE_BOTH_PART)
-			player.upgrade_speed(GameConfig.UPGRADE_SPEED_AMOUNT * GameConfig.UPGRADE_BOTH_PART)
+		UpgradeOption.Type.PRIZE_REPAIR:
+			player.heal(player.max_health * GameConfig.PRIZE_REPAIR_PART)
 			return true
+		UpgradeOption.Type.PRIZE_FUEL:
+			player.add_fuel(GameConfig.PRIZE_FUEL_AMOUNT)
+			return true
+		UpgradeOption.Type.PRIZE_RAGE:
+			player.rage_time = GameConfig.PRIZE_RAGE_TIME
+			return true
+	if option.is_relic():
+		if not has_relic_room(player) or player.has_relic(option.type):
+			return false
+		player.add_relic(option.type)
+		if option.type == UpgradeOption.Type.RELIC_ALL_IN:
+			weapons.strengthen(GameConfig.RELIC_ALL_IN_DAMAGE)
+		return true
 	if option.is_special() and option.is_vehicle_upgrade():
 		if not has_room(player) or player.has_special(option.type) or (option.is_own() and option.type not in player.vehicle.own):
 			return false

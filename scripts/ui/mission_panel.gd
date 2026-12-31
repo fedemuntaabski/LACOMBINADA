@@ -1,7 +1,7 @@
 class_name MissionPanel
 extends Control
 ## El cartelito de la misión: qué hay que hacer, cuánto falta, el tiempo y el premio. También las flechas que llevan al
-## lugar de la misión y a los suministros.
+## lugar de la misión, a los suministros y a la zona caliente.
 
 const AREA := Rect2(16, 120, 270, 88)
 const BAR := Rect2(28, 160, 246, 14)
@@ -54,7 +54,7 @@ func _process(delta: float) -> void:
 	if state != _state:
 		_state = state
 		queue_redraw()
-	_pointer.visible = player != null and player.alive and ((mission != null and mission.has_place()) or (events != null and (events.has_supplies() or events.has_prey())))
+	_pointer.visible = player != null and player.alive and ((mission != null and mission.has_place()) or (events != null and (events.has_supplies() or events.has_hotspot())))
 	if _pointer.visible:
 		_pointer.queue_redraw()
 
@@ -105,8 +105,8 @@ func _draw_guides() -> void:
 		_draw_guide(mission.place, mission.place_text(), MissionManager.TARGET_COLOR if mission.kind == Mission.Kind.TARGET else GameHUD.AMBER)
 	if events != null and events.has_supplies():
 		_draw_guide(events.place, "SUMINISTROS", SUPPLY_COLOR)
-	elif events != null and events.has_prey():
-		_draw_guide(events.place, "MINI JEFE", GameHUD.RED.lightened(0.25))
+	elif events != null and events.has_hotspot() and events.spot_rate(player.position) == 1.0:
+		_draw_guide(events.place, "ZONA CALIENTE", EventManager.HOTSPOT_COLOR)
 
 
 ## Lleva hasta un lugar del mapa: una flecha que gira alrededor de la camioneta y, si no se ve, otra en el borde con el

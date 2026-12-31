@@ -20,6 +20,10 @@ const JUMP := 260.0
 const MAX_SPEED := 700.0
 ## Un zombi común no camina más rápido que esto respecto de lo suyo: lo que pase de ahí fue un empujón, y no sigue.
 const PUSHED := 1.15
+## Si avanza al menos esta parte de lo que camina hacia la camioneta más cercana, se confía en que va a seguirla.
+const FOLLOWS := 0.5
+## Más cerca que esto ya la está tocando: ahí lo empujan, y no camina derecho.
+const TOUCHING := 10.0
 ## Más lejos que esto a lo ancho o a lo alto, ni el más grande llega a tocar la camioneta.
 const NEAR_ME := 220.0
 ## Lo más rápido que la camioneta propia corre a un reflejo que quedó encimado.
@@ -28,11 +32,14 @@ const PUSH_SPEED := 900.0
 var _enemies: Array[Enemy] = []
 var _points := PackedVector2Array()
 var _speeds := PackedVector2Array()
-## La hora de la última foto en la que vino cada número, y los que vinieron en la que se está leyendo.
+## La hora de la última foto en la que vino cada número, y los que siguen vivos según la que se está leyendo.
 var _when := PackedInt32Array()
 var _ids := PackedByteArray()
-## Cuáles de los que se están leyendo traen algo más que el lugar.
-var _full := PackedByteArray()
+var _is_alive := PackedByteArray()
+## A los que van caminando a la camioneta más cercana se los hace doblar con ella, en vez de seguir derecho.
+var _follows := PackedByteArray()
+## Dónde está cada camioneta en pie.
+var _prey := PackedVector2Array()
 var _time := -1
 ## Segundos desde la última foto.
 var _age := 0.0
@@ -51,10 +58,13 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_points.resize(HostSync.MAX_ID + 1)
 	_speeds.resize(HostSync.MAX_ID + 1)
 	_when.resize(HostSync.MAX_ID + 1)
+	_is_alive.resize(HostSync.MAX_ID + 1)
+	_follows.resize(HostSync.MAX_ID + 1)
 	_truck_points.resize(CoopSession.MAX_CREW)
 	for truck in game.trucks:
 		_truck_points[truck.slot] = truck.player.position
 		truck.gear.mirrored = true
+		truck.relics.mirrored = true
 	game.waiting = true
 	game.loot.mirrored = true
 	game.missions.mirrored = true
@@ -96,15 +106,43 @@ func step(delta: float) -> void:
 			var speed := truck.player.current_speed()
 			truck.player.follow(delta, _truck_points[truck.slot] + truck.direction * speed * truck_guess, truck.direction, truck_blend)
 	var me := game.player.position
+	_find_prey()
 	for enemy in game.enemies.enemies:
 		var id := enemy.net_id
 		# Los que no vinieron en la última foto llevan más tiempo caminando
 		var late := (_time - _when[id] & 0xffff) / 1000.0
+		var ahead := minf(guess + late, MAX_GUESS)
+		var point := _points[id]
+		if _follows[id] == 1 and Enemy.view.has_point(point):
+			var prey := _closest_prey(point)
+			ahead = minf(ahead * enemy.speed * game.enemies.pace, maxf(0.0, point.distance_to(prey) - TOUCHING))
+			point += enemy.heading(point, prey) * ahead
+		else:
+			point += _speeds[id] * ahead
 		# Con el ritmo que les marca el evento, igual que en el anfitrión: si no, los ataques se desfasan
-		enemy.follow(delta * game.enemies.pace, enemy.clamped_to_world(_points[id] + _speeds[id] * minf(guess + late, MAX_GUESS)), blend)
+		enemy.follow(delta * game.enemies.pace, enemy.clamped_to_world(point), blend)
 		if absf(enemy.position.x - me.x) < NEAR_ME and absf(enemy.position.y - me.y) < NEAR_ME:
 			_keep_out(enemy, delta)
 	game.enemies.step_mirror(delta)
+
+
+func _find_prey() -> void:
+	_prey.clear()
+	for truck in game.trucks:
+		if truck.player.alive:
+			_prey.append(truck.player.position)
+
+
+## La camioneta en pie más cercana, como en el anfitrión.
+func _closest_prey(from: Vector2) -> Vector2:
+	var best := from
+	var best_gap := INF
+	for prey in _prey:
+		var gap := from.distance_squared_to(prey)
+		if gap < best_gap:
+			best_gap = gap
+			best = prey
+	return best
 
 
 ## Que ninguno quede encimado con la camioneta propia, que va un poco más adelante que en la del anfitrión. Sale por el
@@ -189,12 +227,24 @@ func _read_event(packet: Packet) -> void:
 				# Lo que tardó en llegar ya pasó
 				game.enemies.boss.begin_special(center, angle, session.link.delay(CoopSession.HOST))
 		Event.CHOOSE:
-			game.open_choice(packet.read_short())
+			var level := packet.read_short()
+			game.open_choice(level, packet.read_byte() & 1 << session.slot != 0)
 		Event.PICKED:
 			var slot := packet.read_byte()
 			var option := read_option(packet)
 			if option != null and slot != session.slot:
 				game.choose(slot, option)
+		Event.PRIZE:
+			var truck := game.truck_at(packet.read_byte())
+			var type := packet.read_byte()
+			if truck != null and type in UpgradeOption.PRIZES:
+				game.give_prize(truck, UpgradeOption.new(type as UpgradeOption.Type, "", ""))
+		Event.RELIC:
+			var truck := game.truck_at(packet.read_byte())
+			var type := packet.read_byte()
+			var center := packet.read_point()
+			if truck != null and type in UpgradeOption.RELICS and not packet.broken:
+				truck.relics.show_fired(type as UpgradeOption.Type, center)
 		Event.RESUME:
 			game.resume_from_host()
 		Event.LEFT:
@@ -213,6 +263,17 @@ func _read_event(packet: Packet) -> void:
 			var witch := _enemies[packet.read_byte()]
 			if witch is SummonerZombie:
 				witch.start_over()
+			elif witch is BufferZombie:
+				witch.release_wave(session.link.delay(CoopSession.HOST))
+		Event.TOMBS_OPENED:
+			var witch := _enemies[packet.read_byte()]
+			var center := packet.read_point()
+			if witch is SummonerZombie and not packet.broken:
+				witch.open_tombs(center, session.link.delay(CoopSession.HOST))
+		Event.CURSED:
+			var truck := game.truck_at(packet.read_byte())
+			if truck != null and not packet.broken:
+				truck.player.curse_left = GameConfig.ELITE_HEX_TIME - session.link.delay(CoopSession.HOST)
 		Event.ELITE_WARNED:
 			var elite := _enemies[packet.read_byte()]
 			var target := packet.read_point()
@@ -241,8 +302,6 @@ func _read_event(packet: Packet) -> void:
 			var delay := packet.read_short() / 1000.0 - session.link.delay(CoopSession.HOST)
 			if not packet.broken:
 				game.events.warn(kind, place, delay)
-		Event.HUNT_ENDED:
-			game.events.mirror_hunt_end(packet.read_byte() == 1)
 		_:
 			packet.broken = true
 
@@ -260,22 +319,36 @@ func _read_snapshot(packet: Packet) -> void:
 	_time = time
 	_age = _lateness(_lags, 0, time, _play_clock)
 	var header := packet.read_byte()
-	var group := header & 7
 	if header & WITH_BOARD:
 		_read_board(packet)
 	for i in mini(header >> 4, CoopSession.MAX_CREW):
 		_read_truck(packet)
-	if group >= GROUPS:
-		return
-	for i in packet.read_byte():
-		var gone := packet.read_byte()
-		if _enemies[gone] != null:
-			_remove(gone)
+	if header & TRUCKS_ONLY == 0 and not packet.broken:
+		_read_alive(packet)
+		_read_enemies(packet)
+
+
+## Los que siguen vivos: los demás desaparecen.
+func _read_alive(packet: Packet) -> void:
 	_ids.clear()
-	for i in packet.read_byte():
-		_ids.append(packet.read_byte())
-	_read_enemies(packet)
-	_read_group(packet, group)
+	_is_alive.fill(0)
+	var count := packet.read_byte()
+	if count > MAX_LISTED:
+		for i in ALIVE_MASK_BYTES:
+			var mask := packet.read_byte()
+			for bit in 8:
+				if mask & 1 << bit:
+					_ids.append(i * 8 + bit)
+	else:
+		for i in count:
+			_ids.append(packet.read_byte())
+	if packet.broken:
+		return
+	for id in _ids:
+		_is_alive[id] = 1
+	for id in range(1, _enemies.size()):
+		if _enemies[id] != null and _is_alive[id] == 0:
+			_remove(id)
 
 
 func _read_board(packet: Packet) -> void:
@@ -301,35 +374,23 @@ func _read_board(packet: Packet) -> void:
 		game.missions.mirror_progress(progress, time_left, place)
 
 
-## El grupo viene completo: el que falta es porque se murió.
-func _read_group(packet: Packet, group: int) -> void:
-	_ids.clear()
-	var count := packet.read_byte()
-	if count > MAX_LISTED:
-		for i in GROUP_MASK_BYTES:
-			var mask := packet.read_byte()
-			for bit in 8:
-				var id := (i * 8 + bit) * GROUPS + group
-				if mask & 1 << bit and id <= HostSync.MAX_ID:
-					_ids.append(id)
-	else:
-		for i in count:
-			_ids.append(packet.read_byte())
-	_read_enemies(packet)
-	if packet.broken:
-		return
-	for id in range(group, _enemies.size(), GROUPS):
-		if _enemies[id] != null and _when[id] != _time:
-			_remove(id)
-
-
-## Los de `_ids`, después de un sí o no por cada uno que dice cuáles traen algo más que el lugar.
+## De cada vivo, si vino en esta foto. En la pantalla el lugar se mide desde la esquina de lo que se ve.
 func _read_enemies(packet: Packet) -> void:
-	_full.clear()
-	for i in (_ids.size() + 7) / 8:
-		_full.append(packet.read_byte())
-	for i in _ids.size():
-		_read_enemy(packet, _ids[i], _full[i / 8] & 1 << i % 8 != 0)
+	var corner := screen_corner(_truck_points[session.slot])
+	for id in _ids:
+		if packet.read_bits(1) == 0:
+			continue
+		var is_full := packet.read_bits(1) == 1
+		var point: Vector2
+		if packet.read_bits(1) == 1:
+			var place := packet.read_bits(SCREEN_BITS * 2)
+			point = corner + Vector2(place & 1023, place >> SCREEN_BITS) / SCREEN_STEPS * SCREEN_SIZE
+		else:
+			var place := packet.read_bits(24)
+			point = Vector2(place & 4095, place >> 12) / Packet.POINT_STEPS * Arena.size
+		_read_enemy(packet, id, point, is_full)
+		if packet.broken:
+			return
 
 
 func _read_truck(packet: Packet) -> void:
@@ -372,35 +433,33 @@ func _read_truck(packet: Packet) -> void:
 		player.position = point
 
 
-## Si no viene completo, está sano, sin efectos y es del mismo tipo que antes.
-func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
+## Si no trae nada más que el lugar, está sano, sin efectos y es del mismo tipo que antes.
+func _read_enemy(packet: Packet, id: int, point: Vector2, is_full: bool) -> void:
 	var known := _enemies[id]
-	var header := packet.read_byte() if is_full else _known_header(known)
-	var point := packet.read_point()
-	var ratio := packet.read_ratio() if header & Flag.WOUNDED else 1.0
-	var code := mini(header & 15, Enemy.FIRST_ELITE_CODE + Enemy.ELITES.size() - 1)
-	var is_elite := code >= Enemy.FIRST_ELITE_CODE
-	var type := Enemy.ELITES[code - Enemy.FIRST_ELITE_CODE] if is_elite else code as Enemy.Type
-	var is_variant := header & Flag.VARIANT != 0 and not is_elite and type in Enemy.VARIANTS
-	if type == Enemy.Type.BUFFER and header & Flag.VARIANT:
-		type = Enemy.Type.SUMMONER
-		is_variant = is_elite
-		is_elite = false
-	elif type == Enemy.Type.BOSS_BRUISER and header & Flag.VARIANT:
-		type = Enemy.Type.BOSS_NIGHT_GUARD
+	var flags := packet.read_bits(FLAG_BITS) if is_full else 0
+	var look := packet.read_bits(LOOK_BITS) if flags & Flag.TOLD else _known_look(known)
+	var ratio := packet.read_bits(8) / 255.0 if flags & Flag.WOUNDED else 1.0
 	# Del que todavía no se sabe de qué tipo es, se espera a que lo digan
-	if packet.broken or id == 0 or (known == null and not is_full):
+	if packet.broken or id == 0 or look < 0 or look & TYPE_MASK >= Enemy.Type.size():
 		return
+	var type := (look & TYPE_MASK) as Enemy.Type
+	var is_elite := look & Look.ELITE != 0 and type in Enemy.ELITES
+	var is_variant := look & Look.VARIANT != 0 and not is_elite and (type in Enemy.VARIANTS or type == Enemy.Type.SUMMONER)
+	var is_summoned := look & Look.SUMMONED != 0
 	var enemy := known
-	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite or enemy.is_variant != is_variant):
+	if enemy != null and (enemy.type != type or enemy.is_elite != is_elite or enemy.is_variant != is_variant or enemy.is_summoned != is_summoned):
 		_remove(id)
 		enemy = null
 	if enemy == null:
 		enemy = _create(id, type, is_elite, is_variant, point)
+		if is_summoned:
+			SummonerZombie.bring_out(enemy)
 	var elapsed := (_time - _when[id] & 0xffff) / 1000.0
 	if elapsed > 0.0 and elapsed < 1.0:
 		var top := MAX_SPEED if enemy.is_boss or enemy.airborne or enemy.rushing else enemy.speed * game.enemies.pace * PUSHED
 		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(top)
+		if enemy.is_walker:
+			_follows[id] = int(_speeds[id].dot(enemy.heading(point, _closest_prey(point))) > enemy.speed * game.enemies.pace * FOLLOWS)
 	_points[id] = point
 	_when[id] = _time
 	if enemy.position.distance_to(point) > JUMP:
@@ -408,24 +467,25 @@ func _read_enemy(packet: Packet, id: int, is_full: bool) -> void:
 	if enemy.health != ratio * enemy.max_health:
 		enemy.health = ratio * enemy.max_health
 		enemy.queue_redraw()
-	if header & Flag.CHILLED:
+	if flags & Flag.CHILLED:
 		enemy.chill(EFFECT_TIME)
-	if header & Flag.BURNING:
+	if flags & Flag.BURNING:
 		enemy.ignite(0.0, EFFECT_TIME)
-	if header & Flag.DYING and enemy.alive:
+	if flags & Flag.DYING and enemy.alive:
 		if enemy is BroodCarrier or enemy is InfectorBoss:
 			enemy.mirror_death()
 	if enemy is Boss and not enemy.enraged and ratio <= GameConfig.BOSS_FURY_HEALTH:
 		enemy.mirror_fury()
-	if enemy is Boss or enemy is ArmoredZombie:
+	if flags & Flag.TOLD and (enemy is Boss or enemy is ArmoredZombie):
+		packet.align()
 		enemy.read_state(packet)
 
 
-## Lo que se sabe del que solo mandó dónde está.
-func _known_header(known: Enemy) -> int:
+## Lo que ya se sabe de cómo es, o -1 si todavía no llegó.
+static func _known_look(known: Enemy) -> int:
 	if known == null:
-		return 0
-	return known.type_code() | (Flag.VARIANT if known.has_variant_flag() else 0)
+		return -1
+	return known.type | (Look.ELITE if known.is_elite else 0) | (Look.VARIANT if known.is_variant else 0) | (Look.SUMMONED if known.is_summoned else 0)
 
 
 func _create(id: int, type: Enemy.Type, is_elite: bool, is_variant: bool, point: Vector2) -> Enemy:
@@ -441,6 +501,7 @@ func _create(id: int, type: Enemy.Type, is_elite: bool, is_variant: bool, point:
 	_points[id] = point
 	_when[id] = _time
 	_speeds[id] = Vector2.ZERO
+	_follows[id] = 0
 	game.enemies.add_enemy(enemy)
 	if enemy is Boss:
 		game.enemies.boss = enemy

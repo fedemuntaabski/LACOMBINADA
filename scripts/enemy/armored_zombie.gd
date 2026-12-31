@@ -165,7 +165,7 @@ func _wear_shield(amount: float) -> void:
 	# En un invitado cuánto le queda lo dice el anfitrión
 	if mirrored:
 		return
-	shield -= amount * weakness
+	shield -= amount * weakness * endurance
 	if shield <= 0.0:
 		_break_shield()
 
@@ -259,6 +259,8 @@ func _draw() -> void:
 		return
 	if is_elite:
 		_draw_glow()
+	if is_buffed():
+		_draw_spell()
 	figure.draw_shadow(self)
 	_draw_shield(false)
 	figure.draw(self, _direction, _frame, Vector2.ZERO, tint)

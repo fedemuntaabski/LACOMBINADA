@@ -12,19 +12,16 @@ signal special_started(center: Vector2, angle: float, kind: int)
 signal leapt(enemy: Enemy, target: Vector2)
 ## Cayó la oleada final.
 signal won
-## Se ve una bruja por primera vez en la partida.
-signal witch_seen
-## Lo mismo con la invocadora.
-signal summoner_seen
-## Y con la mayor.
-signal great_summoner_seen
-## La invocadora trajo una tanda.
+## La invocadora trajo una tanda, o la bruja largó su onda.
 signal summoned(enemy: Enemy)
-## Llegó un mini jefe, y marcó su ataque en el piso.
-signal elite_arrived(enemy: Enemy)
+## La invocadora abrió las tumbas de la próxima tanda.
+signal tombs_opened(enemy: Enemy, center: Vector2)
+## Un mini jefe marcó su ataque en el piso.
 signal elite_warned(enemy: Enemy, target: Vector2)
 ## `is_heavy`: de los que aguantan mucho, jefes incluidos.
 signal enemy_killed(type: int, is_heavy: bool)
+## Dónde murió uno, crías incluidas. Lo miran las reliquias.
+signal fell(center: Vector2)
 
 ## Los que cuentan como pesados para las misiones.
 const HEAVY: Array[Enemy.Type] = [Enemy.Type.SLOW, Enemy.Type.BROOD_CARRIER, Enemy.Type.ARMORED]
@@ -33,9 +30,12 @@ const RAM_PUSH := 70.0
 ## Lo que falta para que un punto entre en la pantalla.
 const HIDDEN := 40.0
 ## Desde qué oleada puede venir el mini jefe de cada tipo, en el orden de Enemy.ELITES.
-const ELITE_WAVES: Array[int] = [GameConfig.ARMORED_MIN_WAVE, GameConfig.BUFFER_MIN_WAVE, GameConfig.BROOD_CARRIER_MIN_WAVE, GameConfig.LEAPER_MIN_WAVE]
+const ELITE_WAVES: Array[int] = [GameConfig.ARMORED_MIN_WAVE, GameConfig.BUFFER_MIN_WAVE, GameConfig.BROOD_CARRIER_MIN_WAVE, GameConfig.LEAPER_MIN_WAVE,
+		GameConfig.BUTCHER_MIN_WAVE, GameConfig.ELECTRICIAN_MIN_WAVE, GameConfig.DIGGER_MIN_WAVE]
 ## Cada cuánto larga chispas un mini jefe (segundos).
 const EMBER_TIME := 0.06
+## Cuántos zombis por cuadro se fija si quedaron lejos de todos.
+const RECALLS := 2
 ## En lugar del número de escupitajo, cuando el charco no lo dejó ninguno.
 const NO_SHOT := 255
 
@@ -61,27 +61,40 @@ var max_enemies := GameConfig.MAX_ENEMIES_ON_MAP
 ## Lo que cambian la noche y los eventos: qué tan rápido se mueve y ataca la horda, y cuánta experiencia deja.
 var pace := 1.0
 var bounty := 1.0
+## En la computadora de un invitado no decide nada.
+var is_mirror := false
 ## El jefe vivo de esta oleada, o null.
 var boss: Boss
 
 var _random := RandomNumberGenerator.new()
 var _remaining_in_wave := 0
 var _elites_left := 0
+## Cuál fue el último mini jefe: el siguiente es otro.
+var _last_elite := -1
 ## En la oleada final, cuánto falta para que llegue el Sereno.
 var _final_timer := GameConfig.FINAL_ARRIVAL
 var _is_won := false
 var _ember_timer := 0.0
 var _spawn_timer := 0.0
 var _wave_in_progress := false
+## Cuánto va de esta oleada, cada cuánto entra un zombi, y lo que falta del respiro antes de la siguiente.
+var _wave_time := 0.0
+var _spawn_gap := 0.0
+var _break_left := 0.0
+## Los que faltan del grupo que está entrando y por dónde entra, y los de la horda.
+var _pack_left := 0
+var _pack_place := Vector2.ZERO
+var _horde_left := 0
+var _horde_places: Array[Vector2] = []
+## A cuál le toca que se fijen si quedó lejos.
+var _recall_index := 0
 var _boss_spawned := false
 ## Los que nacen durante el recorrido se suman al terminarlo.
 var _pending: Array[Enemy] = []
 var _acid_shots: Array[AcidShot] = []
 var _acid_puddles: Array[AcidPuddle] = []
+var _bullets: Array[EnemyBullet] = []
 var _had_ground := false
-var _met_witch := false
-var _met_summoner := false
-var _met_great_summoner := false
 var _target := Vector2.ZERO
 ## Dónde están las camionetas en pie, cuando juegan varias.
 var _prey := PackedVector2Array()
@@ -102,8 +115,9 @@ func _exit_tree() -> void:
 func step(delta: float, player_position: Vector2) -> void:
 	_target = player_position
 	_update_wave(delta)
+	_recall_far()
 	_show_embers(delta)
-	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty()
+	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty() or not _bullets.is_empty()
 	var steps := delta * pace
 	_prey.clear()
 	if players.size() > 1:
@@ -132,6 +146,7 @@ func step(delta: float, player_position: Vector2) -> void:
 		add_enemy(enemy)
 	_pending.clear()
 	_update_acid(delta)
+	_update_bullets(delta)
 	_check_player_contact()
 	_remove_dead()
 	# Acá solo se dibuja lo que va en el piso; un cuadro de más borra lo último
@@ -142,8 +157,9 @@ func step(delta: float, player_position: Vector2) -> void:
 
 ## Lo mismo en la computadora de un invitado: el anfitrión decide y acá solo se ve.
 func step_mirror(delta: float) -> void:
+	is_mirror = true
 	_show_embers(delta)
-	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty()
+	var has_ground := not _acid_shots.is_empty() or not _acid_puddles.is_empty() or not _bullets.is_empty()
 	for enemy in enemies:
 		if enemy.timers_running:
 			enemy.update_buff(delta)
@@ -153,6 +169,7 @@ func step_mirror(delta: float) -> void:
 	for puddle in _acid_puddles:
 		puddle.step(delta)
 	_remove_dry_puddles()
+	_update_bullets(delta)
 	if has_ground or _had_ground:
 		queue_redraw()
 	_had_ground = has_ground
@@ -198,7 +215,7 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.acid_spat.connect(func(shot: AcidShot) -> void:
 			_acid_shots.append(shot)
 			acid_spat.emit(enemy, shot))
-	elif enemy is BroodCarrier:
+	elif enemy is BroodCarrier or enemy is SoloElite:
 		enemy.burst.connect(_on_brood_burst)
 	elif enemy is LeaperZombie:
 		enemy.leapt.connect(leapt.emit)
@@ -210,9 +227,11 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.players = players
 	elif enemy is Witch:
 		enemy.allies = enemies
-		enemy.seen.connect(_on_witch_seen.bind(enemy.type, enemy.is_variant))
 		if enemy is SummonerZombie:
 			enemy.brood_called.connect(_on_brood_called)
+			enemy.tombs_opened.connect(tombs_opened.emit)
+		elif enemy is BufferZombie:
+			enemy.wave_cast.connect(summoned.emit)
 	elif enemy is Boss:
 		enemy.help_called.connect(_on_help_called)
 		enemy.blast_set.connect(blast_set.emit)
@@ -230,27 +249,13 @@ func add_enemy(enemy: Enemy) -> void:
 	if enemy.attack != null:
 		enemy.attack.warned.connect(elite_warned.emit)
 		enemy.attack.acid_fell.connect(spill_acid)
-		if not enemy.mirrored:
-			enemy.attack.players = players
+		enemy.attack.players = players
+		if enemy.attack is AimAttack:
+			enemy.attack.shot_fired.connect(_on_shot_fired)
 	enemies.append(enemy)
 	add_child(enemy)
 	if enemy.is_elite:
 		elites.append(enemy)
-		elite_arrived.emit(enemy)
-
-
-func _on_witch_seen(type: Enemy.Type, is_great: bool) -> void:
-	if is_great:
-		if not _met_great_summoner:
-			_met_great_summoner = true
-			great_summoner_seen.emit()
-	elif type == Enemy.Type.SUMMONER:
-		if not _met_summoner:
-			_met_summoner = true
-			summoner_seen.emit()
-	elif not _met_witch:
-		_met_witch = true
-		witch_seen.emit()
 
 
 func clear_all() -> void:
@@ -271,6 +276,8 @@ func random_type(wave: int) -> Enemy.Type:
 	}
 	if wave >= GameConfig.SPITTER_MIN_WAVE:
 		weights[Enemy.Type.SPITTER] = GameConfig.SPITTER_ZOMBIE_SPAWN_CHANCE
+	if wave >= GameConfig.HUNTER_MIN_WAVE:
+		weights[Enemy.Type.HUNTER] = GameConfig.HUNTER_SPAWN_CHANCE
 	if wave >= GameConfig.LEAPER_MIN_WAVE:
 		weights[Enemy.Type.LEAPER] = GameConfig.LEAPER_ZOMBIE_SPAWN_CHANCE
 	if wave >= GameConfig.BUFFER_MIN_WAVE:
@@ -341,19 +348,90 @@ func _update_wave(delta: float) -> void:
 		return
 	if not _wave_in_progress:
 		_start_next_wave()
-	elif current_wave == GameConfig.FINAL_WAVE:
+		return
+	if current_wave == GameConfig.FINAL_WAVE:
 		_step_final(delta)
-	elif _remaining_in_wave > 0:
-		if is_wave_paused:
+		return
+	if is_wave_paused:
+		return
+	if _break_left > 0.0:
+		_break_left -= delta
+		if _break_left <= 0.0:
+			_start_next_wave()
+		return
+	_wave_time += delta
+	_step_spawns(delta)
+	if boss == null and (_wave_time >= GameConfig.WAVE_TIME or (_remaining_in_wave <= 0 and _horde_left <= 0 and _is_almost_clear())):
+		_remaining_in_wave = 0
+		_horde_left = 0
+		_break_left = GameConfig.WAVE_BREAK
+
+
+## Los que entran en este cuadro. De a uno, aunque vengan en grupo: crear veinte juntos da un tirón.
+func _step_spawns(delta: float) -> void:
+	if _horde_left > 0 and _wave_time >= GameConfig.WAVE_SPAWN_TIME / 2.0:
+		_spawn_horde()
+	if _remaining_in_wave <= 0:
+		return
+	_spawn_timer += delta
+	if _pack_left <= 0:
+		var pack := mini(pack_size(current_wave), _remaining_in_wave)
+		if _spawn_timer < _spawn_gap * pack:
 			return
-		_spawn_timer += delta
-		if _spawn_timer >= GameConfig.ENEMY_SPAWN_INTERVAL / crowd:
-			_spawn_timer = 0.0
-			if enemies.size() < max_enemies:
-				_spawn_next()
-				_remaining_in_wave -= 1
-	elif boss == null and _is_almost_clear():
-		_start_next_wave()
+		_spawn_timer = 0.0
+		_pack_left = pack
+		_pack_place = _random_edge_point()
+	# El jefe entra aunque el mapa esté lleno
+	if enemies.size() < max_enemies or not _boss_spawned and Boss.type_for_wave(current_wave) >= 0:
+		_spawn_next()
+		_remaining_in_wave -= 1
+		_pack_left -= 1
+
+
+## Cuántos entran juntos en esa oleada.
+static func pack_size(wave: int) -> int:
+	return 1 if wave < GameConfig.PACK_MIN_WAVE else int(GameConfig.PACK_SIZE + GameConfig.PACK_PER_WAVE * (wave - GameConfig.PACK_MIN_WAVE))
+
+
+## Cuántos trae la horda de esa oleada, para uno solo.
+static func horde_size(wave: int) -> int:
+	if wave < GameConfig.HORDE_MIN_WAVE or Boss.type_for_wave(wave) >= 0 or wave >= GameConfig.FINAL_WAVE:
+		return 0
+	return int(GameConfig.HORDE_COUNT + GameConfig.HORDE_PER_WAVE * (wave - GameConfig.HORDE_MIN_WAVE))
+
+
+## Uno por cada lado: entran corriendo todos seguidos y caen de un par de tiros.
+func _spawn_horde() -> void:
+	if _horde_places.is_empty():
+		for i in GameConfig.HORDE_SIDES:
+			_horde_places.append(_random_edge_point())
+	for place in _horde_places:
+		if _horde_left <= 0 or enemies.size() >= max_enemies:
+			return
+		var enemy := create(Enemy.Type.FAST, _around(place), Vector3(GameConfig.HORDE_HEALTH, 1.0, GameConfig.HORDE_DAMAGE))
+		enemy.xp = GameConfig.XP_HORDE
+		add_enemy(enemy)
+		_horde_left -= 1
+
+
+## Un lugar cerca de `place` que tampoco se vea.
+func _around(place: Vector2) -> Vector2:
+	var spread := GameConfig.PACK_SPREAD
+	var point := (place + Vector2(_random.randf_range(-spread, spread), _random.randf_range(-spread, spread))).clamp(Vector2.ZERO, Arena.size)
+	return place if _is_seen(point) else point
+
+
+## En equipo el mapa es grande: el que quedó lejos de todos y nadie ve vuelve a entrar más cerca.
+func _recall_far() -> void:
+	if _prey.size() < 1 or enemies.is_empty():
+		return
+	for i in RECALLS:
+		_recall_index = (_recall_index + 1) % enemies.size()
+		var enemy := enemies[_recall_index]
+		if enemy.is_boss or enemy.airborne or not enemy.alive or enemy.errand != Vector2.INF:
+			continue
+		if _gap(enemy.position) > GameConfig.COOP_RECALL_DISTANCE ** 2 and not _is_seen(enemy.position):
+			enemy.position = enemy.clamped_to_world(_random_edge_point())
 
 
 ## La oleada final es la pelea contra el Sereno: cuando cae, se gana. Lo acompañan pocos zombis, y solo de los más simples,
@@ -363,6 +441,7 @@ func _step_final(delta: float) -> void:
 	if not _boss_spawned:
 		if _final_timer <= 0.0:
 			_boss_spawned = true
+			_fall_before_final()
 			boss = NightGuard.create_final(_final_place(), toughness, _crew_level())
 			add_enemy(boss)
 		return
@@ -375,6 +454,14 @@ func _step_final(delta: float) -> void:
 		_spawn_timer = 0.0
 		if enemies.size() < GameConfig.FINAL_ENEMIES * crowd:
 			add_enemy(create(random_type(1), _random_edge_point()))
+
+
+## Los que quedaban de la oleada anterior caen cuando llega el Sereno: la pelea es con él. Dejan su experiencia, pero ni
+## explotan ni largan crías.
+func _fall_before_final() -> void:
+	for enemy in enemies:
+		enemy.health = 0.0
+		enemy.alive = false
 
 
 ## Aparece adentro del mapa y a la vista, del lado donde hay más lugar.
@@ -404,6 +491,13 @@ func _start_next_wave() -> void:
 	boss = null
 	_remaining_in_wave = roundi((GameConfig.WAVE_BASE_ENEMIES + (current_wave - 1) * GameConfig.WAVE_ENEMY_INCREMENT) * crowd)
 	_elites_left = elite_count(current_wave)
+	_wave_time = 0.0
+	_break_left = 0.0
+	_spawn_timer = 0.0
+	_pack_left = 0
+	_spawn_gap = minf(GameConfig.ENEMY_SPAWN_INTERVAL / crowd, GameConfig.WAVE_SPAWN_TIME / _remaining_in_wave)
+	_horde_left = roundi(horde_size(current_wave) * crowd)
+	_horde_places.clear()
 
 
 ## Cuántos mini jefes trae esa oleada.
@@ -414,7 +508,7 @@ static func elite_count(wave: int) -> int:
 
 
 func _spawn_next() -> void:
-	var corner := _random_edge_point()
+	var corner := _pack_place if pack_size(current_wave) == 1 else _around(_pack_place)
 	if not _boss_spawned and Boss.type_for_wave(current_wave) >= 0:
 		_boss_spawned = true
 		boss = Boss.create(current_wave, corner, toughness, _crew_level())
@@ -435,8 +529,9 @@ func _spawn_next() -> void:
 
 func _random_elite() -> Enemy.Type:
 	var index := _random.randi_range(0, Enemy.ELITES.size() - 1)
-	while current_wave < ELITE_WAVES[index] or _allowed(Enemy.ELITES[index]) != Enemy.ELITES[index]:
+	while current_wave < ELITE_WAVES[index] or index == _last_elite or _allowed(Enemy.ELITES[index]) != Enemy.ELITES[index]:
 		index = (index + 1) % Enemy.ELITES.size()
+	_last_elite = index
 	return Enemy.ELITES[index]
 
 
@@ -469,7 +564,7 @@ func send_shields(count: int) -> bool:
 	count = mini(roundi(count * crowd), max_enemies - enemies.size() - _pending.size())
 	if count <= 0:
 		return false
-	var middle := _random_edge_point()
+	var middle := _map_edge_point()
 	var is_side := middle.x <= 0.0 or middle.x >= Arena.size.x
 	var row := Vector2.DOWN if is_side else Vector2.RIGHT
 	# Que la fila entre entera, aunque toque cerca de una esquina
@@ -503,33 +598,39 @@ func _guard_place(center: Vector2) -> Vector2:
 	return _random_edge_point()
 
 
-## El mini jefe de la cacería: entra ya, por un borde que no se vea.
-func send_hunted() -> Enemy:
-	# Antes de la primera oleada con mini jefes posibles no hay ninguno para sortear
-	var type := _random_elite() if current_wave >= GameConfig.EVENT_HUNT_MIN_WAVE else Enemy.Type.LEAPER
-	var enemy := create_elite(type, _random_edge_point())
-	add_enemy(enemy)
-	return enemy
-
-
-## Se enojó el mini jefe de la cacería: va más rápido. Endurecerlo también lo cura, así que se le deja lo que tenía.
-func anger(enemy: Enemy) -> void:
-	var health := enemy.health
-	var shield: float = enemy.shield if enemy is ArmoredZombie else 0.0
-	enemy.toughen(1.0, GameConfig.EVENT_HUNT_ANGER)
-	enemy.health = health
-	if enemy is ArmoredZombie:
-		enemy.shield = shield
-
-
 ## Cuánto más aguantan los zombis de esta oleada que los de la primera.
 func health_scale() -> float:
 	return pow(GameConfig.WAVE_HEALTH_SCALING * wave_toughness, maxi(0, current_wave - 1))
 
 
+## Por dónde entra un zombi: sin que nadie lo vea aparecer. Solo, por el borde del mapa. En equipo, apenas afuera de la
+## pantalla de alguno de los que juegan, para que no tenga que cruzar todo el mapa.
+func _random_edge_point() -> Vector2:
+	if players.size() > 1:
+		var crew := _random.randi_range(0, players.size() - 1)
+		for i in 12:
+			var player := players[(crew + i) % players.size()]
+			if not player.alive:
+				continue
+			var area := Rect2(Game.camera_for(player.position), Game.VIEW_SIZE).grow(GameConfig.COOP_ARRIVAL_GAP)
+			var point := area.position + area.size * Vector2(_random.randf(), _random.randf())
+			match _random.randi_range(0, 3):
+				0:
+					point.y = area.position.y
+				1:
+					point.y = area.end.y
+				2:
+					point.x = area.position.x
+				_:
+					point.x = area.end.x
+			if Rect2(Vector2.ZERO, Arena.size).has_point(point) and not _is_seen(point):
+				return point
+	return _map_edge_point()
+
+
 ## Un punto del borde del mapa que no se vea. El mapa es apenas más grande que la pantalla,
 ## así que si no aparece ninguno en unos intentos va el más lejano.
-func _random_edge_point() -> Vector2:
+func _map_edge_point() -> Vector2:
 	var visible_area := Enemy.view.grow(HIDDEN - Enemy.DRAW_MARGIN)
 	var farthest := Vector2.ZERO
 	for i in 8:
@@ -582,6 +683,10 @@ func create(type: Enemy.Type, corner: Vector2, factor := Vector3.ONE) -> Enemy:
 			return ExplosiveZombie.new(corner, scales)
 		Enemy.Type.SPITTER:
 			return SpitterZombie.new(corner, scales)
+		Enemy.Type.HUNTER:
+			return HunterZombie.new(corner, scales)
+		Enemy.Type.BUTCHER, Enemy.Type.ELECTRICIAN, Enemy.Type.DIGGER:
+			return SoloElite.new(type, corner, scales)
 		Enemy.Type.BUFFER:
 			return BufferZombie.new(corner, scales, current_wave - GameConfig.BUFFER_MIN_WAVE)
 		Enemy.Type.SUMMONER:
@@ -666,6 +771,29 @@ func _update_acid(delta: float) -> void:
 	_remove_dry_puddles()
 
 
+func _on_shot_fired(from: Vector2, angle: float, damage: float) -> void:
+	_bullets.append(EnemyBullet.new(from, angle, damage))
+	if effects != null and Enemy.view.has_point(from):
+		effects.enemy_shot(from, angle)
+		Sound.play_weapon(Weapon.Type.SHOTGUN)
+
+
+## En un invitado se frenan al tocar a cualquiera, pero el golpe lo decide el anfitrión.
+func _update_bullets(delta: float) -> void:
+	for i in range(_bullets.size() - 1, -1, -1):
+		var bullet := _bullets[i]
+		var is_flying := bullet.step(delta)
+		for player in players:
+			if is_flying and player.alive and player.collides_with_circle(bullet.position, GameConfig.HUNTER_BULLET_SIZE):
+				is_flying = false
+				if effects != null:
+					effects.scrap_hit(bullet.position, bullet.velocity.angle())
+				if not is_mirror:
+					player.damage(bullet.damage, Enemy.NAMES[Enemy.Type.HUNTER])
+		if not is_flying:
+			_bullets.remove_at(i)
+
+
 func _remove_dry_puddles() -> void:
 	for i in range(_acid_puddles.size() - 1, -1, -1):
 		if _acid_puddles[i].is_expired():
@@ -704,7 +832,7 @@ func _on_brood_called(summoner: SummonerZombie, count: int) -> void:
 		return
 	for i in count:
 		var cub: Enemy
-		var place := summoner.position + SummonerZombie.brood_place(i, summoner.brood, summoner.reach)
+		var place := summoner.tomb_place(i)
 		if summoner.is_variant:
 			cub = create(Enemy.Type.ARMORED if _random.randf() < 0.5 else Enemy.Type.SPITTER, place,
 					Vector3(GameConfig.GREAT_SUMMONER_BROOD_HEALTH, 1.0, GameConfig.GREAT_SUMMONER_BROOD_DAMAGE))
@@ -714,6 +842,7 @@ func _on_brood_called(summoner: SummonerZombie, count: int) -> void:
 			cub.xp = GameConfig.XP_SUMMONER_BROOD
 		cub.position = cub.clamped_to_world(place)
 		cub.summoner = summoner.get_instance_id()
+		SummonerZombie.bring_out(cub)
 		_pending.append(cub)
 	summoner.start_over()
 	summoned.emit(summoner)
@@ -732,6 +861,7 @@ func _remove_dead() -> void:
 		if effects != null:
 			_show_death(enemy)
 		total_kills += 1
+		fell.emit(enemy.position)
 		# Las crías no suman para las misiones: con la invocadora viva serían gratis
 		if enemy.summoner == 0:
 			enemy_killed.emit(enemy.type, enemy.is_boss or enemy.is_elite or enemy.type in HEAVY)
@@ -769,7 +899,7 @@ func remove_mirror(enemy: Enemy) -> void:
 		Sound.play_explosion()
 	elif enemy is BroodCarrier:
 		effects.brood_burst(enemy.position)
-	elif enemy is BufferZombie:
+	elif enemy is Witch:
 		enemy.break_spell()
 	elif enemy is InfectorBoss:
 		effects.toxic_explosion(enemy.position, GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS)
@@ -800,9 +930,13 @@ static func xp_step(wave: int) -> float:
 
 func _draw() -> void:
 	for enemy in enemies:
-		if enemy.marks_ground and (enemy.is_boss or Enemy.view.has_point(enemy.position) or (enemy.attack != null and enemy.attack.is_warning())):
+		if enemy.marks_ground and (enemy.is_boss or Enemy.view.has_point(enemy.position) or (enemy.attack != null and enemy.attack.is_warning()) \
+				or (enemy is SummonerZombie and enemy.is_open)):
 			enemy.draw_ground(self)
 	for puddle in _acid_puddles:
 		puddle.draw_on(self)
 	for shot in _acid_shots:
 		shot.draw_on(self)
+	for bullet in _bullets:
+		bullet.draw_on(self)
+	draw_set_transform(Vector2.ZERO)

@@ -14,6 +14,7 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	xp = GameConfig.XP_EXPLOSIVE_ZOMBIE
 	xp_rarity = XPOrb.Rarity.NORMAL
 	figure = Figure.explosive
+	is_walker = true
 	_spawn(corner, scales)
 
 

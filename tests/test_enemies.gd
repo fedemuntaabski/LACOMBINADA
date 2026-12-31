@@ -141,7 +141,7 @@ func test_type_frequencies() -> void:
 		Enemy.Type.EXPLOSIVE: GameConfig.EXPLOSIVE_ZOMBIE_SPAWN_CHANCE, Enemy.Type.SPITTER: GameConfig.SPITTER_ZOMBIE_SPAWN_CHANCE,
 		Enemy.Type.BUFFER: GameConfig.BUFFER_ZOMBIE_SPAWN_CHANCE, Enemy.Type.BROOD_CARRIER: GameConfig.BROOD_CARRIER_SPAWN_CHANCE,
 		Enemy.Type.LEAPER: GameConfig.LEAPER_ZOMBIE_SPAWN_CHANCE, Enemy.Type.ARMORED: GameConfig.ARMORED_ZOMBIE_SPAWN_CHANCE,
-		Enemy.Type.SUMMONER: GameConfig.SUMMONER_SPAWN_CHANCE,
+		Enemy.Type.SUMMONER: GameConfig.SUMMONER_SPAWN_CHANCE, Enemy.Type.HUNTER: GameConfig.HUNTER_SPAWN_CHANCE,
 	}
 	for wave: int in [1, 31]:
 		var types: Array = chances.keys() if wave == 31 else [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.EXPLOSIVE]
@@ -644,55 +644,103 @@ func test_witch_spell_ends_when_she_dies() -> void:
 		manager.step(FRAME, CENTER)
 	check(ally.is_buffed() and ally.tint == Enemy.BUFFED_COLOR, "se ve hechizado")
 	witch.take_damage(9999.0)
-	check(not ally.is_buffed() and ally.tint == Color.WHITE, "se le corta en el acto")
+	check(not ally.is_buffed() and not ally.is_frenzied(), "se le corta en el acto")
+	check_near(ally.speed, speed * GameConfig.CHILLED_SPEED, 0.001, "y queda atontado")
+	for i in roundi(GameConfig.WITCH_BACKLASH / FRAME) + 2:
+		ally.update_buff(FRAME)
 	check_near(ally.speed, speed, 0.001, "velocidad normal")
+	check_equal(ally.tint, Color.WHITE, "y su color")
 
 
-## Cura a los heridos de su círculo, muy de a poco: ni a los de afuera, ni a ella misma, ni a los jefes.
-func test_witch_heals_slowly() -> void:
+## La onda cura de golpe a los heridos de su círculo: ni a los de afuera, ni a ella misma, ni a los jefes; a un mini jefe, menos.
+func test_witch_wave_heals() -> void:
 	var manager := create_manager()
 	var witch := BufferZombie.new(CENTER)
 	var ally := SlowZombie.new(CENTER + Vector2(40, 0))
 	var far := SlowZombie.new(CENTER + Vector2(900, 0))
 	var chief := Boss.of_type(Enemy.Type.BOSS_BRUISER, CENTER + Vector2(0, 60))
-	var wounded: Array[Enemy] = [witch, ally, far, chief]
+	var elite := manager.create_elite(Enemy.Type.ARMORED, CENTER + Vector2(-60, 0))
+	var wounded: Array[Enemy] = [witch, ally, far, chief, elite]
 	for enemy in wounded:
 		manager.add_enemy(enemy)
 		enemy.health = enemy.max_health * 0.5
-	for i in 10:
-		witch._buff_allies()
-	var healed := 0.5 + GameConfig.BUFFER_HEAL * GameConfig.BUFFER_AURA_PULSE_RATE * 10
-	check_near(ally.health / ally.max_health, healed, 0.001, "el que está adentro")
+	var cast := func() -> void:
+		witch.release_wave()
+		for i in roundi(GameConfig.BUFFER_WAVE_SPREAD / FRAME) + 2:
+			witch._spread(FRAME)
+	cast.call()
+	check_near(ally.health / ally.max_health, 0.5 + GameConfig.BUFFER_HEAL, 0.001, "el que está adentro, una sola vez")
+	check_near(elite.health / elite.max_health, 0.5 + GameConfig.BUFFER_HEAL * GameConfig.BUFFER_HEAL_ELITE, 0.001, "el mini jefe, menos")
+	check(ally.is_frenzied() and not chief.is_frenzied() and not far.is_frenzied(), "y lo pone frenético; a los jefes no")
 	for enemy: Enemy in [witch, far, chief]:
 		check_near(enemy.health / enemy.max_health, 0.5, 0.001, "%s: no se cura" % Enemy.NAMES[enemy.type])
-	for i in 200:
-		witch._buff_allies()
+	for i in 5:
+		ally._frenzy_timer = 0.0
+		cast.call()
 	check_equal(ally.health, ally.max_health, "no pasa del máximo")
 
 
-func test_first_witch_is_announced_once() -> void:
+## La onda sale sola cada tanto, llega antes a los de cerca, acelera un momento y espera si no tiene a nadie.
+func test_witch_wave_runs_through_the_circle() -> void:
 	var manager := create_manager()
-	var count := [0]
-	manager.witch_seen.connect(func() -> void: count[0] += 1)
-	Enemy.view = Rect2(Vector2.ZERO, Arena.size)
-	for i in 2:
-		manager.add_enemy(BufferZombie.new(CENTER))
-		for j in 20:
-			manager.step(FRAME, CENTER)
-	check_equal(count[0], 1, "avisos")
+	var waves := [0]
+	manager.summoned.connect(func(_witch: Enemy) -> void: waves[0] += 1)
+	var witch := BufferZombie.new(CENTER)
+	manager.add_enemy(witch)
+	for i in roundi(GameConfig.BUFFER_WAVE_TIME * 1.5 / FRAME):
+		manager.step(FRAME, CENTER + Vector2(400, 0))
+	check_equal(waves[0], 0, "sin nadie en el círculo la guarda")
+	var near := SlowZombie.new(witch.position)
+	var edge := SlowZombie.new(witch.position)
+	near.position = witch.position + Vector2(20, 0)
+	edge.position = witch.position + Vector2(0, witch.radius * 0.9)
+	manager.add_enemy(near)
+	manager.add_enemy(edge)
+	var speed := near.speed
+	var firsts := [-1, -1]
+	var most := 0.0
+	for i in roundi(2.5 / FRAME):
+		manager.step(FRAME, CENTER + Vector2(400, 0))
+		most = maxf(most, near.speed)
+		for j in 2:
+			if firsts[j] < 0 and [near, edge][j].is_frenzied():
+				firsts[j] = i
+	check_equal(waves[0], 1, "apenas llega alguien, sale")
+	check(firsts[0] >= 0 and firsts[1] > firsts[0] + 5, "corre del centro al borde: %s" % [firsts])
+	check_near(most, speed * (1.0 + GameConfig.BUFFER_SPEED_BONUS) * GameConfig.BUFFER_FRENZY_SPEED, 0.01, "frenético")
+	check_near(near.speed, speed * (1.0 + GameConfig.BUFFER_SPEED_BONUS), 0.01, "y después vuelve a lo del hechizo")
 
 
-func test_first_summoner_is_announced_too() -> void:
-	var manager := create_manager()
-	var count := [0, 0]
-	manager.witch_seen.connect(func() -> void: count[0] += 1)
-	manager.summoner_seen.connect(func() -> void: count[1] += 1)
-	Enemy.view = Rect2(Vector2.ZERO, Arena.size)
-	for i in 2:
-		manager.add_enemy(SummonerZombie.new(CENTER))
-		for j in 20:
-			manager.step(FRAME, CENTER)
-	check_equal(count, [0, 1], "avisos de cada bruja")
+## Con varias brujas encima, cada zombi es de una sola: ni el hechizo ni la cura se suman.
+func test_witch_spells_do_not_stack() -> void:
+	var healed := []
+	for count: int in [1, GameConfig.WITCH_MAX_ALIVE]:
+		var manager := create_manager()
+		manager.current_wave = 60
+		var ally := manager.create(Enemy.Type.SLOW, CENTER)
+		ally.errand = CENTER
+		ally.position = CENTER
+		var speed := ally.speed
+		manager.add_enemy(ally)
+		for i in count:
+			var witch: BufferZombie = manager.create_elite(Enemy.Type.BUFFER, CENTER)
+			witch.attack._timer = 1e9
+			witch.speed = 0.0
+			witch._base_speed = 0.0
+			witch.position = CENTER + Vector2(10 + i, 0)
+			manager.add_enemy(witch)
+		ally.max_health = 1e6
+		ally.health = 1.0
+		var top: float = 0.0
+		for i in roundi(20.0 / FRAME):
+			manager.step(FRAME, CENTER + Vector2(400, 0))
+			top = maxf(top, ally.speed)
+		healed.append(roundf(ally.health / 1e4))
+		var limit := (1.0 + GameConfig.BUFFER_SPEED_BONUS * GameConfig.BUFFER_GROWTH_MAX) * GameConfig.BUFFER_FRENZY_SPEED
+		check(top <= speed * limit + 0.01, "con %d: no pasa del tope" % count)
+		manager.free()
+	check(healed[0] > 0.0, "cura")
+	check_equal(healed[1], healed[0], "cinco curan lo mismo que una")
 
 
 ## El hechizo crece con las oleadas hasta un tope, y se ve más intenso.
@@ -734,6 +782,10 @@ func test_summoner_brood_has_a_limit() -> void:
 	check_equal(manager.enemies.size(), 1, "todavía está cargando")
 	run.call(0.2)
 	check_equal(manager.enemies.size(), 1 + GameConfig.SUMMONER_BROOD, "la primera tanda")
+	check(manager.enemies.all(func(enemy: Enemy) -> bool: return enemy == summoner or (enemy.is_summoned and enemy.speed == 0.0 and not enemy.can_damage())),
+			"salen de la tierra: todavía no caminan ni lastiman")
+	run.call(GameConfig.SUMMONER_RISE + 0.1)
+	check(manager.enemies[1].speed > 0.0 and manager.enemies[1].scale == Vector2.ONE, "ya salieron")
 	run.call(GameConfig.SUMMONER_TIME * 5.0)
 	check_equal(manager.enemies.size(), 1 + GameConfig.SUMMONER_MAX_BROOD, "no pasa de su tope")
 	var cub := manager.enemies[1]
@@ -755,8 +807,34 @@ func test_summoner_brood_has_a_limit() -> void:
 	summoner.take_damage(1e9)
 	manager.max_enemies = GameConfig.MAX_ENEMIES_ON_MAP
 	run.call(GameConfig.SUMMONER_TIME * 3.0)
-	check(manager.enemies.all(func(enemy: Enemy) -> bool: return enemy.summoner != 0), "quedan las crías")
-	check_equal(manager.enemies.size(), GameConfig.SUMMONER_MAX_BROOD - 2, "pero no nacen más")
+	check_equal(manager.enemies.size(), 0, "sus crías se deshacen con ella, y no nacen más")
+
+
+## Las tumbas se marcan antes, entre ella y la camioneta, y si cae en ese rato no sale ninguna.
+func test_tombs_warn_before_the_brood() -> void:
+	for dies: bool in [false, true]:
+		var truck := CENTER + Vector2(400, 0)
+		var manager := create_manager()
+		var opened := []
+		manager.tombs_opened.connect(func(_witch: Enemy, center: Vector2) -> void: opened.append(center))
+		var summoner := SummonerZombie.new(CENTER)
+		manager.add_enemy(summoner)
+		for i in roundi((GameConfig.SUMMONER_TIME - GameConfig.SUMMONER_WARNING + 0.1) / FRAME):
+			manager.step(FRAME, truck)
+		check(opened.size() == 1 and summoner.is_open and manager.enemies.size() == 1, "se abren, y todavía no salió nadie")
+		check_near(summoner.tombs.distance_to(truck), GameConfig.SUMMONER_TOMB_GAP, 1.0, "cerca de la camioneta, pero no encima")
+		if dies:
+			summoner.take_damage(1e9)
+		var places: Array[Vector2] = []
+		for i in GameConfig.SUMMONER_BROOD:
+			places.append(summoner.tomb_place(i))
+		for i in roundi((GameConfig.SUMMONER_WARNING + 0.1) / FRAME):
+			manager.step(FRAME, truck)
+		check_equal(manager.enemies.size(), 0 if dies else 1 + GameConfig.SUMMONER_BROOD, "si la matan a tiempo, ninguna" if dies else "salen todas")
+		if not dies:
+			for i in places.size():
+				check(manager.enemies[1 + i].position.distance_to(places[i]) < 1.0, "cada una de su tumba")
+		manager.free()
 
 
 func test_summoners_are_rare() -> void:
@@ -864,7 +942,6 @@ func test_witches_have_a_limit() -> void:
 			for enemy in manager._pending:
 				manager.add_enemy(enemy)
 			manager._pending.clear()
-			manager.send_hunted()
 	var witches := manager._count_alive(Enemy.Type.BUFFER) + manager._count_alive(Enemy.Type.SUMMONER)
 	check_equal(witches, GameConfig.WITCH_MAX_ALIVE, "brujas vivas entre %d zombis" % manager.enemies.size())
 	check(manager._count_alive(Enemy.Type.SUMMONER) <= GameConfig.SUMMONER_MAX_ALIVE, "y las invocadoras, su propio tope")
@@ -941,6 +1018,12 @@ func test_great_summoner_brings_her_own() -> void:
 	manager.max_enemies = 2
 	run.call(GameConfig.GREAT_SUMMONER_TIME * 3.0)
 	check(manager.enemies.size() <= 2, "ni del máximo del mapa")
+	var guarded := manager.enemies[1]
+	var before := guarded.health
+	guarded.take_damage(10.0)
+	check(before - guarded.health <= 10.0 * GameConfig.GREAT_SUMMONER_WARD + 0.001 and guarded.is_warded(), "la coraza dorada frena los golpes")
+	great.take_damage(1e9)
+	check(not guarded.is_warded() and guarded.is_chilled() and guarded.alive, "al caer ella se rompe, y queda atontado")
 	armored.free()
 	spitter.free()
 
@@ -967,21 +1050,6 @@ func test_great_summoners_are_rarer() -> void:
 		manager.free()
 
 
-func test_great_summoner_is_announced() -> void:
-	var manager := create_manager()
-	var count := [0, 0]
-	manager.summoner_seen.connect(func() -> void: count[0] += 1)
-	manager.great_summoner_seen.connect(func() -> void: count[1] += 1)
-	Enemy.view = Rect2(Vector2.ZERO, Arena.size)
-	for i in 2:
-		var great := SummonerZombie.new(CENTER)
-		great.mutate()
-		manager.add_enemy(great)
-		for j in 20:
-			manager.step(FRAME, CENTER)
-	check_equal(count, [0, 1], "su propio cartel, una sola vez")
-
-
 ## Cada mini jefe marca su ataque: al que se queda le pega, y al que se corre no.
 func test_elite_attacks_can_be_dodged() -> void:
 	for type: Enemy.Type in [Enemy.Type.ARMORED, Enemy.Type.BROOD_CARRIER, Enemy.Type.BUFFER]:
@@ -1004,6 +1072,111 @@ func test_elite_attacks_can_be_dodged() -> void:
 			check(elite.attack.state == EliteAttack.State.RESTING or type == Enemy.Type.ARMORED, "y vuelve a esperar")
 			manager.free()
 			player.free()
+
+
+## El carnicero engancha al que se queda en la franja, lo arrastra y le baja la cuchilla. Al que se corre, nada.
+func test_butcher_hooks_and_drags() -> void:
+	for dodges: bool in [false, true]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		var butcher := manager.create_elite(Enemy.Type.BUTCHER, CENTER + Vector2(-380, 0))
+		manager.add_enemy(butcher)
+		var full := player.health
+		var after_hook := 0.0
+		var closest := INF
+		for i in roundi((GameConfig.ELITE_ATTACK_FIRST + 4.0) / FRAME):
+			manager.step(FRAME, player.position)
+			if dodges and butcher.attack.state == EliteAttack.State.WARNING:
+				player.position.y += 230.0 * FRAME
+			if after_hook == 0.0 and player.health < full:
+				after_hook = player.health
+				check(player.position.distance_to(CENTER) < 1.0, "lo agarra donde estaba")
+			closest = minf(closest, player.position.distance_to(butcher.position))
+			if butcher.attack.state == EliteAttack.State.RESTING and butcher.attack._timer > 1.0 and i > 120:
+				break
+		check_equal(after_hook > 0.0, not dodges, "engancha solo al que se queda")
+		if not dodges:
+			check(closest < GameConfig.HOOK_END_GAP + 15.0, "lo trae hasta él")
+			check(player.health < after_hook, "y le baja la cuchilla")
+		check_equal(butcher.attack.state, EliteAttack.State.RESTING, "y vuelve a esperar")
+		manager.free()
+		player.free()
+
+
+## El electricista encierra: el que se queda adentro termina electrocutado; por el lado apagado se sale sin daño.
+func test_electrician_fence_has_a_way_out() -> void:
+	for escapes: bool in [false, true]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		var electrician := manager.create_elite(Enemy.Type.ELECTRICIAN, CENTER + Vector2(-440, 0))
+		manager.add_enemy(electrician)
+		var fence: FenceAttack = electrician.attack
+		var full := player.health
+		var walked := 0.0
+		for i in roundi((GameConfig.ELITE_ATTACK_FIRST + GameConfig.FENCE_WARNING + GameConfig.FENCE_TIME + 0.2) / FRAME):
+			manager.step(FRAME, player.position)
+			electrician.position = CENTER + Vector2(-440, 0)
+			if fence.state == EliteAttack.State.RUSHING:
+				var from := electrician.position
+				if escapes and player.position.distance_to(fence.target) < 400.0:
+					var side := fence._open_side()
+					var exit := (fence._post(side) + fence._post((side + 1) % FenceAttack.POSTS)) / 2.0
+					player.position += fence.target.direction_to(exit) * 230.0 * FRAME
+				walked += from.distance_to(electrician.position)
+		check_equal(player.health < full, not escapes, "sale sin daño por el lado apagado" if escapes else "al que se queda lo alcanza")
+		check_equal(fence.state, EliteAttack.State.RESTING, "y se apaga")
+		manager.free()
+		player.free()
+
+
+## El sepulturero va por abajo hasta la camioneta, avisa dónde sale y trae compañía. Bajo tierra casi no se lastima.
+func test_digger_comes_from_below() -> void:
+	for dodges: bool in [false, true]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		var digger := manager.create_elite(Enemy.Type.DIGGER, CENTER + Vector2(-450, 0))
+		manager.add_enemy(digger)
+		var full := player.health
+		var was_buried := false
+		for i in roundi((GameConfig.ELITE_ATTACK_FIRST + 4.0) / FRAME):
+			manager.step(FRAME, player.position)
+			if digger.attack.is_buried() and not was_buried:
+				was_buried = true
+				var before := digger.health
+				digger.take_damage(40.0)
+				check_near(before - digger.health, 40.0 * GameConfig.DIGGER_BURIED_DAMAGE, 0.01, "bajo tierra le llega poco")
+			if dodges and digger.attack.state == EliteAttack.State.SPENT:
+				player.position.y += 230.0 * FRAME
+			if was_buried and digger.attack.state == EliteAttack.State.RESTING:
+				break
+		check(was_buried and digger.position.distance_to(CENTER) < 40.0 and not digger.airborne, "sale donde estaba la camioneta")
+		check_equal(player.health < full, not dodges, "le pega solo al que se queda")
+		manager.step(FRAME, player.position)
+		check(manager.enemies.size() >= 1 + GameConfig.DIGGER_BROOD, "con compañía")
+		manager.free()
+		player.free()
+
+
+## El cazador apunta, tira una ráfaga por la línea y no deja charcos.
+func test_hunter_shoots_along_its_line() -> void:
+	for dodges: bool in [false, true]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		var hunter := manager.create(Enemy.Type.HUNTER, CENTER + Vector2(-330, 0))
+		manager.add_enemy(hunter)
+		var full := player.health
+		var shots := 0
+		for i in roundi((GameConfig.ELITE_ATTACK_FIRST + GameConfig.HUNTER_AIM_TIME + 1.6) / FRAME):
+			manager.step(FRAME, player.position)
+			shots = maxi(shots, manager._bullets.size())
+			if dodges and hunter.attack.is_warning():
+				player.position.y += 230.0 * FRAME
+		check(shots > 0, "dispara")
+		check_equal(player.health < full, not dodges, "le pega solo al que se queda en la línea")
+		check(manager._acid_puddles.is_empty(), "sin charcos")
+		check(hunter.position.distance_to(CENTER) > 300.0, "tira plantado, de lejos")
+		manager.free()
+		player.free()
 
 
 func test_elite_leaper_chains_its_leaps() -> void:
@@ -1053,7 +1226,7 @@ func test_zombies_appear_out_of_sight() -> void:
 
 
 func test_elites_are_bigger_and_pay_more() -> void:
-	check(Enemy.FIRST_ELITE_CODE + Enemy.ELITES.size() <= 16, "los tipos entran en cuatro bits")
+	check(Enemy.Type.size() <= GameSync.TYPE_MASK + 1, "los tipos entran en cinco bits")
 	check_equal(EnemyManager.elite_count(GameConfig.ELITE_MIN_WAVE - 1), 0, "al principio no hay")
 	check_equal(EnemyManager.elite_count(GameConfig.ELITE_MIN_WAVE), 1, "el primero")
 	check_equal(EnemyManager.elite_count(GameConfig.BRUISER_BOSS_WAVE + 10), 0, "con un jefe no salen")
@@ -1091,6 +1264,18 @@ func test_elites_have_their_own_trick() -> void:
 	check_equal(player.health, before, "y al que está lejos no")
 	var witch: BufferZombie = manager.create_elite(Enemy.Type.BUFFER, CENTER)
 	check(witch.healing > GameConfig.BUFFER_HEAL and witch.radius > GameConfig.BUFFER_AURA_RADIUS, "la bruja cura más y más lejos")
+	witch.attack.players = manager.players
+	for has_shield: bool in [true, false]:
+		player.shield_ready = has_shield
+		witch.attack.target = player.position
+		witch.attack._fire()
+		check_equal(player.curse_left > 0.0, not has_shield, "la maldición la engrilla, salvo que la frene la chapa")
+	var normal := player.speed
+	check_near(player.current_speed(), normal * GameConfig.ELITE_HEX_SPEED, 0.01, "y anda más lento")
+	for i in roundi(GameConfig.ELITE_HEX_TIME / FRAME) + 2:
+		player.step(FRAME)
+	check_near(player.current_speed(), normal, 0.01, "un rato")
+	player.health = player.max_health
 	witch.free()
 	manager.clear_all()
 	for is_elite: bool in [false, true]:

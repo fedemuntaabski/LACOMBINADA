@@ -7,9 +7,6 @@ extends Enemy
 ## despegadas de los bordes. Por eso, si las
 ## arrinconan, se escapan de costado. Son más lentas que cualquier vehículo: el que las persigue las alcanza.
 
-## Entró en la pantalla por primera vez.
-signal seen
-
 ## Cada cuánto elige hacia dónde ir. Recorrer a toda la horda en cada cuadro es caro.
 const THINK_TIME := 0.2
 const WAYS := 8
@@ -32,7 +29,6 @@ var allies: Array[Enemy] = []
 ## Hacia dónde camina, o cero si se queda.
 var _way := Vector2.ZERO
 var _think_timer := 0.0
-var _was_seen := false
 ## Dónde están las demás brujas: se llena al pensar, y siempre mide lo mismo para no pedir memoria.
 var _sisters := PackedVector2Array()
 var _sister_count := 0
@@ -40,6 +36,24 @@ var _sister_count := 0
 
 func _init() -> void:
 	_sisters.resize(GameConfig.WITCH_MAX_ALIVE)
+
+
+## Se cortó su magia: cada una suelta a los suyos. Corre al morir y, en un invitado, cuando desaparece.
+func break_spell() -> void:
+	pass
+
+
+func _die() -> void:
+	if alive:
+		break_spell()
+	super()
+
+
+## Toda su magia estalla: se ve desde lejos que cayó una bruja. `reach` es hasta dónde llegaba.
+func _burst(reach: float, color: Color) -> void:
+	if effects != null and view.has_point(position):
+		effects.spell_end(position, reach, color)
+		Sound.play_explosion()
 
 
 func _keep_away(delta: float, prey: Vector2) -> void:
@@ -103,9 +117,3 @@ func _score(place: Vector2, prey: Vector2, cover: Vector2, ideal: float) -> floa
 	var high := _high_limit - place
 	score -= maxf(0.0, 1.0 - minf(low.x, high.x) / GameConfig.WITCH_EDGE) * EDGE_WEIGHT
 	return score - maxf(0.0, 1.0 - minf(low.y, high.y) / GameConfig.WITCH_EDGE) * EDGE_WEIGHT
-
-
-func _check_seen() -> void:
-	if not _was_seen and view.grow(-DRAW_MARGIN).has_point(position):
-		_was_seen = true
-		seen.emit()

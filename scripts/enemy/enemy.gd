@@ -4,23 +4,21 @@ extends Node2D
 ##
 ## `position` es el centro. Cada tipo carga sus valores en `_init` y llama a `_spawn`.
 
-enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER, BOSS_NIGHT_GUARD }
+enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER, BOSS_NIGHT_GUARD, HUNTER, BUTCHER, ELECTRICIAN, DIGGER }
 
 ## En el orden de Type.
-const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero", &"Invocadora", &"Sereno"]
+const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero", &"Invocadora", &"Sereno",
+		&"Cazador", &"Carnicero", &"Electricista", &"Sepulturero"]
 
-## Los que tienen una versión mini jefe. Con los demás tipos entran en cuatro bits: así viajan por la red.
-const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type.LEAPER]
+## Los que tienen una versión mini jefe, y al final los que solo existen así. Todos los tipos juntos no pueden pasar de 32: así viajan por la red.
+const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type.LEAPER, Type.BUTCHER, Type.ELECTRICIAN, Type.DIGGER]
 ## El resplandor de cada uno, en el mismo orden.
-const ELITE_GLOWS: Array[Color] = [Color(1.0, 0.55, 0.15), Color(0.85, 0.35, 1.0), Color(1.0, 0.2, 0.12), Color(0.45, 1.0, 0.35)]
+const ELITE_GLOWS: Array[Color] = [Color(1.0, 0.55, 0.15), Color(1.0, 0.14, 0.4), Color(1.0, 0.2, 0.12), Color(0.45, 1.0, 0.35),
+		Color(1.0, 0.82, 0.72), Color(0.35, 0.8, 1.0), Color(0.62, 0.95, 0.4)]
 
-## Cómo se llama cada uno y qué hace, en el mismo orden. Es lo que dice el cartel cuando llega.
-const ELITE_NAMES: Array[String] = ["BLINDADO GIGANTE", "BRUJA MAYOR", "PORTADOR GIGANTE", "SALTADOR GIGANTE"]
-const ELITE_HINTS: Array[String] = ["Embiste en línea recta: salí de la franja", "Maldice el lugar donde estás: no te quedes quieto",
-		"Escupe ácido en tres círculos", "Salta tres veces seguidas"]
-## Con qué número viaja el primer mini jefe. La invocadora no ocupa ninguno: viaja como una bruja con Flag.VARIANT,
-## que en las brujas no se usa. El Sereno, igual: como un Aplastador con esa marca.
-const FIRST_ELITE_CODE := Type.SUMMONER
+## Cómo se llama cada uno, en el mismo orden: va escrito arriba de su barra.
+const ELITE_NAMES: Array[String] = ["BLINDADO GIGANTE", "BRUJA MAYOR", "PORTADOR GIGANTE", "SALTADOR GIGANTE",
+		"CARNICERO", "ELECTRICISTA", "SEPULTURERO"]
 
 ## Los comunes que a veces salen distintos: el rabioso, el coloso y el tóxico.
 const VARIANTS: Array[Type] = [Type.FAST, Type.SLOW, Type.EXPLOSIVE]
@@ -34,12 +32,19 @@ const HIT_TIME := 0.07
 const CHILLED_COLOR := Color(0.62, 0.86, 1.3)
 const BURNING_COLOR := Color(1.4, 0.92, 0.62)
 ## El violeta de los que hechizó una bruja, y su flecha.
-const BUFFED_COLOR := Color(1.12, 0.78, 1.5)
+const BUFFED_COLOR := Color(1.2, 0.68, 1.65)
 const BUFF_ARROW := Color(0.93, 0.5, 1.0)
 ## Lo mismo con el hechizo al máximo.
-const BUFFED_COLOR_MAX := Color(1.45, 0.62, 1.75)
+const BUFFED_COLOR_MAX := Color(1.45, 0.52, 1.9)
 const BUFF_ARROW_MAX := Color(1.0, 0.32, 0.92)
 const BUFF_ARROW_EDGE := Color(0.16, 0.03, 0.24)
+## En pleno frenesí: el color, la luz de los pies y las estelas que va dejando.
+const FRENZY_COLOR := Color(1.9, 0.95, 2.3)
+const BUFF_AURA := Color(0.74, 0.28, 1.0)
+const FRENZY_TRAILS := 3
+const FRENZY_TRAIL_GAP := 15.0
+## La coraza de los que trajo la invocadora mayor.
+const WARD_COLOR := Color(1.0, 0.76, 0.2)
 ## Cada cuánto quema el fuego, en segundos.
 const BURN_TICK := 0.3
 ## Cuánto se abren para rodear la camioneta, según lo lejos que estén.
@@ -76,7 +81,7 @@ var is_boss := false
 ## Es un mini jefe.
 var is_elite := false
 var glow := Color.WHITE
-## Su ataque propio, si es un mini jefe que lo tiene.
+## Su ataque propio, si tiene uno que se marca en el piso: los mini jefes y el cazador.
 var attack: EliteAttack
 ## Está embistiendo: va mucho más rápido que lo suyo.
 var rushing := false
@@ -100,10 +105,20 @@ var timers_running := false
 var mirrored := false
 ## Qué bruja lo hechizó: al morir ella se le corta.
 var buff_source := 0
-## Número con el que viaja por la red, de 1 a 255. Cero si todavía no tiene.
-var net_id := 0
+## Número con el que viaja por la red, de 1 a 255. Cero si todavía no tiene. De él sale por qué lado rodea: así en todas las
+## computadoras camina igual.
+var net_id := 0:
+	set(value):
+		net_id = value
+		_flank = Vector2.from_angle(value * 2.4) * FLANK
+## Va derecho a la camioneta más cercana y no hace otra cosa: un invitado puede adivinar por dónde va a caminar.
+var is_walker := false
 ## Qué invocadora lo trajo, o cero.
 var summoner := 0
+## Salió de una tumba. En un invitado no se sabe de cuál invocadora es.
+var is_summoned := false
+## Qué parte de cada golpe le entra: baja mientras lleva la coraza de la invocadora mayor.
+var endurance := 1.0
 ## Adónde va si no persigue a nadie: el marcado de las misiones. INF si es uno cualquiera.
 var errand := Vector2.INF
 
@@ -112,6 +127,9 @@ var _base_speed := 0.0
 var _damage_boost := 1.0
 var _speed_boost := 1.0
 var _buff_timer := 0.0
+var _frenzy_timer := 0.0
+## Lo que le falta para terminar de salir de la tierra.
+var _rise_timer := 0.0
 var _flash_timer := 0.0
 var _chill_timer := 0.0
 var _burn_timer := 0.0
@@ -180,9 +198,15 @@ func step(delta: float, player_position: Vector2) -> void:
 			_animate_walk(way, advance)
 
 
+## Hacia dónde camina desde `from` si persigue a la camioneta que está en `prey`.
+func heading(from: Vector2, prey: Vector2) -> Vector2:
+	var way := prey - from
+	return (way + _flank * way.length()).normalized()
+
+
 func take_damage(amount: float) -> void:
 	if not mirrored:
-		health -= amount * weakness
+		health -= amount * weakness * endurance
 	if _flash_timer <= 0.0:
 		_set_tint(skin * HIT_COLOR)
 	_flash_timer = HIT_TIME
@@ -229,23 +253,6 @@ func _resize(factor: float) -> void:
 	_high_limit = Arena.size - _low_limit
 
 
-## Su tipo tal como viaja: los mini jefes van a continuación de los demás. La invocadora mayor va como la bruja mini jefe
-## con Flag.VARIANT, igual que la común va como una bruja común.
-func type_code() -> int:
-	if is_elite:
-		return FIRST_ELITE_CODE + ELITES.find(type)
-	if type == Type.SUMMONER and is_variant:
-		return FIRST_ELITE_CODE + ELITES.find(Type.BUFFER)
-	if type == Type.BOSS_NIGHT_GUARD:
-		return Type.BOSS_BRUISER
-	return Type.BUFFER if type == Type.SUMMONER else type
-
-
-## Si viaja con Flag.VARIANT.
-func has_variant_flag() -> bool:
-	return is_variant or type == Type.SUMMONER or type == Type.BOSS_NIGHT_GUARD
-
-
 ## Más vida y más velocidad que los de su tipo. Se usa apenas nace.
 func toughen(health_factor: float, speed_factor: float) -> void:
 	max_health *= health_factor
@@ -278,11 +285,61 @@ func apply_buff(speed_bonus: float, damage_bonus: float, duration: float) -> voi
 
 func end_buff() -> void:
 	_buff_timer = 0.0
+	_frenzy_timer = 0.0
 	_speed_boost = 1.0
 	_damage_boost = 1.0
 	_refresh_speed()
 	_refresh_color()
 	queue_redraw()
+
+
+## Lo alcanzó la onda de una bruja: corre como loco un momento, dejando una estela.
+func enrage(duration: float) -> void:
+	_frenzy_timer = duration
+	timers_running = true
+	_refresh_speed()
+	_refresh_color()
+	queue_redraw()
+
+
+func is_frenzied() -> bool:
+	return _frenzy_timer > 0.0
+
+
+## Se cortó la magia de la bruja que lo ayudaba: queda atontado un rato.
+func stagger() -> void:
+	if not is_boss:
+		chill(GameConfig.WITCH_BACKLASH)
+
+
+## Sale de la tierra: crece desde el piso, y hasta terminar no camina ni lastima.
+func emerge() -> void:
+	is_summoned = true
+	_rise_timer = GameConfig.SUMMONER_RISE
+	_damage_cooldown = GameConfig.SUMMONER_RISE
+	timers_running = true
+	_grow_out()
+	_refresh_speed()
+
+
+func _grow_out() -> void:
+	var left := maxf(0.0, _rise_timer / GameConfig.SUMMONER_RISE)
+	scale.y = scale.x * (1.0 - left * left * 0.9)
+
+
+## La coraza dorada: mientras viva la invocadora mayor, los golpes le entran en parte.
+func ward() -> void:
+	endurance = GameConfig.GREAT_SUMMONER_WARD
+
+
+func break_ward() -> void:
+	endurance = 1.0
+	stagger()
+	queue_redraw()
+
+
+func is_warded() -> bool:
+	return endurance < 1.0
 
 
 ## Lo hace más lento un rato. A los jefes, la mitad.
@@ -316,6 +373,17 @@ func update_buff(delta: float) -> void:
 		_buff_timer -= delta
 		if _buff_timer <= 0.0:
 			end_buff()
+	if _frenzy_timer > 0.0:
+		_frenzy_timer -= delta
+		if _frenzy_timer <= 0.0:
+			_refresh_speed()
+			_refresh_color()
+			queue_redraw()
+	if _rise_timer > 0.0:
+		_rise_timer -= delta
+		_grow_out()
+		if _rise_timer <= 0.0:
+			_refresh_speed()
 	if _chill_timer > 0.0:
 		_chill_timer -= delta
 		if _chill_timer <= 0.0:
@@ -323,7 +391,8 @@ func update_buff(delta: float) -> void:
 			_refresh_color()
 	if _burn_timer > 0.0 and alive:
 		_burn(delta)
-	timers_running = _flash_timer > 0.0 or _buff_timer > 0.0 or _chill_timer > 0.0 or (_burn_timer > 0.0 and alive)
+	timers_running = _flash_timer > 0.0 or _buff_timer > 0.0 or _chill_timer > 0.0 or (_burn_timer > 0.0 and alive) \
+			or _frenzy_timer > 0.0 or _rise_timer > 0.0
 
 
 func _burn(delta: float) -> void:
@@ -343,12 +412,16 @@ func _refresh_speed() -> void:
 	if _chill_timer > 0.0:
 		cold = lerpf(1.0, GameConfig.CHILLED_SPEED, 0.5 if is_boss else 1.0)
 	speed = _base_speed * _speed_boost * cold
+	if _frenzy_timer > 0.0:
+		speed *= GameConfig.BUFFER_FRENZY_SPEED
+	if _rise_timer > 0.0:
+		speed = 0.0
 
 
 func _refresh_color() -> void:
 	if _flash_timer <= 0.0:
 		_set_tint(skin * (BURNING_COLOR if _burn_timer > 0.0 else CHILLED_COLOR if _chill_timer > 0.0 \
-				else BUFFED_COLOR.lerp(BUFFED_COLOR_MAX, _buff_power()) if _buff_timer > 0.0 else Color.WHITE))
+				else FRENZY_COLOR if _frenzy_timer > 0.0 else BUFFED_COLOR.lerp(BUFFED_COLOR_MAX, _buff_power()) if _buff_timer > 0.0 else Color.WHITE))
 
 
 ## Qué tan fuerte es el hechizo que lleva, de 0 (el de la primera bruja) a 1.
@@ -379,6 +452,11 @@ func is_chilled() -> bool:
 
 func is_buffed() -> bool:
 	return _buff_timer > 0.0
+
+
+## Cuánto le queda del hechizo de una bruja (segundos).
+func buff_left() -> float:
+	return _buff_timer
 
 
 func is_burning() -> bool:
@@ -465,6 +543,8 @@ func _draw() -> void:
 func _draw_figure(color := Color.WHITE) -> void:
 	if is_elite:
 		_draw_glow()
+	if _buff_timer > 0.0:
+		_draw_spell()
 	figure.draw_shadow(self)
 	figure.draw(self, _direction, _frame, Vector2.ZERO, color * tint)
 
@@ -494,8 +574,33 @@ func _draw_glow() -> void:
 		DrawUtil.disc(self, Vector2(0, figure.feet) + way * radius * 1.35, 3.0, Color(glow, 0.85) * tint)
 
 
+## Está hechizado: una luz violeta a los pies y, en pleno frenesí, las estelas de su propia figura que va dejando atrás.
+func _draw_spell() -> void:
+	var is_mad := _frenzy_timer > 0.0
+	var width := size / scale.x * (1.05 if is_mad else 0.85)
+	DrawUtil.oval(self, Rect2(-width, figure.feet - width * 0.55, width * 2.0, width * 1.1), Color(BUFF_AURA, 0.6 if is_mad else 0.45))
+	width *= 0.66
+	DrawUtil.oval(self, Rect2(-width, figure.feet - width * 0.55, width * 2.0, width * 1.1), Color(BUFF_ARROW, 0.95 if is_mad else 0.6))
+	if not is_mad:
+		return
+	var turn := _direction * Figure.EIGHTH
+	var back := Vector2(-sin(turn), -cos(turn)) * FRENZY_TRAIL_GAP
+	for i in FRENZY_TRAILS:
+		figure.draw(self, _direction, _frame, back * (FRENZY_TRAILS - i), Color(2.6, 0.9, 4.0, 0.22 + i * 0.16))
+
+
+## La coraza dorada: una burbuja de runas que lo envuelve.
+func _draw_ward() -> void:
+	var half := Vector2(size / scale.x * 0.95, (figure.feet - figure.head) * 0.62)
+	var area := Rect2(Vector2(0, (figure.feet + figure.head) / 2.0) - half, half * 2.0)
+	DrawUtil.oval(self, area, Color(WARD_COLOR, 0.15))
+	DrawUtil.sprite(self, Atlas.RUNES, area, Color(WARD_COLOR, 0.8))
+
+
 ## Lo que va sobre la cabeza: la barra, si está lastimado o es un mini jefe, y la flecha, si lo hechizó una bruja.
 func _draw_health_bar() -> void:
+	if endurance < 1.0:
+		_draw_ward()
 	if _buff_timer > 0.0:
 		_draw_buff_arrow(figure.head - (38.0 if is_elite else 18.0))
 	if health >= max_health and not is_elite:
@@ -532,11 +637,12 @@ func _draw_boss_bar(top: float, label_y: float, bar_color: Color, label: String,
 		_draw_buff_arrow(label_y - 16.0)
 
 
-## Flecha hacia arriba: está más rápido y más fuerte. Sube y baja con los pasos, y crece con la fuerza del hechizo.
+## Flecha hacia arriba: está más rápido y más fuerte. Sube y baja con los pasos, y crece con la fuerza del hechizo y en el frenesí.
 func _draw_buff_arrow(bottom: float) -> void:
 	bottom -= _frame % 3 * 1.5
 	var power := _buff_power()
-	var growth := 1.0 + power * 0.45
+	# Chica, que no tape a la horda: crece de golpe en pleno frenesí
+	var growth := (1.0 if _frenzy_timer > 0.0 else 0.62) + power * 0.3
 	for i in 2:
 		var color := BUFF_ARROW_EDGE if i == 0 else BUFF_ARROW.lerp(BUFF_ARROW_MAX, power)
 		var edge := 2.0 - i * 2.0

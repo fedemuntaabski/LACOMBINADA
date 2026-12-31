@@ -202,13 +202,12 @@ func test_supplies_are_guarded() -> void:
 
 func test_events_wait_for_their_wave() -> void:
 	var game := _quiet_game()
-	for wave: int in [GameConfig.EVENT_HUNT_MIN_WAVE - 1, GameConfig.EVENT_HUNT_MIN_WAVE]:
+	for wave: int in [GameConfig.EVENT_SHIELDS_MIN_WAVE - 1, GameConfig.EVENT_SHIELDS_MIN_WAVE]:
 		game.enemies.current_wave = wave
 		var seen := {}
 		game.events._last = EventManager.Kind.RUSH
 		for i in 300:
 			seen[game.events._pick()] = true
-		check_equal(seen.has(EventManager.Kind.HUNT), wave >= GameConfig.EVENT_HUNT_MIN_WAVE, "la cacería en la oleada %d" % wave)
 		check_equal(seen.has(EventManager.Kind.SHIELDS), wave >= GameConfig.EVENT_SHIELDS_MIN_WAVE, "la muralla en la oleada %d" % wave)
 		check(not seen.has(EventManager.Kind.RUSH) and seen.has(EventManager.Kind.FRENZY) and seen.has(EventManager.Kind.SUPPLIES), "los demás, menos el que acaba de pasar")
 
@@ -234,50 +233,37 @@ func test_armored_flame_reaches_past_its_nose() -> void:
 	weapons.free()
 
 
-func test_anger_does_not_heal() -> void:
-	var game := _quiet_game()
-	for type in Enemy.ELITES:
-		var elite := game.enemies.create_elite(type, Vector2(300, 300))
-		game.enemies.add_enemy(elite)
-		elite.health *= 0.5
-		if elite is ArmoredZombie:
-			elite.shield = 0.0
-		var before := Vector2(elite.health, elite.speed)
-		game.enemies.anger(elite)
-		check_near(elite.speed, before.y * GameConfig.EVENT_HUNT_ANGER, 0.01, "%s va más rápido" % Enemy.NAMES[type])
-		check_equal(elite.health, before.x, "con la misma vida")
-		check(not elite is ArmoredZombie or not elite.has_shield(), "y sin recuperar el escudo")
-
-
-func test_hunt_pays_or_gets_angry() -> void:
-	for caught: bool in [true, false]:
+## El camión aplasta lo que agarra su franja, una sola vez, y no toca a los de los costados.
+func test_runaway_crushes_its_lane() -> void:
+	for kind: int in [EventManager.Strike.TRUCK_RIGHT, EventManager.Strike.TRUCK_DOWN, EventManager.Strike.TRUCK_LEFT, EventManager.Strike.TRUCK_UP]:
 		var game := _quiet_game()
-		game.enemies.current_wave = GameConfig.EVENT_HUNT_MIN_WAVE
-		var endings: Array[bool] = []
-		game.events.hunt_ended.connect(func(success: bool) -> void: endings.append(success))
-		game.events.start(EventManager.Kind.HUNT)
-		var prey := game.events._prey
-		check(prey.is_elite and game.events.has_prey(), "llega un mini jefe y la flecha lo señala")
-		var scrap := game.loot.scrap.size()
-		var speed := prey.speed
-		prey.health = prey.max_health * 0.5
-		var health := prey.health
-		game.events.step(1.0, false)
-		check(endings.is_empty(), "todavía no terminó")
-		if caught:
-			prey.position = Vector2(700, 500)
-			prey.take_damage(1e9)
+		game.player.god_mode = false
+		var way := EventManager.runaway_way(kind)
+		var inside := _zombie(game, way * 200.0)
+		var outside := _zombie(game, way.orthogonal() * 200.0)
+		var health := game.player.health
+		game.events.warn(kind as EventManager.Strike, game.player.position, GameConfig.EVENT_RUNAWAY_WARNING)
+		for i in roundi(GameConfig.EVENT_RUNAWAY_WARNING / FRAME) - 2:
 			game.events.step(FRAME, false)
-			check_equal(game.loot.scrap.size(), scrap + GameConfig.EVENT_HUNT_SCRAP, "deja chatarra")
-			check_near(game.loot.scrap[-1].distance_to(Vector2(700, 500)), EventManager.SUPPLY_GAP, 0.1, "donde cayó")
-		else:
-			game.events.step(GameConfig.EVENT_TIME, false)
-			check(prey.alive, "sigue vivo")
-			check_near(prey.speed, speed * GameConfig.EVENT_HUNT_ANGER, 0.01, "y va más rápido")
-			check_equal(prey.health, health, "sin curarse")
-			check_equal(game.loot.scrap.size(), scrap, "y no deja nada")
-		check_equal(endings, [caught] as Array[bool], "avisa una sola vez")
-		check_equal(game.events.current, EventManager.NONE, "termina el evento")
+		check_equal(game.player.health, health, "mientras avisa no pega")
+		for i in 240:
+			game.events.step(FRAME, false)
+		var armor: float = 1.0 - game.player.armor
+		check_near(health - game.player.health, GameConfig.EVENT_RUNAWAY_DAMAGE * armor, 0.5, "le pega una vez al que se quedó")
+		check_near(inside.max_health - inside.health, GameConfig.EVENT_RUNAWAY_ZOMBIE_DAMAGE, 0.5, "y una vez al zombi")
+		check_equal(outside.health, outside.max_health, "al del costado no")
+		check(game.events._strikes.is_empty(), "y se va")
+
+
+func test_hotspot_speeds_up_the_weapons_inside() -> void:
+	var game := _quiet_game()
+	game.events.start(EventManager.Kind.HOTSPOT)
+	var place := game.events.place
+	check(place.distance_to(game.player.position) < EventManager.STORM_REACH + 1.0, "queda cerca")
+	check_equal(game.events.spot_rate(place), GameConfig.EVENT_HOTSPOT_RATE, "adentro")
+	check_equal(game.events.spot_rate(place + Vector2(GameConfig.EVENT_HOTSPOT_RADIUS + 5.0, 0)), 1.0, "afuera")
+	game.events.step(GameConfig.EVENT_TIME, false)
+	check_equal(game.events.spot_rate(place), 1.0, "cuando termina")
 
 
 func test_night_gives_and_takes() -> void:
@@ -362,10 +348,12 @@ func test_own_gear_of_each_vehicle() -> void:
 		game._gear.step(FRAME)
 	check_near(near.health, whole - GameConfig.CHAINS_DAMAGE, 0.1, "las cadenas lastiman al que pasa rozando")
 	check_equal(near.position, place, "sin empujarlo")
+	check_equal(player.chain_swing, 1.0, "andando, el giro las estira")
 	player.set_movement(Vector2.ZERO)
 	for i in 60:
 		game._gear.step(FRAME)
 	check_near(near.health, whole - GameConfig.CHAINS_DAMAGE, 0.1, "y quieta no hacen nada")
+	check_equal(player.chain_swing, 0.0, "y vuelven a arrastrar atrás")
 	player.specials.clear()
 	var before := near.health
 	near.position = player.position + Vector2(110, 0)

@@ -25,6 +25,7 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 	figure = Figure.brood
 	_brood_scales = Vector3(scales.x * GameConfig.BROOD_CARRIER_SPAWN_HEALTH_SCALE, 1.0,
 			scales.z * GameConfig.BROOD_CARRIER_SPAWN_DAMAGE_SCALE)
+	is_walker = true
 	_spawn(corner, scales)
 
 

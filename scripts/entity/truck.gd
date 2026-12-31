@@ -10,6 +10,8 @@ var slot := 0
 var player: Player
 var weapons: WeaponManager
 var gear := TruckGear.new()
+## Va colgado del mapa: se dibuja solo.
+var relics := RelicGear.new()
 ## Hacia dónde la manejan: -1, 0 o 1 en cada eje. La del que juega en esta computadora no lo usa.
 var direction := Vector2.ZERO
 ## Estaba en pie en el cuadro anterior.
@@ -24,3 +26,6 @@ func _init(crew_slot: int, player_: Player, weapons_: WeaponManager, enemies: En
 	gear.player = player
 	gear.enemies = enemies
 	gear.effects = effects
+	relics.player = player
+	relics.enemies = enemies
+	relics.effects = effects

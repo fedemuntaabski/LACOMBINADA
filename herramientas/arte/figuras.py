@@ -26,7 +26,8 @@ DIRECCIONES, CUADROS = 5, 6
 # Lado de la celda de cada figura, en píxeles: entre 1,2 y 1,3 veces lo que ocupa en pantalla
 CELDAS = {"fast_zombie": 126, "slow_zombie": 166, "explosive_zombie": 134, "spitter_zombie": 138, "buffer_zombie": 144,
           "brood_carrier": 166, "bruiser_boss": 290, "infector_boss": 232,
-          "leaper_zombie": 116, "armored_zombie": 124, "stalker_boss": 218, "scrapper_boss": 240, "night_guard": 300}
+          "leaper_zombie": 116, "armored_zombie": 124, "stalker_boss": 218, "scrapper_boss": 240, "night_guard": 300,
+          "hunter_zombie": 152, "butcher_zombie": 180, "electrician_zombie": 180, "digger_zombie": 192}
 OBJETOS = {"player": 256, "car": 256, "motorcycle": 256, "armored": 256, "scrap": 96, "station": 160}
 
 

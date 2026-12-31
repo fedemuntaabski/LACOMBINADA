@@ -16,12 +16,15 @@ func _ready() -> void:
 	FadeIn.instant = true
 	var scenes := {
 		"menu": _screen.bind(MainMenu), "vehiculos": _vehicles.bind(Vehicle.Type.PICKUP), "vehiculos_auto": _vehicles.bind(Vehicle.Type.CAR), "vehiculos_moto": _vehicles.bind(Vehicle.Type.MOTORCYCLE), "vehiculos_blindado": _vehicles.bind(Vehicle.Type.ARMORED), "sala": _lobby, "gestos": _emotes, "surtidores": _stations, "mision": _mission,
-		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "caceria": _event.bind(EventManager.Kind.HUNT), "estampida": _stampede, "muralla": _shields, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
+		"flechas": _guides, "marcado": _target, "minijefes": _elites, "variantes": _variants, "tormenta": _event.bind(EventManager.Kind.STORM), "furia": _event.bind(EventManager.Kind.FRENZY), "camiones": _runaway, "zona": _event.bind(EventManager.Kind.HOTSPOT), "estampida": _stampede, "muralla": _shields, "suministros": _event.bind(EventManager.Kind.SUPPLIES), "ventajas": _night_deal,
 		"propias": _own_cards, "propias_camioneta": _own.bind(Vehicle.Type.PICKUP), "estampido": _boom, "propias_auto": _own.bind(Vehicle.Type.CAR),
 		"propias_moto": _own.bind(Vehicle.Type.MOTORCYCLE), "propias_blindado": _own.bind(Vehicle.Type.ARMORED), "aplastar": _crush,
-		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "invocadora_mayor": _great_summoner, "brujas": _coven, "minijefe_llega": _elite_arrives, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
+		"saltador": _leapers, "acechador": _stalker, "chatarrero": _scrapper, "blindado": _armored, "bruja": _witch.bind(8), "bruja_final": _witch.bind(25), "invocadora": _summoner, "invocadora_mayor": _great_summoner, "brujas": _coven, "minijefe_embiste": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 38),
 		"minijefe_corre": _elite_strikes.bind(Enemy.Type.ARMORED, Vector2(-330, 60), 74), "minijefe_escupe": _elite_strikes.bind(Enemy.Type.BROOD_CARRIER, Vector2(340, -90), 54),
-		"minijefe_maldice": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 50), "minijefe_revienta": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 73),
+		"minijefe_maldice": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 50), "minijefe_revienta": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 84),
+		"minijefe_engancha": _elite_strikes.bind(Enemy.Type.BUTCHER, Vector2(-330, -40), 76), "minijefe_arrastra": _elite_strikes.bind(Enemy.Type.BUTCHER, Vector2(-330, -40), 95),
+		"minijefe_encierra": _elite_strikes.bind(Enemy.Type.ELECTRICIAN, Vector2(-300, -40), 200), "minijefe_cava": _elite_strikes.bind(Enemy.Type.DIGGER, Vector2(-420, 40), 62),
+		"minijefe_sale": _elite_strikes.bind(Enemy.Type.DIGGER, Vector2(-420, 40), 138), "cazadores": _hunters,
 		"minijefe_salta": _elite_strikes.bind(Enemy.Type.LEAPER, Vector2(170, 60), 95), "evolucion": _evolution, "evoluciones": _evolved, "instrucciones": _screen.bind(InstructionsScreen), "opciones": _screen.bind(OptionsScreen), "creditos": _screen.bind(CreditsScreen),
 		"dia": _battle.bind(NOON), "atardecer": _battle.bind(SUNSET), "noche": _battle.bind(NIGHT),
 		"pistola": _weapon.bind(Weapon.Type.PISTOL, 3, 230), "ametralladora": _weapon.bind(Weapon.Type.LIGHT_MACHINE_GUN, 36, 205),
@@ -32,6 +35,9 @@ func _ready() -> void:
 		"sereno_linterna": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.BEAM, 2.0), "sereno_barrera": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.RING, 1.7),
 		"sereno_generadores": _guard_generators, "sereno_descarga": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.1), "sereno_rayo": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.58),
 		"sereno_apagon": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.SCREAM, 2.2), "sereno_alambrado": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.CROSS, 2.3), "sereno_cae": _guard_falls,
+		"cadenas": _chains.bind(NOON), "cadenas_noche": _chains.bind(NIGHT),
+		"reliquias": _relic_cards.bind([UpgradeOption.Type.RELIC_DRONE, UpgradeOption.Type.RELIC_ALL_IN, UpgradeOption.Type.RELIC_STORM]), "reliquias_2": _relic_cards.bind([UpgradeOption.Type.RELIC_CHAIN, UpgradeOption.Type.RELIC_ICE, UpgradeOption.Type.RELIC_WIND]), "reliquias_3": _relic_cards.bind([UpgradeOption.Type.RELIC_BALLS, UpgradeOption.Type.RELIC_BLOOD, UpgradeOption.Type.RELIC_REFINERY]), "reliquias_4": _relic_cards.bind([UpgradeOption.Type.RELIC_BOND, UpgradeOption.Type.RELIC_CREW, UpgradeOption.Type.PRIZE_RAGE]), "topes": _last_cards, "reliquias_puestas": _relics_on, "reliquia_tormenta": _relic_fires.bind(UpgradeOption.Type.RELIC_STORM, 20), "reliquia_cadena": _relic_fires.bind(UpgradeOption.Type.RELIC_CHAIN, 13), "reliquia_hielo": _relic_fires.bind(UpgradeOption.Type.RELIC_ICE, 12), "reliquia_aliento": _relic_fires.bind(UpgradeOption.Type.RELIC_WIND, 14), "reliquias_equipo": _team_relics, "reliquias_pausa": _relic_pause, "furia_nivel": _prize,
+		"bruja_onda": _witch_wave, "bruja_muere": _witch_falls, "invocadora_tumbas": _tombs.bind(false, 130), "invocadora_tanda": _tombs.bind(false, 187), "mayor_tanda": _tombs.bind(true, 246), "mayor_protege": _tombs.bind(true, 330), "invocadora_muere": _summoner_falls, "aquelarre": _great_coven, "maldita": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 120),
 		"completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
@@ -237,6 +243,20 @@ func _event(kind: EventManager.Kind) -> Game:
 	return game
 
 
+## Un camión cruzando y otro por venir.
+func _runaway() -> Game:
+	var game := _battle(NOON)
+	game.enemies.send_stampede(20)
+	_run(game, 60)
+	game.events.current = EventManager.Kind.RUNAWAY
+	game.events.time_left = 9.0
+	game.events._storm_timer = 99.0
+	game.events.warn(EventManager.Strike.TRUCK_RIGHT, game.player.position + Vector2(0, -170), 0.2)
+	game.events.warn(EventManager.Strike.TRUCK_UP, game.player.position + Vector2(330, 0), 1.6)
+	_run(game, 74)
+	return game
+
+
 func _night_deal() -> Game:
 	var game := _battle(NIGHT)
 	game.events.set_night(EventManager.Boon.XP)
@@ -259,6 +279,27 @@ func _own(type: Vehicle.Type) -> Game:
 	seed(4)
 	game.player.damage(6.0)
 	_run(game, 5, Vector2.RIGHT)
+	return game
+
+
+## Las cadenas en la moto que se maneja y, de día, en otras cuatro: quieta y en distintos momentos del giro.
+func _chains(moment: float) -> Game:
+	var game := _game(moment, 7)
+	game.player.vehicle = Vehicle.of(Vehicle.Type.MOTORCYCLE)
+	game.player.add_special(UpgradeOption.Type.VEHICLE_CHAINS)
+	for i in 8:
+		_add(game, Enemy.Type.FAST, game.player.position + Vector2.from_angle(i * 0.8) * 120.0, 4000.0)
+	_run(game, 24, Vector2.UP)
+	for i in 4 if moment == NOON else 0:
+		var moto := Player.new()
+		moto.vehicle = game.player.vehicle
+		moto.add_special(UpgradeOption.Type.VEHICLE_CHAINS)
+		moto.position = game.player.position + Vector2([-390, -195, 195, 390][i], 0)
+		moto.rotation = 0.0 if i < 3 else PI / 2.0
+		if i > 0:
+			moto.chain_swing = 1.0
+			moto.chain_angles = Vector2(i * 1.1, i * 1.1 + PI)
+		game.add_child(moto)
 	return game
 
 
@@ -401,13 +442,122 @@ func _guard_falls() -> Game:
 ## Las tarjetas cuando ya no queda nada por conseguir.
 func _all_done() -> Game:
 	var game := _battle(NOON)
-	for i in 200:
-		game.player.level = mini(game.player.level + 1, 52)
-		for option in UpgradeManager.generate_options(game.player, game.weapons):
-			if option.type not in [UpgradeOption.Type.VEHICLE_HEALTH, UpgradeOption.Type.VEHICLE_SPEED, UpgradeOption.Type.VEHICLE_BOTH]:
-				UpgradeManager.apply(option, game.player, game.weapons)
-				break
-	game.open_choice(game.player.level)
+	while not UpgradeManager.is_finished(game.player, game.weapons):
+		game.player.level += 1
+		UpgradeManager.apply(UpgradeManager.generate_options(game.player, game.weapons).pick_random(), game.player, game.weapons)
+	game.player.health = game.player.max_health
+	game.player.fuel = game.player.max_fuel
+	game.player.add_xp(game.player.xp_to_next_level)
+	_run(game, 20, Vector2.RIGHT)
+	return game
+
+
+func _relic_cards(types: Array) -> Game:
+	var game := _battle(NOON)
+	var cards: Array[UpgradeOption] = []
+	for type: UpgradeOption.Type in types:
+		var texts: Array = UpgradeOption.RELICS[type] if type in UpgradeOption.RELICS else UpgradeOption.PRIZES[type]
+		cards.append(UpgradeOption.new(type, texts[0], texts[1]))
+		if cards[-1].is_relic():
+			cards[-1].note = "LA 1 DE %d" % GameConfig.MAX_RELICS
+	game.upgrade_menu.open(cards, GameConfig.RELIC_FIRST_LEVEL)
+	return game
+
+
+## Casi sin nada por conseguir: una de arma, una común con su tope y un premio.
+func _last_cards() -> Game:
+	var game := _battle(NOON)
+	for i in GameConfig.MAX_RELICS:
+		game.player.add_relic(UpgradeOption.RELICS.keys()[i])
+	for type: UpgradeOption.Type in UpgradeOption.VEHICLE_SPECIALS.keys().slice(0, GameConfig.MAX_VEHICLE_SPECIALS):
+		game.player.add_special(type)
+	game.weapons.room = 0
+	for weapon in game.weapons.weapons.slice(1):
+		weapon.special = true
+		weapon.evolve()
+	game.weapons.weapons[0].special = true
+	game.weapons.weapons[0].level = GameConfig.EVOLUTION_WEAPON_LEVEL - 1
+	game.player.speed_upgrades = GameConfig.MAX_SPEED_UPGRADES
+	game.player.health_upgrades = GameConfig.MAX_HEALTH_UPGRADES - 1
+	game.upgrade_menu.open(UpgradeManager.generate_options(game.player, game.weapons), 45)
+	return game
+
+
+## Una horda dura alrededor, sin armas: se ve solo lo que hace la reliquia.
+func _relic_horde(moment: float) -> Game:
+	var game := _game(moment, 12)
+	game.weapons.weapons.clear()
+	for i in 26:
+		_add(game, [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.FAST][i % 3], CENTER + Vector2.from_angle(i * 2.4) * Vector2(170 + i * 13, 140 + i * 8), 5000.0)
+	return game
+
+
+func _relics_on() -> Game:
+	var game := _relic_horde(SUNSET)
+	game.player.add_relic(UpgradeOption.Type.RELIC_DRONE)
+	game.player.add_relic(UpgradeOption.Type.RELIC_BALLS)
+	game.player.add_relic(UpgradeOption.Type.RELIC_WIND)
+	game.player.has_wind = false
+	game.player.add_special(UpgradeOption.Type.VEHICLE_TESLA)
+	_run(game, 57, Vector2.RIGHT)
+	return game
+
+
+func _relic_fires(type: UpgradeOption.Type, frames: int) -> Game:
+	var game := _relic_horde(SUNSET)
+	game.player.god_mode = false
+	game.player.add_relic(type)
+	match type:
+		UpgradeOption.Type.RELIC_STORM:
+			game.trucks[0].relics._bolts_left = GameConfig.RELIC_STORM_BOLTS
+		UpgradeOption.Type.RELIC_CHAIN:
+			for i in 3:
+				game.trucks[0].relics._next_blast = CENTER + Vector2(-190 + i * 170, 130 - i * 110)
+				game.trucks[0].relics._chain_wait = 0.0
+				_run(game, 1)
+		UpgradeOption.Type.RELIC_ICE:
+			game.player.damage(20.0)
+		UpgradeOption.Type.RELIC_WIND:
+			game.player.damage(9999.0)
+	_run(game, frames)
+	return game
+
+
+func _team_relics() -> Game:
+	Arena.fit(2)
+	var game: Game = preload("res://scenes/game.tscn").instantiate()
+	game.crew.assign([0, 1])
+	game.vehicles = PackedByteArray([1, 2, 0, 0])
+	add_child(game)
+	game.set_process(false)
+	game.enemies.spawn_enabled = false
+	game.day.moment = SUNSET
+	game.player.position = Arena.size / 2.0 + Vector2(-140, 40)
+	game.trucks[1].player.position = Arena.size / 2.0 + Vector2(150, -70)
+	for truck in game.trucks:
+		truck.weapons.weapons.clear()
+		truck.player.health = 60.0
+	game.player.add_relic(UpgradeOption.Type.RELIC_BOND)
+	game.player.add_relic(UpgradeOption.Type.RELIC_CREW)
+	for i in 12:
+		_add(game, Enemy.Type.FAST, Arena.size / 2.0 + Vector2(-110 + i * 22, (i % 5) * 34 - 90), 5000.0)
+	_run(game, 40)
+	return game
+
+
+func _relic_pause() -> Game:
+	var game := _relics_on()
+	game.pause_menu.open()
+	return game
+
+
+## Con todo conseguido, subir de nivel da un premio sin abrir nada.
+func _prize() -> Game:
+	var game := _battle(NOON)
+	game.player.health = game.player.max_health
+	game.player.fuel = game.player.max_fuel
+	game.give_prize(game.trucks[0], UpgradeManager.best_prize(game.player))
+	_run(game, 22, Vector2.RIGHT)
 	return game
 
 
@@ -498,9 +648,67 @@ func _witch(wave: int) -> Game:
 	for i in range(0, game.enemies.enemies.size(), 2):
 		game.enemies.enemies[i].health *= 0.5
 	_run(game, 50)
-	# El tablero recién se entera de la oleada en el primer cuadro: que no tape el cartel de la bruja
 	game.hud._announced_wave = wave
-	game.hud._banner_left = 3.0
+	return game
+
+
+## La onda a mitad de camino: los de adentro ya corren y se curan, y los de afuera todavía no.
+func _witch_wave() -> Game:
+	var game := _witch(8)
+	var witch: BufferZombie = game.enemies.enemies[0]
+	for enemy in game.enemies.enemies:
+		enemy.health = enemy.max_health * 0.5
+	witch.release_wave()
+	_run(game, 17)
+	return game
+
+
+func _witch_falls() -> Game:
+	var game := _witch(8)
+	game.enemies.enemies[0].take_damage(1e9)
+	_run(game, 16)
+	return game
+
+
+## Una invocadora sola, `frames` cuadros después de aparecer.
+func _tombs(is_great: bool, frames: int) -> Game:
+	var game := _game(NOON, 14 if is_great else 8)
+	game.weapons.weapons.clear()
+	var summoner := game.enemies.create(Enemy.Type.SUMMONER, CENTER)
+	if is_great:
+		summoner.mutate()
+	summoner.position = CENTER + Vector2(400, -40)
+	game.enemies.add_enemy(summoner)
+	_run(game, frames)
+	game.hud._announced_wave = game.enemies.current_wave
+	return game
+
+
+func _summoner_falls() -> Game:
+	var game := _tombs(false, 260)
+	game.enemies.enemies[0].take_damage(1e9)
+	_run(game, 8)
+	return game
+
+
+## Lo peor que puede pasar: cinco brujas de todos los tipos y doscientos zombis.
+func _great_coven() -> Game:
+	var game := _game(NOON, 16)
+	game.weapons.weapons.clear()
+	game.enemies.max_enemies = 225
+	var elite := game.enemies.create_elite(Enemy.Type.BUFFER, CENTER)
+	var great := game.enemies.create(Enemy.Type.SUMMONER, CENTER)
+	great.mutate()
+	var places: Array[Vector2] = [Vector2(-430, -200), Vector2(440, -190), Vector2(-420, 190), Vector2(430, 220), Vector2(0, -300)]
+	var witches: Array[Enemy] = [elite, great, game.enemies.create(Enemy.Type.SUMMONER, CENTER), game.enemies.create(Enemy.Type.BUFFER, CENTER), game.enemies.create(Enemy.Type.BUFFER, CENTER)]
+	for i in 5:
+		witches[i].position = CENTER + places[i]
+		game.enemies.add_enemy(witches[i])
+	for i in 190:
+		var zombie := _add(game, [Enemy.Type.FAST, Enemy.Type.SLOW, Enemy.Type.FAST, Enemy.Type.SPITTER, Enemy.Type.EXPLOSIVE, Enemy.Type.ARMORED][i % 6], CENTER + Vector2.from_angle(i * 2.4) * (150.0 + i * 2.6))
+		zombie.health *= 0.6 if i % 3 == 0 else 1.0
+	_run(game, 128)
+	game.hud._announced_wave = 16
 	return game
 
 
@@ -515,8 +723,6 @@ func _summoner() -> Game:
 	_run(game, 145)
 	_run(game, 85)
 	game.hud._announced_wave = 8
-	game.hud.announce("¡UNA INVOCADORA!", "Llama crías sin parar y se esconde atrás de la horda: buscala y matala")
-	game.hud._banner_left = 3.0
 	return game
 
 
@@ -531,8 +737,6 @@ func _great_summoner() -> Game:
 	_add(game, Enemy.Type.SUMMONER, CENTER + Vector2(-400, -60))
 	_run(game, 700)
 	game.hud._announced_wave = 14
-	game.hud.announce("¡UNA INVOCADORA MAYOR!", "Llama zombis con escudo y de los que escupen: buscala y matala")
-	game.hud._banner_left = 3.0
 	return game
 
 
@@ -550,18 +754,6 @@ func _coven() -> Game:
 	return game
 
 
-## Uno entra en la pantalla y otro todavía no se ve.
-func _elite_arrives() -> Game:
-	var game := _game(NOON, 7)
-	for type: Enemy.Type in [Enemy.Type.BUFFER, Enemy.Type.ARMORED]:
-		var elite := game.enemies.create_elite(type, CENTER + (Vector2(420, -110) if type == Enemy.Type.ARMORED else Vector2(-860, -120)))
-		game.enemies.add_enemy(elite)
-	_run(game, 14)
-	game.hud._announced_wave = 7
-	game.hud._elite_left = 2.5
-	return game
-
-
 ## Un mini jefe solo, `frames` cuadros después de marcar su ataque.
 func _elite_strikes(type: Enemy.Type, offset: Vector2, frames: int) -> Game:
 	var game := _game(NOON, 7)
@@ -574,7 +766,16 @@ func _elite_strikes(type: Enemy.Type, offset: Vector2, frames: int) -> Game:
 		_add(game, Enemy.Type.SLOW, CENTER + offset * 0.7 + Vector2.from_angle(i * TAU / 5.0) * 120.0)
 	_run(game, frames)
 	game.hud._announced_wave = 7
-	game.hud._elite_left = 0.0
+	return game
+
+
+func _hunters() -> Game:
+	var game := _game(NOON, 8)
+	game.weapons.weapons.clear()
+	for i in 3:
+		var hunter := _add(game, Enemy.Type.HUNTER, CENTER + Vector2(-330, -170 + i * 170), 9000.0)
+		hunter.attack._timer = i * 0.4
+	_run(game, 66)
 	return game
 
 

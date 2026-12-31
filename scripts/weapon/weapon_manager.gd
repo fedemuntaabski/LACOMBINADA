@@ -11,6 +11,8 @@ var effects: EffectLayer
 var fire_rate := 1.0
 ## Cuántas armas entran.
 var room := GameConfig.MAX_WEAPONS
+## Cuánto más pegan todas, también las que consiga después (1 = normal). Se cambia con strengthen().
+var strength := 1.0
 ## Son de otra camioneta: disparan sin sonido.
 var quiet := false:
 	set(value):
@@ -92,8 +94,15 @@ func add_weapon(type: Weapon.Type) -> bool:
 		return false
 	var weapon := Weapon.create(type)
 	weapon.quiet = quiet
+	weapon.damage *= strength
 	weapons.append(weapon)
 	return true
+
+
+func strengthen(factor: float) -> void:
+	strength *= factor
+	for weapon in weapons:
+		weapon.damage *= factor
 
 
 func can_add_weapon() -> bool:

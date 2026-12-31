@@ -14,7 +14,7 @@ from comun import IMG, RAIZ, acomodar, con_alfa, distancia_al_centro, escribir_l
 from figuras import CELDAS, CUADROS, DIRECCIONES
 
 ANCHO, ALTO = 2048, 1024  # con un píxel más, Godot le reserva el doble de memoria al abrirla
-ACHICAR = .93  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
+ACHICAR = .88  # las figuras se dibujan más grandes de lo que se ven: con todos los zombis, así entran justo
 ACHICAR_JEFES = .83  # así van casi al mismo tamaño que en pantalla
 ACHICAR_FINAL = .85  # el Sereno se agranda un poco al dibujarlo: a su tamaño, la imagen pesaría el doble
 VEHICULOS = ("player", "car", "motorcycle", "armored")
@@ -142,6 +142,73 @@ def orbe(base, oscuro):
     return imagen
 
 
+def metal(distancia, gx, gy, grosor, semilla, borde=1.6):
+    """Sombrea un caño de acero gastado y con óxido. `distancia` es al medio del caño y (gx, gy) hacia dónde crece.
+
+    Se ve desde arriba con la luz apenas corrida: así, cuando gira en el juego, no queda iluminado al revés.
+    """
+    alto, ancho = distancia.shape
+    n = np.clip(distancia / grosor, -1, 1)
+    nz = np.sqrt(1 - n * n)
+    nx, ny = gx * n, gy * n
+    luz = np.clip(nx * -.3 + ny * -.55 + nz * .78, 0, 1)
+    brillo = np.clip(nx * -.17 + ny * -.3 + nz * .94, 0, 1) ** 24
+    oxido = suave(ruido(alto, ancho, 1.5, semilla), .46, .68)[..., None]
+    grano = ruido(alto, ancho, .7, semilla + 1)[..., None]
+    color = np.array((142, 146, 152)) * (1 - oxido) + np.array((150, 80, 40)) * oxido
+    color = color * (.3 + .95 * luz[..., None]) * (.82 + .36 * grano) + brillo[..., None] * 160 * (1 - .7 * oxido)
+    filo = suave(np.abs(distancia), grosor - 3, grosor)[..., None]
+    color = color * (1 - filo) + np.array((20, 18, 18)) * filo
+    alfa = 1 - suave(np.abs(distancia), grosor + borde * 4 - 2, grosor + borde * 4)
+    return np.clip(color, 0, 255), alfa
+
+
+def eslabon(ancho, alto, radio, grosor, semilla):
+    """Eslabón de cadena acostado. Con `radio` es de frente (un óvalo hueco); sin él, de canto (una barra)."""
+    k = 8
+    y, x = (np.mgrid[0:alto * k, 0:ancho * k] + .5) / k * 4  # en cuartos de píxel, como el borde
+    cx, cy = ancho * 2, alto * 2
+    medio = ancho * 2 - radio * 4 - grosor * 4 - 3
+    dx = x - cx - np.clip(x - cx, -medio, medio)
+    dy = y - cy
+    lejos = np.maximum(np.hypot(dx, dy), 1e-6)
+    color, alfa = metal(lejos - radio * 4, dx / lejos, dy / lejos, grosor * 4, semilla, .9)
+    return con_alfa(color, alfa).resize((ancho, alto), Image.LANCZOS)
+
+
+def bola():
+    """La punta de la cadena: bola de hierro con púas, gastada y oxidada."""
+    lado, k = 48, 8
+    n = lado * k
+    y, x = (np.mgrid[0:n, 0:n] + .5) / k - lado / 2
+    r, angulo = np.hypot(x, y), np.arctan2(y, x)
+    color, alfa = np.zeros((n, n, 3)), np.zeros((n, n))
+    for i in range(8):  # las púas: un triángulo cada una, con un lado claro y otro oscuro
+        desvio = (angulo - i * math.tau / 8 + math.pi) % math.tau - math.pi
+        along, across = r * np.cos(desvio), r * np.sin(desvio)
+        medio = np.clip((23.7 - along) / 14 * 5.2, 0, 5.2)
+        borde = medio - np.abs(across)
+        dentro = suave(borde, -.3, .3) * (along > 8) * (along < 23.7)
+        clara = math.cos(i * math.tau / 8 - 4.1) * .5 + .5
+        tono = np.where(across < 0, 130 + 90 * clara, 62 + 55 * clara)
+        pua = np.stack((tono * .96, tono, tono * 1.06), -1)
+        pua = np.where((borde < 1.1)[..., None], np.array((22, 20, 20)), pua)
+        color = np.where(dentro[..., None] > 0, pua, color)
+        alfa = np.maximum(alfa, dentro)
+    radio = 12.2
+    nx, ny = x / radio, y / radio
+    nz = np.sqrt(np.clip(1 - nx * nx - ny * ny, 0, 1))
+    luz = np.clip(nx * -.42 + ny * -.55 + nz * .72, 0, 1)
+    oxido = suave(ruido(n, n, 1.6, 61), .42, .66)[..., None]
+    hierro = np.array((96, 100, 108)) * (1 - oxido) + np.array((138, 72, 36)) * oxido
+    hierro = hierro * (.28 + 1.05 * luz[..., None]) * (.84 + .32 * ruido(n, n, .8, 62))[..., None]
+    hierro += (luz ** 18 * 140)[..., None] + (np.exp(-((r - radio + 2.6) / .9) ** 2) * np.clip(nx * .7 + ny * .7, 0, 1) * 90)[..., None]
+    hierro = np.where((r > radio - 1.5)[..., None], np.array((20, 18, 18)), np.clip(hierro, 0, 255))
+    bolita = 1 - suave(r, radio - .2, radio + .2)
+    color = color * (1 - bolita[..., None]) + hierro * bolita[..., None]
+    return con_alfa(np.clip(color, 0, 255), np.maximum(alfa, bolita)).resize((lado, lado), Image.LANCZOS)
+
+
 def ajustado(imagen):
     """Le saca lo vacío de los costados sin moverle el centro."""
     izquierda, arriba, derecha, abajo = imagen.getbbox()
@@ -196,7 +263,8 @@ def main():
     caminatas = {nombre: sueltas.pop(nombre) for nombre in CELDAS}
     # Los jefes van aparte: juntos, descomprimir la imagen al empezar le pediría casi el doble de memoria al navegador
     jefes = {nombre: caminatas.pop(nombre) for nombre in list(caminatas) if nombre.endswith("_boss")}
-    final = {"night_guard": caminatas.pop("night_guard")}  # y en jefes.png ya no entra
+    # Y los que en jefes.png ya no entran: el Sereno y los mini jefes que no son la versión grande de otro
+    final = {nombre: caminatas.pop(nombre) for nombre in ("night_guard", "butcher_zombie", "electrician_zombie", "digger_zombie")}
     armar("atlas.png", "Atlas", "Dónde está cada imagen dentro de atlas.png.", sueltas | {
         "white": Image.new("RGBA", (32, 32), (255, 255, 255, 255)),
         "disc": blanco(64, 64, lambda d, k: d.ellipse([2 * k, 2 * k, 62 * k - 1, 62 * k - 1], 255)),
@@ -205,9 +273,12 @@ def main():
         "gas": gas(),
         "shadow": sombra(),
         "tracer": trazadora(),
+        "chain_face": eslabon(34, 24, 7, 3.6, 71),
+        "chain_edge": eslabon(32, 12, 0, 4.4, 83),
+        "chain_ball": bola(),
         "orb_normal": orbe((100, 180, 255), (50, 100, 200)),
         "orb_special": orbe((255, 180, 100), (200, 100, 50)),
         "orb_unique": orbe((255, 100, 255), (200, 50, 200)),
     }, caminatas, ACHICAR)
     armar("jefes.png", "BossAtlas", "Dónde está cada cuadro de los jefes dentro de jefes.png.", {"cracks": quebrado()}, jefes, ACHICAR_JEFES)
-    armar("sereno.png", "NightGuardAtlas", "Dónde está cada cuadro del Sereno dentro de sereno.png.", {}, final, ACHICAR_FINAL)
+    armar("sereno.png", "NightGuardAtlas", "Dónde está cada cuadro del Sereno y de los mini jefes dentro de sereno.png.", {}, final, ACHICAR_FINAL)

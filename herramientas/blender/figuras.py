@@ -405,6 +405,137 @@ def sereno():
     return armazon, dict(paso=16, rodilla=20, agachado=6, abierto=9, encorvado=10, mirada=22, brazos=(34, 26), codo=40, mano=6, balanceo=14, vaiven=7, cabeza_ladeada=0, rengo=0), .86
 
 
+def vara(desde, hasta, radio, material, armazon, hueso):
+    """Un caño recto entre dos lugares, pegado a un hueso: mangos, caños y antenas."""
+    desde, hasta = Vector(desde), Vector(hasta)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radio, depth=(hasta - desde).length, location=(desde + hasta) / 2,
+                                        rotation=(hasta - desde).to_track_quat("Z", "Y").to_euler())
+    objeto = bpy.context.object
+    bpy.ops.object.shade_smooth()
+    objeto.data.materials.append(material)
+    bpy.context.view_layer.update()
+    c.pegar(objeto, armazon, hueso)
+
+
+def cazador():
+    """El que dispara: chaleco y gorra naranjas, con una escopeta larga al frente."""
+    figura, armazon = base()
+    c.contextura(figura, dict(panza=1.05, pecho=1.08, brazo=1.0, antebrazo=1.0, muslo=1.0, cuello=1.0, mano=1.25, cabeza=1.12))
+    vestir(figura, m.piel("piel", (.20, .21, .15), (.09, .10, .07), sangre=.4, semilla=43))
+    c.prenda(figura, armazon, "camisa", c.remera(manga=.9, bajo=.92), .012, .02, m.tela("camisa", "cotton_jersey", (.16, .20, .10), mugre=.5, sangre=.2, semilla=6), roto=.25)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.16), .013, .02, m.tela("pantalon", "denim_fabric", (.24, .21, .13), semilla=7), roto=.3, semilla=2)
+    c.prenda(figura, armazon, "botas", lambda q: .26 - q[2], .02, 0, m.liso("botas", (.03, .02, .014)), roto=0, alisar=25)
+    naranja = m.brillo("naranja", (1, .36, .03), (.85, .20, .01), .5, .6)
+    c.prenda(figura, armazon, "chaleco", lambda q: min(c.remera(manga=1.5, bajo=1.0, escote=.12)(q), abs(q[0]) - .03 if q[1] < .02 else 1), .035, .015, naranja, roto=.1, semilla=3)
+    casquete((0, -.03, 1.63), (.128, .142, .105), lambda x, y, z: z > .02, naranja, armazon, "cabeza")
+    placa((0, -.185, 1.635), (.16, .13, .018), naranja, armazon, "cabeza", (6, 0, 0))
+    acero = m.liso("acero", (.10, .105, .12), .35, .6)
+    madera = m.liso("madera", (.22, .10, .04), .5)
+    # En reposo el brazo cuelga: lo que va hacia abajo queda apuntando al frente cuando lo levanta
+    vara((-.40, -.10, .92), (-.445, -.29, .22), .021, acero, armazon, "mano.R")
+    vara((-.40, -.145, .80), (-.435, -.295, .30), .016, acero, armazon, "mano.R")
+    placa((-.375, -.055, 1.03), (.05, .085, .30), madera, armazon, "mano.R", (15, 3, 0))
+    placa((-.43, -.24, .46), (.055, .06, .20), madera, armazon, "mano.R", (15, 3, 0))
+    ojos(armazon, m.brillo("ojos", (1, .25, .1), (1, .05, .02), 2.2), .017)
+    return armazon, dict(paso=20, rodilla=28, encorvado=10, mirada=8, brazos=(70, -14), brazo_derecho=(82, -4), codo=14, vaiven=5, balanceo=6, rengo=.1), .85
+
+
+def carnicero():
+    """Mini jefe: enorme, con el delantal blanco ensangrentado, la cuchilla en una mano y el gancho en la otra."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.5, panza=1.65, pecho=1.5, brazo=1.8, antebrazo=1.75, mano=1.5, muslo=1.5, pierna=1.35, pie=1.25, cuello=1.9, cabeza=1.12),
+                 [((0, -.05, 1.05), .42, .17)])
+    vestir(figura, m.piel("piel", (.40, .27, .23), (.24, .13, .11), sangre=.8, pelo=0, semilla=47))
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.14, alto=.97), .015, .03, m.tela("pantalon", "denim_fabric", (.10, .11, .15), mugre=.5, sangre=.5, semilla=5), roto=.3, semilla=4)
+    c.prenda(figura, armazon, "botas", lambda q: .28 - q[2], .022, 0, m.liso("botas", (.02, .017, .016)), roto=0, alisar=25)
+    delantal = m.tela("delantal", "cotton_jersey", (.95, .92, .86), mugre=.25, sangre=1.0, semilla=3)
+    c.prenda(figura, armazon, "peto", lambda q: min(.2 - abs(q[0]), q[2] - .95, 1.40 - q[2], .02 - q[1]), .035, .02, delantal, roto=.1)
+    pollera(armazon, delantal, 1.04, .42)
+    acero = m.liso("acero", (.50, .52, .55), .28, .7)
+    mango = m.liso("mango", (.10, .05, .03), .6)
+    hierro = m.liso("hierro", (.16, .15, .15), .45, .6)
+    # La cuchilla, parada sobre el puño
+    vara((-.43, .06, .74), (-.45, -.22, .70), .026, mango, armazon, "mano.R")
+    placa((-.455, -.46, .62), (.024, .46, .24), acero, armazon, "mano.R", (8, 0, 0))
+    # La cadena enrollada en el antebrazo y el gancho
+    for i in range(4):
+        bpy.ops.mesh.primitive_torus_add(major_radius=.105, minor_radius=.02, location=(.365 + i * .017, -.045 - i * .018, .98 - i * .055), rotation=(math.radians(18), math.radians(-16), 0))
+        aro = bpy.context.object
+        aro.data.materials.append(hierro)
+        bpy.context.view_layer.update()
+        c.pegar(aro, armazon, "antebrazo.L")
+    vara((.44, -.12, .72), (.48, -.22, .42), .02, hierro, armazon, "mano.L")
+    for i in range(7):
+        a = math.pi * i / 6
+        c.bola((.48, -.22 - .09 * (1 - math.cos(a)), .42 - .11 * math.sin(a)), .028 - i * .002, acero, armazon, "mano.L")
+    ojos(armazon, m.brillo("ojos", (1, .5, .2), (1, .1, .03), 2.2), .018)
+    return armazon, dict(paso=17, rodilla=22, agachado=6, abierto=9, encorvado=10, mirada=14, brazos=(44, 22), brazo_derecho=(72, 18), codo=26, balanceo=16, vaiven=9, cabeza_ladeada=5, rengo=0), .85
+
+
+def electricista():
+    """Mini jefe: casco amarillo, mameluco azul y una bobina que chispea en la espalda."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=1.1, panza=1.1, pecho=1.25, brazo=1.15, antebrazo=1.3, mano=1.5, muslo=1.1, pierna=1.1, pie=1.25, cuello=1.1, cabeza=1.12))
+    vestir(figura, m.piel("piel", (.26, .30, .34), (.10, .13, .17), sangre=.1, venas=(.25, .75, 1.0), brillo_venas=1.1, pelo=0, semilla=53))
+    mameluco = m.tela("mameluco", "denim_fabric", (.10, .26, .62), mugre=.4, sangre=.05, semilla=9)
+    c.prenda(figura, armazon, "pantalon", c.pantalon(bajo=.14, alto=1.05), .015, .025, mameluco, roto=.25, semilla=2)
+    c.prenda(figura, armazon, "campera", c.remera(manga=1.0, bajo=.95), .016, .025, mameluco, roto=.35, semilla=5)
+    c.prenda(figura, armazon, "guantes", lambda q: abs(q[0]) - .38, .02, 0, m.liso("guantes", (.75, .22, .03), .7), roto=0, alisar=12)
+    c.prenda(figura, armazon, "botas", lambda q: .26 - q[2], .022, 0, m.liso("botas", (.03, .03, .035)), roto=0, alisar=25)
+    cinta = m.brillo("cinta", (1, .85, .15), (.95, .6, .03), .8, .5)
+    c.prenda(figura, armazon, "cinta", lambda q: min(.03 - abs(q[2] - 1.12), .2 - abs(q[0])), .04, 0, cinta, roto=0)
+    amarillo = m.liso("amarillo", (.95, .62, .04), .3)
+    casquete((0, -.04, 1.625), (.142, .160, .130), lambda x, y, z: z > .05, amarillo, armazon, "cabeza")
+    casquete((0, -.05, 1.635), (.175, .200, .035), lambda x, y, z: z > -.3, amarillo, armazon, "cabeza")
+    cobre = m.liso("cobre", (.62, .27, .10), .3, .7)
+    hierro = m.liso("hierro", (.12, .13, .15), .5, .4)
+    rayo = m.brillo("rayo", (.85, .97, 1.0), (.15, .65, 1.0), 3.4)
+    # La mochila: una caja, dos bobinas y una esfera prendida en cada punta
+    placa((0, .20, 1.24), (.34, .12, .36), hierro, armazon, "pecho", (4, 0, 0))
+    for signo in (-1, 1):
+        vara((.13 * signo, .21, 1.38), (.19 * signo, .24, 1.80), .035, hierro, armazon, "pecho")
+        for i in range(6):
+            bpy.ops.mesh.primitive_torus_add(major_radius=.058, minor_radius=.016, location=((.135 + i * .009) * signo, .213 + i * .004, 1.44 + i * .055),
+                                             rotation=(0, math.radians(8 * signo), 0))
+            espira = bpy.context.object
+            bpy.ops.object.shade_smooth()
+            espira.data.materials.append(cobre)
+            bpy.context.view_layer.update()
+            c.pegar(espira, armazon, "pecho")
+        c.bola((.195 * signo, .245, 1.84), .075, rayo, armazon, "pecho")
+        c.bola((.45 * signo, -.15, .69), .055, rayo, armazon, "mano.L" if signo > 0 else "mano.R")
+    ojos(armazon, rayo, .021)
+    return armazon, dict(paso=20, rodilla=28, agachado=8, abierto=6, encorvado=14, mirada=16, brazos=(62, 24), codo=30, vaiven=8, balanceo=10, cabeza_ladeada=0, rengo=0), .92
+
+
+def sepulturero():
+    """Mini jefe: alto y flaco, con capucha y capa rotas, y la pala parada en la mano."""
+    figura, armazon = base()
+    c.contextura(figura, dict(cadera=.95, panza=.85, pecho=1.15, brazo=.95, antebrazo=1.0, mano=1.5, muslo=.95, pierna=.9, pie=1.25, cuello=1.0, cabeza=1.12))
+    vestir(figura, m.piel("piel", (.44, .42, .34), (.22, .20, .15), sangre=.15, pelo=0, semilla=59))
+    capa = m.tela("capa", "cotton_jersey", (.23, .17, .11), escala=1.6, mugre=.8, sangre=.05, semilla=4)
+
+    def manto(q):
+        cara = math.dist(q, (0, -.17, 1.56)) - .12
+        return min(q[2] - .86, cara, q[2] - .92 if abs(q[0]) > .25 else 1)
+    c.prenda(figura, armazon, "capa", manto, .035, .05, capa, roto=.6)
+    pollera(armazon, capa, 1.05, .22)
+    c.prenda(figura, armazon, "botas", lambda q: .3 - q[2], .02, 0, m.liso("botas", (.03, .022, .015)), roto=0, alisar=25)
+    tierra = m.liso("tierra", (.10, .065, .035), .95)
+    for centro, normal, radio in repartir(16, 31, lambda q: 1.2 < q.z < 1.46 and .06 < abs(q.x) < .24, (.02, .045)):
+        c.bola(centro + normal * .03, radio, tierra, armazon, "pecho", .7)
+    madera = m.liso("madera", (.30, .17, .07), .6)
+    acero = m.liso("acero", (.38, .39, .40), .35, .6)
+    vara((-.43, .42, .79), (-.44, -.58, .665), .024, madera, armazon, "mano.R")
+    placa((-.44, -.73, .647), (.23, .34, .03), acero, armazon, "mano.R", (7, 0, 0))
+    placa((-.43, .44, .79), (.16, .04, .04), madera, armazon, "mano.R", (7, 0, 0))
+    luz = m.brillo("luz", (.75, 1, .55), (.25, .9, .15), 2.8)
+    ojos(armazon, luz, .021)
+    # Un farolito verde en la cintura
+    c.bola((.16, -.19, .93), .045, luz, armazon, "cadera", 1.3)
+    return armazon, dict(paso=20, rodilla=26, agachado=6, abierto=5, encorvado=26, mirada=22, brazos=(30, 20), brazo_derecho=(58, 20), codo=30, vaiven=6, balanceo=8, cabeza_ladeada=0, rengo=0), .92
+
+
 # nombre: (función, píxeles de la foto, metros que entran en ella). arte/figuras.py la achica a la mitad
 FIGURAS = {
     "fast_zombie": (rapido, 272, 2.15), "slow_zombie": (gordo, 360, 2.15), "explosive_zombie": (explosivo, 292, 2.15),
@@ -412,6 +543,8 @@ FIGURAS = {
     "bruiser_boss": (aplastador, 680, 2.45), "infector_boss": (infectador, 544, 2.35),
     "leaper_zombie": (saltador, 250, 2.15), "armored_zombie": (blindado, 268, 2.15),
     "stalker_boss": (acechador, 480, 2.35), "scrapper_boss": (chatarrero, 528, 2.35), "night_guard": (sereno, 560, 2.45),
+    "hunter_zombie": (cazador, 312, 2.35), "butcher_zombie": (carnicero, 400, 2.25), "electrician_zombie": (electricista, 400, 2.35),
+    "digger_zombie": (sepulturero, 400, 2.6),
 }
 
 

@@ -178,7 +178,7 @@ MEJORAS = (
     ("    kkkkkk    ", "  kkWWWWRRkk  ", " kWWWWWWWRRRk ", " kWWWWWWWRRRk ", "kWWWWWWWrRRRRk", "kWWWWWWrWWRRRk", "kWWWWkkrWWWRRk", "kWWWWkkWWWWRRk", " kkkkkkkkkkkk "),
     ("     gggg     ", "      LL      ", "   VVVVVVVV   ", "  VWVVVVVVVv  ", "  VWVVVVVVVv  ", "  VWVVYYVVVv  ", "  VVVYYYYVVv  ", "  VVVYYYYVVv  ", "  VVVVYYVVvv  ", "  VVVVVVVvvv  ", "   vvvvvvvv   "),
 )
-# Lo propio de cada vehículo, en el orden de UpgradeOption.Type a partir de VEHICLE_TOOLBOX, y la puesta a punto
+# Lo propio de cada vehículo, en el orden de UpgradeOption.Type a partir de VEHICLE_TOOLBOX, y el arreglo rápido
 PROPIAS = (
     # Camioneta: taller, torreta y cinta
     ("  LL   LL     ", " LL     LL    ", " LG     GL    ", " LLG   GLL    ", "  GLLLLLG     ", "    GLG       ", "    LLG  RRR  ", "    LLG  R R  ", "    LLGRRRRRR ", "    LLGRRYRRr ", "     g RRRRRr "),
@@ -193,7 +193,7 @@ PROPIAS = (
     # Blindado: coraza explosiva y topadora
     (" Y    O    Y  ", "  O  OOO  O   ", "   gGGGGGg    ", "  gGLLLLLGg   ", " OGLWWLLLGGO  ", "OOGLWLLLLGGOO ", " OGLLLLLLGGO  ", "  gGLLLLGGg   ", "   gGGGGGg    ", "  O  OOO  O   ", " Y    O    Y  "),
     ("LL            ", "LG      YYY   ", "LG     YBBY   ", "LG     YBBYYY ", "LGgggggYYYYYYO", "LG   YYYYYYYYO", "LGgggYYYYYYYYO", "LG    kkkkkk  ", "LG   kGkGkGkk ", "LL    kkkkkk  "),
-    # Puesta a punto
+    # Arreglo rápido
     ("     VVVV     ", "     VWWV     ", "     VWWV     ", " VVVVVWWVVVVV ", " VWWWWWWWWWWV ", " VWWWWWWWWWWv ", " VVVVVWWVVVVv ", "     VWWv     ", "     VWWv     ", "     vvvv     "),
     # Auto: doble escape, dos caños que largan una onda cada uno
     (" WWWW    WWWW ", "WB  BW  WB  BW", "      WW      ", "  WW      WW  ", " W  W    W  W ", "              ", "  YY      YY  ", " LkkL    LkkL ", " LGGg    LGGg ", " LGGg    LGGg ", " LGGggggggGGg ", "  gGGGGGGGGg  ", "    gggggg    "),
@@ -203,6 +203,35 @@ PROPIAS = (
     (" LLLL         ", "LG  LG        ", "L    L        ", "LG  LLLLL     ", " LLLLG  LG    ", "    L    L    ", "    LG  LLLLL ", "     LLLLG  LG", "        L    L", "        LG  LG", "         LLLL "),
     # Blindado: trituradora, dos rodillos con dientes y la cruz de lo que cura
     ("     vVVv     ", "     VWWV     ", "  vVVVWWVVVv  ", "  VWWWWWWWWV  ", "  vVVVWWVVVv  ", "     VWWV     ", "     vVVv     ", " L  L  L  L  L", "LGGLGGLGGLGGLG", "gGGgGGgGGgGGgG", " L  L  L  L  L", "LGGLGGLGGLGGLG", "gggggggggggggg"),
+)
+# Las reliquias, en el orden de UpgradeOption.Type a partir de RELIC_DRONE, y los premios de nafta y de furia
+RELIQUIAS = (
+    # Dron
+    (" BBBB    BBBB ", "  kk      kk  ", "   gg    gg   ", "    gDDDDg    ", "    DHHDDd    ", "    DHEEDd    ", "    DDEEDd    ", "    gddddg    ", "   gg kk gg   ", "  kk  kk  kk  ", " BBBB kk BBBB ", "      YY      "),
+    # Bolas de demolición
+    ("L             ", " G            ", "  L   L  L    ", "   G  GGGGg   ", "    LGLLGGGg  ", "    GLWLGGGGg ", "  LLGLLGGGGGLL", "    GGGGGGGg  ", "    gGGGGGgg  ", "     gGGGgg   ", "    L ggg L   ", "       L      "),
+    # Tormenta
+    ("     SSSS     ", "   SSwwwwSS   ", " SSwwwwwwwwSS ", "SwwwwwwwwwwwwS", "sSSSSSSSSSSSSs", " sssssssssss  ", "   YY    YY   ", "  YY    YY    ", "  YYYY  YYYY  ", "    YY    YY  ", "   YY    YY   ", "   Y     Y    "),
+    # Reacción en cadena
+    ("  O           ", " OYO   Y      ", "OYWYO O O     ", " OYO   O   Y  ", "  O  Y    O O ", "    OYO  OYYYO", "   OYWYO YYWYY", "    OYO  OYYYO", "  Y  O    O O ", " OYO       Y  ", "OYWYO   Y     ", " OYO   OYO    ", "  O     O     "),
+    # Tanque de sangre
+    ("      E       ", "      E       ", "     EEE      ", "     EEe      ", "    EPEEe     ", "   EPwEEEe    ", "   EPwEEEe    ", "  EPwEEEEEe   ", "  EPEEEEEEe   ", "  EPEEEEEEe   ", "   EEEEEEe    ", "    eeeee     "),
+    # Corazón de hielo
+    ("  CCC   CCC   ", " CwwCC CCCCc  ", "CwwCCCCCCCCCc ", "CwCCCwCwCCCCc ", "CCCCCCwCCCCCc ", "CCCwwwwwwwCCc ", " CCCCCwCCCCc  ", "  CCCwCwCCc   ", "   CCCCCCc    ", "    CCCCc     ", "     CCc      ", "      c       "),
+    # Segundo aliento
+    ("DD    DD    DD", "HDD  DHHD  DDd", " HDD DHHD DDd ", " HDDDDHHDDDDd ", "  HDDEEEEDDd  ", "  HDDEPEEDDd  ", "   HDEEEEDd   ", "    DDEEDD    ", "     DHHD     ", "     DHHD     ", "    DD  DD    ", "   DD    DD   "),
+    # Todo o nada
+    ("  wwwwwwww    ", " wwwwwwwwwwS  ", " wwEwwwwEwwS  ", " wwwwwwwwwwS  ", " wwwwEEwwwwS  ", " wwwwEEwwwwS  ", " wwwwwwwwwwS  ", " wwEwwwwEwwS  ", " wwwwwwwwwwS  ", "  SSSSSSSSSs  "),
+    # Refinería
+    ("    C    C    ", "  C   C    C  ", "    C   CC    ", "      CC      ", "  RRRRRRRR gg ", "  RwRRRRRr  g ", "  RRYYYYRr  g ", "  RRYYYYRrggg ", "  RwRYYRRr  g ", "  RwRRRRRr    ", "  RRRRRRRr    ", "  rrrrrrrr    "),
+    # Cable pelado
+    ("LL          LL", "LGk        kGL", "LGkY  YY  YkGL", "LGkYYYY YYYkGL", "LGk YY   Y kGL", "LL          LL", "      BB      ", "     BB       ", "    BBBB      ", "      BB      ", "     BB       "),
+    # Buena yunta
+    ("  VVV    VVV  ", " VWVVV  VWVVV ", " VVVVV  VVVVV ", "  VVV    VVV  ", " VVVVVwwVVVVV ", "VVVVVwwwwVVVVV", "VVVVVwwwwVVVVV", "vVVVVVwwVVVVVv", " vVVVvVVvVVVv ", "  vvv vv vvv  "),
+    # Bidón lleno
+    ("    gggg   gg ", "   gg  gg  gG ", "   RRRRRRRRGg ", "  RRRRRRRRRR  ", "  RwRYYYYRRr  ", "  RwRYRRRRRr  ", "  RRRYYYRRRr  ", "  RRRYRRRRRr  ", "  RRRYRRRRRr  ", "  RRRRRRRRRr  ", "  rrrrrrrrrr  "),
+    # Furia
+    ("  M   M   M   ", " MMM MMM MMM  ", " YYY YYY YYY  ", " YYY YYY YYY  ", " YYY YYY YYY  ", " aaa aaa aaa  ", "              ", " E  E  E  E   ", " EE EE EE EE  ", "  EE EE EE EE ", " EE EE EE EE  ", " E  E  E  E   "),
 )
 # En el orden de Weapon.Type
 ESPECIALES = (
@@ -378,6 +407,7 @@ def main():
         "upgrades": tira(MEJORAS),
         "specials": tira(ESPECIALES),
         "own": tira(PROPIAS),
+        "relics": tira(RELIQUIAS),
         "evolutions": pegar([evolucion(filas) for filas in ARMAS]),
         "emotes": pegar(gestos()),
     }

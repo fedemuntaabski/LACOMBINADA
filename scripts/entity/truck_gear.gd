@@ -13,6 +13,7 @@ const JUMP_REACH := 170.0
 ## Cuánto empuja la coraza explosiva, en píxeles.
 const SWEEP_PUSH := 60.0
 const NITRO_FIRE_TIME := 0.03
+const CURSE_MOTE_TIME := 0.05
 
 var player: Player
 var enemies: EnemyManager
@@ -27,6 +28,7 @@ var _fire_timer := 0.0
 var _tesla_timer := 0.0
 var _struck: Array[Enemy] = []
 var _nitro_timer := 0.0
+var _curse_timer := 0.0
 ## El estampido: cuánto lleva cargado, de dónde y hacia dónde salió, cuánto avanzó (-1 si no hay ninguno) y a cuántos agarró.
 var _boom_charge := 0.0
 var _boom_origin := Vector2.ZERO
@@ -56,6 +58,11 @@ func step(delta: float) -> void:
 		if _nitro_timer >= NITRO_FIRE_TIME:
 			_nitro_timer = 0.0
 			effects.nitro(player.position + exhaust_point().rotated(player.rotation), Vector2.DOWN.rotated(player.rotation))
+	if player.curse_left > 0.0 and effects != null:
+		_curse_timer += delta
+		if _curse_timer >= CURSE_MOTE_TIME:
+			_curse_timer = 0.0
+			effects.aura_mote(player.position, Player.CURSE_RADIUS, Player.CURSE_COLOR)
 	if player.has_special(UpgradeOption.Type.VEHICLE_BOOM):
 		_step_boom(delta)
 	if player.has_special(UpgradeOption.Type.VEHICLE_CHAINS):
@@ -143,6 +150,7 @@ static func _boom_width(run: float) -> float:
 
 ## Andando, las cadenas lastiman cada tanto a los que pasan rozando. No los empujan.
 func _step_chains(delta: float) -> void:
+	player.swing_chains(delta)
 	_chains_timer += delta
 	if _chains_timer < GameConfig.CHAINS_TICK or not player.is_moving():
 		return

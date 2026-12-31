@@ -11,6 +11,9 @@ var bytes := PackedByteArray()
 var broken := false
 
 var _at := 0
+## Lo que todavía no completa un byte, al escribir o al leer de a bits.
+var _bits := 0
+var _bit_count := 0
 
 
 static func from(received: PackedByteArray, start := 0) -> Packet:
@@ -22,6 +25,8 @@ static func from(received: PackedByteArray, start := 0) -> Packet:
 
 func clear() -> void:
 	bytes.clear()
+	_bits = 0
+	_bit_count = 0
 
 
 func is_finished() -> bool:
@@ -48,6 +53,24 @@ func add_int(value: int) -> void:
 	add_short(value >> 16)
 
 
+## Un número que ocupa solo `count` bits. Al terminar con los de a bits hay que llamar a `align`.
+func add_bits(value: int, count: int) -> void:
+	_bits |= value << _bit_count
+	_bit_count += count
+	while _bit_count >= 8:
+		bytes.append(_bits & 0xff)
+		_bits >>= 8
+		_bit_count -= 8
+
+
+## Completa el byte empezado: lo que sigue va de a bytes enteros. Al leer se llama en el mismo lugar.
+func align() -> void:
+	if _bit_count > 0 and _at == 0:
+		bytes.append(_bits & 0xff)
+	_bits = 0
+	_bit_count = 0
+
+
 ## Un número de 0 a 1 en un byte. Lo que no es cero nunca se redondea a cero.
 func add_ratio(value: float) -> void:
 	bytes.append(clampi(ceili(value * 255.0), 0, 255))
@@ -68,6 +91,26 @@ func add_point(point: Vector2) -> void:
 	bytes.append(x & 0xff)
 	bytes.append(x >> 8 | (y & 0xf) << 4)
 	bytes.append(y >> 4)
+
+
+## El lugar tal como lo va a leer el que lo reciba.
+static func rounded_point(point: Vector2) -> Vector2:
+	return Vector2(clampi(roundi(point.x / Arena.size.x * POINT_STEPS), 0, 4095) / POINT_STEPS * Arena.size.x,
+			clampi(roundi(point.y / Arena.size.y * POINT_STEPS), 0, 4095) / POINT_STEPS * Arena.size.y)
+
+
+func read_bits(count: int) -> int:
+	while _bit_count < count:
+		if _at >= bytes.size():
+			broken = true
+			return 0
+		_bits |= bytes[_at] << _bit_count
+		_at += 1
+		_bit_count += 8
+	var value := _bits & (1 << count) - 1
+	_bits >>= count
+	_bit_count -= count
+	return value
 
 
 func read_byte() -> int:

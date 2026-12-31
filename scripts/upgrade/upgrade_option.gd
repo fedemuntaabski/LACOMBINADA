@@ -10,9 +10,12 @@ enum Type {
 	WEAPON_EVOLUTION,
 	VEHICLE_TOOLBOX, VEHICLE_TURRET, VEHICLE_AMMO_BELT, VEHICLE_NITRO, VEHICLE_BOOM, VEHICLE_DODGE, VEHICLE_STREAK,
 	VEHICLE_BURST_ARMOR, VEHICLE_BULLDOZER,
-	VEHICLE_BOTH,
+	PRIZE_REPAIR,
 	VEHICLE_TWIN_BOOM,
 	VEHICLE_AIR_INTAKE, VEHICLE_CHAINS, VEHICLE_GRINDER,
+	RELIC_DRONE, RELIC_BALLS, RELIC_STORM, RELIC_CHAIN, RELIC_BLOOD, RELIC_ICE, RELIC_WIND, RELIC_ALL_IN, RELIC_REFINERY,
+	RELIC_BOND, RELIC_CREW,
+	PRIZE_FUEL, PRIZE_RAGE,
 }
 
 ## Equipo de la camioneta que se consigue una sola vez: título y qué hace.
@@ -40,6 +43,28 @@ const OWN_SPECIALS: Dictionary[Type, Array] = {
 	Type.VEHICLE_BURST_ARMOR: ["Coraza explosiva", "Cuando te pegan estalla: %d de daño alrededor, cada %d segundos" % [GameConfig.BURST_ARMOR_DAMAGE, GameConfig.BURST_ARMOR_COOLDOWN]],
 	Type.VEHICLE_BULLDOZER: ["Topadora", "Atropellar pega un %d %% más y recibís solo el %d %% del golpe" % [(GameConfig.BULLDOZER_DAMAGE - 1.0) * 100.0 + 0.5, GameConfig.BULLDOZER_PROTECTION * 100.0 + 0.5]],
 	Type.VEHICLE_GRINDER: ["Trituradora", "Cada zombi que aplastás te cura %d de vida en vez de %d" % [GameConfig.ARMORED_RAM_REPAIR * GameConfig.GRINDER_REPAIR, GameConfig.ARMORED_RAM_REPAIR]],
+}
+## Las reliquias: doradas, únicas, y cada jugador se lleva unas pocas en toda la partida.
+const RELICS: Dictionary[Type, Array] = {
+	Type.RELIC_DRONE: ["Dron guardián", "Te sigue a todos lados y les dispara solo a los que se acercan"],
+	Type.RELIC_BALLS: ["Bolas de demolición", "Dos bolas con púas giran a tu alrededor. Pesan: andás un %d %% más lento" % ((1.0 - GameConfig.RELIC_BALLS_SPEED) * 100.0 + 0.5)],
+	Type.RELIC_STORM: ["Tormenta propia", "Cada %d zombis que mueren cerca tuyo caen %d rayos del cielo" % [GameConfig.RELIC_STORM_KILLS, GameConfig.RELIC_STORM_BOLTS]],
+	Type.RELIC_CHAIN: ["Reacción en cadena", "Uno de cada %d zombis que mueren cerca tuyo explota, y puede hacer explotar a otros" % roundi(1.0 / GameConfig.RELIC_CHAIN_CHANCE)],
+	Type.RELIC_BLOOD: ["Tanque de sangre", "Cada %d zombis que mueren cerca tuyo recuperás %d de vida" % [GameConfig.RELIC_BLOOD_KILLS, GameConfig.RELIC_BLOOD_HEAL]],
+	Type.RELIC_ICE: ["Corazón de hielo", "Cuando te lastiman congelás a todos los que tenés cerca. Se recarga en %d segundos" % GameConfig.RELIC_ICE_COOLDOWN],
+	Type.RELIC_WIND: ["Segundo aliento", "Una sola vez: cuando estás por caer volvés con media vida y una explosión"],
+	Type.RELIC_ALL_IN: ["Todo o nada", "Tus armas pegan un %d %% más fuerte, pero te queda la mitad de la vida" % ((GameConfig.RELIC_ALL_IN_DAMAGE - 1.0) * 100.0 + 0.5)],
+	Type.RELIC_REFINERY: ["Refinería", "La experiencia de todo el mapa viene sola, y cada orbe que juntás te carga nafta"],
+	Type.RELIC_BOND: ["Cable pelado", "Un rayo te une a los compañeros que tenés cerca y quema a los zombis que lo cruzan"],
+	Type.RELIC_CREW: ["Buena yunta", "Al lado de un compañero, los dos recuperan %d de vida cada 10 segundos" % (GameConfig.RELIC_CREW_HEAL * 10.0 + 0.5)],
+}
+## Las que no sirven de nada jugando solo.
+const TEAM_RELICS: Array[Type] = [Type.RELIC_BOND, Type.RELIC_CREW]
+## Premios que se cobran en el momento. Salen cuando ya no queda nada mejor.
+const PRIZES: Dictionary[Type, Array] = {
+	Type.PRIZE_REPAIR: ["Arreglo rápido", "Recuperás ahora mismo el %d %% de la vida" % (GameConfig.PRIZE_REPAIR_PART * 100.0 + 0.5)],
+	Type.PRIZE_FUEL: ["Bidón lleno", "+%d de nafta ahora mismo" % GameConfig.PRIZE_FUEL_AMOUNT],
+	Type.PRIZE_RAGE: ["Furia", "Disparás un %d %% más rápido durante %d segundos" % [(GameConfig.PRIZE_RAGE_RATE - 1.0) * 100.0 + 0.5, GameConfig.PRIZE_RAGE_TIME]],
 }
 ## Lo mismo para cada arma, en el orden de Weapon.Type.
 const WEAPON_SPECIALS: Array[Array] = [
@@ -69,6 +94,8 @@ var title: String
 var description: String
 ## Solo vale para las armas nuevas y las mejoras de arma.
 var weapon_type: Weapon.Type
+## Un renglón al pie de la tarjeta, si hace falta: cuántas lleva y cuántas entran.
+var note := ""
 
 
 func _init(option_type: Type, option_title: String, option_description: String,
@@ -80,12 +107,20 @@ func _init(option_type: Type, option_title: String, option_description: String,
 
 
 func is_vehicle_upgrade() -> bool:
-	return type == Type.VEHICLE_HEALTH or type == Type.VEHICLE_SPEED or type == Type.VEHICLE_BOTH or type in VEHICLE_SPECIALS or is_own()
+	return type == Type.VEHICLE_HEALTH or type == Type.VEHICLE_SPEED or type in VEHICLE_SPECIALS or is_own() or is_relic() or is_prize()
 
 
 ## De las que tiene un solo vehículo.
 func is_own() -> bool:
 	return type in OWN_SPECIALS
+
+
+func is_relic() -> bool:
+	return type in RELICS
+
+
+func is_prize() -> bool:
+	return type in PRIZES
 
 
 func is_evolution() -> bool:

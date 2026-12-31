@@ -3,8 +3,9 @@ extends RefCounted
 ## El ataque propio de un mini jefe: lo marca en el piso, espera un momento y pega.
 ##
 ## El blindado embiste por una franja y queda clavado, el portador escupe tres bombas de ácido y la bruja maldice el lugar
-## donde está la camioneta. El saltador no usa esto: encadena sus saltos (ver LeaperZombie). En un invitado hace la misma
-## cuenta desde que le avisan, pero no lastima.
+## donde está la camioneta: a la que agarra le pega y la deja engrillada un rato. El saltador no usa esto: encadena sus
+## saltos (ver LeaperZombie). Los que tienen una mecánica más larga van en su propio archivo: HookAttack, FenceAttack,
+## DigAttack y AimAttack. En un invitado hace la misma cuenta desde que le avisan, pero no lastima.
 
 ## Marcó su ataque: `target` es adónde apunta.
 signal warned(enemy: Enemy, target: Vector2)
@@ -14,7 +15,7 @@ signal acid_fell(center: Vector2)
 enum State { RESTING, WARNING, RUSHING, SPENT }
 
 const RED := Color(1.0, 0.16, 0.08)
-const HEX := Color(0.85, 0.45, 1.0)
+const HEX := Color(1.0, 0.2, 0.45)
 const ACID := Color(0.5, 0.78, 0.14)
 const BOMBS := 3
 ## Hacia dónde se abren la segunda y la tercera bomba, respecto de la primera.
@@ -26,7 +27,7 @@ const CHEVRON_GAP := 70.0
 
 var state := State.RESTING
 var target := Vector2.ZERO
-## Las camionetas de la partida. En un invitado queda vacía.
+## Las camionetas de la partida.
 var players: Array[Player] = []
 
 var _owner: Enemy
@@ -44,13 +45,32 @@ func _init(owner: Enemy) -> void:
 func step(delta: float, prey: Vector2) -> bool:
 	if state == State.RESTING:
 		_timer -= delta
-		if _timer > 0.0 or _owner.get_position().distance_squared_to(prey) > _reach() ** 2:
+		if _timer > 0.0 or _owner.get_position().distance_squared_to(prey) > _attack_range() ** 2:
 			return false
 		_begin(prey)
 		warned.emit(_owner, target)
 	else:
 		advance(delta)
+	return _is_rooted()
+
+
+## Si mientras tanto se queda quieto.
+func _is_rooted() -> bool:
 	return state != State.RESTING
+
+
+## Bajo tierra casi no se lo puede lastimar; `depth` es cuánto se hundió, de 0 a 1.
+func is_buried() -> bool:
+	return false
+
+
+func depth() -> float:
+	return 0.0
+
+
+## Hacia dónde mira mientras ataca a la que está en `prey`.
+func facing(prey: Vector2) -> Vector2:
+	return prey
 
 
 ## Lo mismo en un invitado: `late` es lo que tardó en llegar el aviso.
@@ -79,7 +99,7 @@ func advance(delta: float) -> void:
 ## Lo corta: vuelve a esperar.
 func cancel() -> void:
 	state = State.RESTING
-	_timer = GameConfig.ELITE_ATTACK_WAIT
+	_timer = _rest_time()
 	_owner.rushing = false
 
 
@@ -105,7 +125,11 @@ func threatens(point: Vector2, margin: float) -> bool:
 	return point.distance_to(target) < GameConfig.ELITE_HEX_RADIUS + margin
 
 
-func _reach() -> float:
+func _rest_time() -> float:
+	return GameConfig.ELITE_ATTACK_WAIT
+
+
+func _attack_range() -> float:
 	match _owner.type:
 		Enemy.Type.ARMORED:
 			return GameConfig.ELITE_CHARGE_RANGE
@@ -121,15 +145,20 @@ func _begin(prey: Vector2) -> void:
 		_way = Vector2.RIGHT
 	state = State.WARNING
 	_owner.rushing = false
+	if _owner is ArmoredZombie:
+		_owner.facing = _way.angle()
+	_total = _warning_time()
+	_timer = _total
+
+
+## Cuánto avisa.
+func _warning_time() -> float:
 	match _owner.type:
 		Enemy.Type.ARMORED:
-			_total = GameConfig.ELITE_CHARGE_WARNING
-			_owner.facing = _way.angle()
+			return GameConfig.ELITE_CHARGE_WARNING
 		Enemy.Type.BROOD_CARRIER:
-			_total = GameConfig.ELITE_ACID_WARNING
-		_:
-			_total = GameConfig.ELITE_HEX_WARNING
-	_timer = _total
+			return GameConfig.ELITE_ACID_WARNING
+	return GameConfig.ELITE_HEX_WARNING
 
 
 func _fire() -> void:
@@ -143,9 +172,10 @@ func _fire() -> void:
 			for i in BOMBS:
 				_drop_bomb(_bomb_place(i))
 		_:
+			_curse()
 			_strike(target, GameConfig.ELITE_HEX_RADIUS, GameConfig.ELITE_HEX_DAMAGE)
 			if _is_seen(target):
-				_owner.effects.hex_burst(target, GameConfig.ELITE_HEX_RADIUS)
+				_owner.effects.hex_burst(target, GameConfig.ELITE_HEX_RADIUS, HEX)
 				Sound.play_explosion()
 	cancel()
 
@@ -189,9 +219,18 @@ func _crash() -> void:
 
 
 func _strike(center: Vector2, radius: float, strength: float) -> void:
+	if _owner.mirrored:
+		return
 	for player in players:
 		if player.alive and center.distance_to(player.position) <= radius:
 			player.damage(_owner.contact_damage() * strength, Enemy.NAMES[_owner.type])
+
+
+## A las que agarra la maldición las deja engrilladas, salvo que la chapa reactiva frene el golpe.
+func _curse() -> void:
+	for player in players:
+		if player.alive and not player.shield_ready and target.distance_to(player.position) <= GameConfig.ELITE_HEX_RADIUS:
+			player.curse()
 
 
 func _is_seen(center: Vector2) -> bool:
@@ -215,7 +254,7 @@ func draw_ground(item: CanvasItem) -> void:
 	var progress := clampf(1.0 - _timer / _total, 0.0, 1.0)
 	match _owner.type:
 		Enemy.Type.ARMORED:
-			_draw_lane(item, progress)
+			_draw_lane(item, progress, GameConfig.ELITE_CHARGE_LENGTH, _lane())
 		Enemy.Type.BROOD_CARRIER:
 			for i in BOMBS:
 				_draw_circle(item, _bomb_place(i), GameConfig.ELITE_ACID_RADIUS, progress)
@@ -235,14 +274,13 @@ func _draw_circle(item: CanvasItem, center: Vector2, radius: float, progress: fl
 
 
 ## Una franja que se va llenando, con flechas que dicen para dónde.
-func _draw_lane(item: CanvasItem, progress: float) -> void:
-	var width := _lane()
+func _draw_lane(item: CanvasItem, progress: float, length: float, width: float) -> void:
 	item.draw_set_transform(_owner.position, _way.angle())
-	DrawUtil.rect(item, Rect2(0, -width / 2.0, GameConfig.ELITE_CHARGE_LENGTH, width), Color(RED, 0.2))
-	DrawUtil.rect(item, Rect2(0, -width / 2.0, GameConfig.ELITE_CHARGE_LENGTH * progress, width), Color(RED, 0.26))
+	DrawUtil.rect(item, Rect2(0, -width / 2.0, length, width), Color(RED, 0.2))
+	DrawUtil.rect(item, Rect2(0, -width / 2.0, length * progress, width), Color(RED, 0.26))
 	for side: float in [-1.0, 1.0]:
-		DrawUtil.rect(item, Rect2(0, side * width / 2.0 - 1.5, GameConfig.ELITE_CHARGE_LENGTH, 3.0), Color(RED, 0.7))
-	for i in range(1, int(GameConfig.ELITE_CHARGE_LENGTH / CHEVRON_GAP)):
+		DrawUtil.rect(item, Rect2(0, side * width / 2.0 - 1.5, length, 3.0), Color(RED, 0.7))
+	for i in range(1, int(length / CHEVRON_GAP)):
 		var tip := _way * i * CHEVRON_GAP + _owner.position
 		for side: float in [-1.0, 1.0]:
 			item.draw_set_transform(tip, _way.angle() + side * 2.4)

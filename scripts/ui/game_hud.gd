@@ -38,12 +38,9 @@ const LOW_HEALTH := 0.3
 ## Marco del arma que ya tiene su mejora especial.
 const SPECIAL_SLOT := Color(1.25, 0.95, 1.6)
 const EVOLVED_SLOT := Color(2.1, 1.5, 0.6)
-const BANNER_TIME := 2.4
+const BANNER_TIME := 1.8
 ## El cartel que además explica algo queda más tiempo.
 const LONG_BANNER_TIME := 4.0
-## Cuánto queda el aviso de que llegó un mini jefe. Va debajo del cartel, para que no se tapen.
-const ELITE_TIME := 3.4
-const ELITE_LINE := 266.0
 
 var game: Game
 var player: Player
@@ -56,7 +53,6 @@ var events: EventManager:
 		events.started.connect(func(kind: EventManager.Kind, _place: Vector2) -> void:
 			announce(EventManager.NAMES[kind], EventManager.DETAILS[kind]))
 		events.night_changed.connect(_on_night_changed)
-		events.hunt_ended.connect(_on_hunt_ended)
 		var panel := EventPanel.new()
 		panel.events = events
 		add_child(panel)
@@ -70,7 +66,7 @@ var _vignette := _layer(_draw_vignette)
 var _banner := _layer(_draw_banner)
 var _notices := _layer(_draw_notices)
 var _crew := _layer(_draw_crew)
-var _elites := _layer(_draw_elites)
+var _guide := _layer(_draw_guide)
 
 var _plates_state := 0
 var _dials_state := 0
@@ -93,13 +89,10 @@ var _announced_wave := 0
 var _announced_stage := 0
 ## Adónde manda el jefe a ir, si pide algo. INF si no.
 var _goal := Vector2.INF
-## Cuál de Enemy.ELITES llegó, y cuánto falta para que se vaya el aviso.
-var _elite_index := 0
-var _elite_left := 0.0
 
 
 func _ready() -> void:
-	for layer: Control in [_vignette, _crew, _elites, _plates, _dials, _texts, _banner, _notices]:
+	for layer: Control in [_vignette, _crew, _guide, _plates, _dials, _texts, _banner, _notices]:
 		add_child(layer)
 	_vignette.hide()
 	_banner.hide()
@@ -125,18 +118,18 @@ func _process(delta: float) -> void:
 	if _crew.visible:
 		_crew.queue_redraw()
 	var is_over := _is_over()
-	_elite_left = maxf(0.0, _elite_left - delta)
 	_goal = enemies.boss.goal_for(player.position) if enemies.boss != null and player.alive else Vector2.INF
-	_elites.visible = not is_over and (not enemies.elites.is_empty() or _goal != Vector2.INF)
-	if _elites.visible:
-		_elites.queue_redraw()
+	_guide.visible = not is_over and _goal != Vector2.INF
+	if _guide.visible:
+		_guide.queue_redraw()
 	_notices.visible = not is_over
 	if is_over:
 		_crew.hide()
 	var health := ceili(player.health)
 	var blink := int(_blink_on())
 	var warnings := int(_is_health_low()) * blink + int(_is_fuel_low()) * blink * 2 + int(day.is_night()) * 4
-	_plates_state = _refresh(_plates, _plates_state, hash(weapons.weapons.size() + (100 if enemies.boss else 0) + player.specials.size() * 1000 + _special_weapons() * 100000))
+	_plates_state = _refresh(_plates, _plates_state, hash(weapons.weapons.size() + (100 if enemies.boss else 0) + player.specials.size() * 1000 + _special_weapons() * 100000
+			+ player.relics.size() * 100000000 + int(player.has_wind) * 1000000000))
 	_dials_state = _refresh(_dials, _dials_state, hash(Vector4i(int(_lagging_health * 2.0) * 4000 + int(player.health * 2.0),
 			int(player.fuel / player.max_fuel * 240.0) * 10 + warnings, int(player.xp_progress() * 392.0),
 			int(enemies.boss.health) if enemies.boss else -1)))
@@ -209,18 +202,10 @@ func _update_banner(delta: float) -> void:
 		announce(text, _next_detail)
 
 
-func _on_hunt_ended(caught: bool) -> void:
-	if caught:
-		announce("¡CAYÓ EL MINI JEFE!", "Dejó chatarra para reparar")
-	else:
-		announce("SE ENOJÓ EL MINI JEFE", "Sigue suelto y ahora va %d %% más rápido" % roundi((GameConfig.EVENT_HUNT_ANGER - 1.0) * 100.0))
-
-
+## Qué trae la noche lo dice el renglón del costado, que queda a la vista.
 func _on_night_changed(boon: int) -> void:
-	if boon == EventManager.NONE:
-		announce("AMANECE")
-	else:
-		announce("CAE LA NOCHE", "A favor: %s     En contra: %s" % [EventManager.BOON_NAMES[boon].to_lower(), EventManager.NIGHT_DRAWBACK.to_lower()])
+	if boon != EventManager.NONE:
+		announce("CAE LA NOCHE")
 
 
 ## Con una explicación debajo queda más tiempo, para que se llegue a leer. Un cartel no tapa a otro que tiene explicación:
@@ -238,25 +223,10 @@ func announce(text: String, detail := "", urgent := false) -> void:
 	_banner.queue_redraw()
 
 
-## Llegó un mini jefe.
-func welcome_elite(enemy: Enemy) -> void:
-	_elite_index = Enemy.ELITES.find(enemy.type)
-	_elite_left = ELITE_TIME
-
-
-## Quién llegó, y una flecha con una calavera hacia cada mini jefe que no se ve. También hacia donde manda ir el jefe.
-func _draw_elites(layer: Control) -> void:
-	var corner := Game.camera_for(player.position)
-	for elite in enemies.elites:
-		if elite.alive:
-			_draw_edge_arrow(layer, elite.position - corner, HUDAtlas.ICON_SKULL, elite.glow)
+## Una flecha hacia donde manda ir el jefe.
+func _draw_guide(layer: Control) -> void:
 	if _goal != Vector2.INF:
-		_draw_edge_arrow(layer, _goal - corner, HUDAtlas.ICON_LIGHTS, NightGuard.LIGHT)
-	if _elite_left > 0.0:
-		var fade := clampf(minf(_elite_left / 0.5, (ELITE_TIME - _elite_left) / 0.2), 0.0, 1.0)
-		var color := Enemy.ELITE_GLOWS[_elite_index].lightened(0.25)
-		_text_outlined(layer, ELITE_LINE, "MINI JEFE: " + Enemy.ELITE_NAMES[_elite_index], 32, Color(color, fade))
-		_text_outlined(layer, ELITE_LINE + 28.0, Enemy.ELITE_HINTS[_elite_index], 20, Color(BONE, fade))
+		_draw_edge_arrow(layer, _goal - Game.camera_for(player.position), HUDAtlas.ICON_LIGHTS, NightGuard.LIGHT)
 
 
 ## Una flecha en el borde hacia algo que quedó afuera de la pantalla.
@@ -313,8 +283,19 @@ func _draw_plates(layer: Control) -> void:
 		_piece(layer, weapon_icon(weapons.weapons[i].type), _slot(i) + Vector2(8, 7))
 	for i in player.specials.size():
 		_piece(layer, UpgradeMenu.special_icon(player.specials[i]), DASHBOARD + Vector2(i * 54, -44))
+	for i in player.relics.size():
+		_draw_relic(layer, DASHBOARD + Vector2(i * 60, -92), player.relics[i])
 	if enemies.boss != null:
 		_piece(layer, HUDAtlas.BOSS, BOSS)
+
+
+## Una reliquia, arriba de las especiales y con marco dorado. El segundo aliento, ya gastado, queda apagado.
+func _draw_relic(layer: Control, corner: Vector2, type: UpgradeOption.Type) -> void:
+	var is_spent := type == UpgradeOption.Type.RELIC_WIND and not player.has_wind
+	var frame := Rect2(corner - Vector2(3, 2), ICON_SIZE * PIXEL + Vector2(6, 4))
+	layer.draw_rect(frame, Color(0.16, 0.1, 0.02, 0.85))
+	layer.draw_rect(frame, Color(0.4, 0.36, 0.3) if is_spent else UpgradeMenu.GOLD, false, 2.0)
+	_piece(layer, UpgradeMenu.special_icon(type), corner, Color(1, 1, 1, 0.3) if is_spent else Color.WHITE)
 
 
 func _draw_dials(layer: Control) -> void:

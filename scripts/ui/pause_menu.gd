@@ -149,6 +149,12 @@ func _draw_stats() -> void:
 	y = _stat(15, y, "Salud:", "%.0f / %.0f" % [player.health, player.max_health])
 	y = _stat(15, y, "Combustible:", "%.0f / %.0f" % [player.fuel, player.max_fuel])
 	y = _stat(15, y, "Velocidad:", "%.0f" % player.speed)
+	if not player.relics.is_empty():
+		y = _heading(y + 20, "RELIQUIAS")
+		for type in player.relics:
+			_text(Fonts.bold, 15, y, UpgradeOption.RELICS[type][0], 16, UpgradeMenu.GOLD)
+			_text(Fonts.regular, 25, y + 20, UpgradeOption.RELICS[type][1], 13, TEXT)
+			y += 48
 	y = _heading(y + 20, "ARMAS")
 	for weapon in weapons.weapons:
 		_text(Fonts.bold, 15, y, weapon.get_name(), 16, GameHUD.AMBER)

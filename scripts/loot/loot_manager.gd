@@ -18,6 +18,8 @@ const STATION_TRIES := 12
 const SCRAP_DRAW_SIZE := Vector2(50, 50)
 ## Cada cuánto se redibuja lo que está quieto.
 const REST_REDRAW_TIME := 1.0 / 12.0
+## Con la refinería vienen de todo el mapa: más que la diagonal del más grande.
+const REFINERY_REACH := 5000.0
 
 ## Los surtidores no se mueven: al gastarse desaparecen y sale otro en otro lado. Los demás se juntan.
 var stations: Array[FuelStation] = []
@@ -63,6 +65,7 @@ func step(delta: float) -> void:
 	var is_shared := players.size() > 1
 	var place := player.position if player != null else Vector2.INF
 	var reach := player.magnet_reach if player != null else 0.0
+	var refinery := _refinery()
 	for orb in orbs:
 		if is_shared:
 			player = Player.closest(players, orb.position)
@@ -72,6 +75,9 @@ func step(delta: float) -> void:
 		# Casi todos están lejos y quietos
 		if player != null and orb.position.distance_squared_to(place) <= reach * reach:
 			orb.pull(delta, place, reach)
+			is_pulling = true
+		elif refinery != null:
+			orb.pull(delta, refinery.position, REFINERY_REACH)
 			is_pulling = true
 		else:
 			orb.attracted = false
@@ -83,6 +89,14 @@ func step(delta: float) -> void:
 		_redraw_timer = 0.0
 		queue_redraw()
 	_was_pulling = is_pulling
+
+
+## La camioneta a la que le llega la experiencia de todo el mapa, o null.
+func _refinery() -> Player:
+	for player in players:
+		if player.is_refinery and player.alive:
+			return player
+	return null
 
 
 func _step_stations(delta: float) -> void:
@@ -153,6 +167,8 @@ func collect(player: Player) -> int:
 			experience += orbs[i].value
 			orbs.remove_at(i)
 			taken.emit(Kind.ORB, i)
+			if player.is_refinery:
+				player.add_fuel(GameConfig.RELIC_REFINERY_FUEL)
 	return experience
 
 
