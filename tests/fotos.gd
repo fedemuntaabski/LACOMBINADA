@@ -40,6 +40,10 @@ func _ready() -> void:
 		"bruja_onda": _witch_wave, "bruja_muere": _witch_falls, "invocadora_tumbas": _tombs.bind(false, 130), "invocadora_tanda": _tombs.bind(false, 187), "mayor_tanda": _tombs.bind(true, 246), "mayor_protege": _tombs.bind(true, 330), "invocadora_muere": _summoner_falls, "aquelarre": _great_coven, "maldita": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 120),
 		"jefe_grietas": _boss_rifts, "jefe_levanta_auto": _boss_car.bind(0.75), "jefe_auto_vuela": _boss_car.bind(1.45), "jefe_auto_rueda": _boss_car.bind(2.0), "jefe_caza": _boss_hunt.bind(2.2), "jefe_acecha": _boss_hunt.bind(3.95), "jefe_zarpazo": _boss_hunt.bind(4.27), "jefe_descubierto": _boss_unmasked,
 		"jefe_contagio": _boss_contagion.bind(3.4), "jefe_contagiados": _boss_contagion.bind(4.6, 120.0), "jefe_parasito": _boss_contagion.bind(6.5), "jefe_capullos": _boss_cocoons, "jefe_torretas": _boss_turrets, "jefe_imana": _boss_recall.bind(0.75), "jefe_vuelve": _boss_recall.bind(1.5),
+		"sereno_multas": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.TICKETS, 1.2), "sereno_semaforo": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.SIGNAL, 2.05), "sereno_autos": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.TRAFFIC, 2.55), "sereno_autos_aviso": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.TRAFFIC, 1.0),
+		"sereno_fogonazo": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.SHADE, 2.6), "sereno_grua": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.SHADE, 0.36), "sereno_aparece": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.AMBUSH, 1.1), "sereno_farolazo": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.AMBUSH, 1.47),
+		"sereno_reflectores": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.SPOTS, 3.1), "sereno_laberinto": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.GATES, 1.9), "sereno_faro": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.LIGHTHOUSE, 7.3), "sereno_farol_final": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.LIGHTHOUSE, 1.1),
+		"sereno_cambia": _guard_changes, "sereno_estalla": _guard_bursts,
 		"completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
@@ -425,6 +429,27 @@ func _guard_generators() -> Game:
 	boss._guard = 0.0
 	boss.take_damage(1e9)
 	_run(game, 125, Vector2.UP)
+	return game
+
+
+## Recién pasó a la última parte.
+func _guard_changes() -> Game:
+	var game := _with_guard()
+	var boss: NightGuard = game.enemies.boss
+	_run(game, 5)
+	boss.phase = NightGuard.Phase.BLACKOUT
+	boss._guard = 0.0
+	boss.take_damage(1e9)
+	_run(game, 30)
+	return game
+
+
+## El instante en el que termina de caer.
+func _guard_bursts() -> Game:
+	var game := _guard_falls()
+	while game.enemies.boss != null and game.enemies.boss._dying > 0.0:
+		_run(game, 1)
+	_run(game, 9)
 	return game
 
 

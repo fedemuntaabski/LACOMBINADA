@@ -1675,13 +1675,18 @@ func test_night_guard_attacks_can_be_dodged() -> void:
 	for vehicle: Vehicle.Type in Vehicle.Type.values():
 		for phase: int in NightGuard.ROUTINES.size():
 			for turn in NightGuard.ROUTINES[phase].size():
+				if NightGuard.ROUTINES[phase].find(NightGuard.ROUTINES[phase][turn]) < turn:
+					continue
 				for place: Vector2 in [CENTER, Vector2(300, 250), Vector2(1500, 850)]:
 					for dodges: bool in [false, true]:
 						var player := create_player(place)
 						player.vehicle = Vehicle.of(vehicle)
 						player.armor = 0.0
-						# Contra el alambrado se prueba aparte: acá alcanza con que esté abierto
-						var boss := _night_guard(phase as NightGuard.Phase, place + Vector2(260, 90) * (1.0 if place.x < 900.0 else -1.0), [player])
+						if phase == NightGuard.Phase.LAST:
+							# Con el alambrado ya cerrado
+							player.position = place.lerp(Arena.size / 2.0, 0.5)
+						var boss := _night_guard(phase as NightGuard.Phase, player.position + Vector2(260, 90) * (1.0 if place.x < 900.0 else -1.0), [player])
+						boss._zone_time = GameConfig.FINAL_ZONE_TIME
 						boss._attacks = turn
 						boss._attack(player.position)
 						var what := "%s, ataque %d de la parte %d" % [player.vehicle.name, boss.attack_kind(), phase]
@@ -1689,6 +1694,10 @@ func test_night_guard_attacks_can_be_dodged() -> void:
 						while boss.special_time >= 0.0:
 							if dodges:
 								player.set_movement(_guard_way_out(boss, player))
+								player.step(FRAME)
+							elif boss.attack_kind() == NightGuard.Attack.SIGNAL:
+								# Con el semáforo es al revés: el distraído es el que sigue andando
+								player.set_movement(_roaming(boss, player))
 								player.step(FRAME)
 							boss.step(FRAME, player.position)
 							if player.health == player.max_health:
@@ -1708,19 +1717,55 @@ func test_night_guard_attacks_can_be_dodged() -> void:
 func _guard_way_out(boss: NightGuard, player: Player) -> Vector2:
 	if boss.attack_kind() == NightGuard.Attack.BANDS:
 		return _way_to_cold_band(boss, player)
+	# Frena un rato después de que se pone en rojo, como cualquiera
+	if boss.forbids_moving() and boss.forbids_moving(-0.25):
+		return Vector2.ZERO
+	if boss.attack_kind() == NightGuard.Attack.SIGNAL:
+		return _roaming(boss, player)
+	if boss.attack_kind() == NightGuard.Attack.SPOTS:
+		return _way_from_spots(boss, player)
 	var goal := boss.goal_for(player.position)
+	if boss.attack_kind() == NightGuard.Attack.TICKETS and player.position.distance_to(goal) < 160.0:
+		return player.position.direction_to(goal).round()
 	var best := Vector2.ZERO
 	var best_score := -INF
 	for i in 9:
 		var way := Vector2.ZERO if i == 8 else Vector2.from_angle(i * PI / 4.0)
 		var score := 0.0
-		for ahead: float in [0.1, 0.25, 0.45, 0.7, 1.0]:
+		for ahead: float in [0.03, 0.1, 0.25, 0.45, 0.7, 1.0]:
 			var next := Player.clamped_to_world(player.position + way * player.speed * ahead)
 			if boss.threatens(next, ahead, 8.0):
 				score -= 100.0
 			if goal != Vector2.INF:
 				score -= next.distance_to(goal) * 0.1
-			score -= maxf(0.0, 200.0 - next.distance_to(boss.position)) * 0.05
+			score -= maxf(0.0, 150.0 - next.distance_to(boss.position)) * 0.05
+		if score > best_score + 0.01:
+			best_score = score
+			best = way.round()
+	return best
+
+
+## Da vueltas sin irse contra el alambrado.
+func _roaming(boss: NightGuard, player: Player) -> Vector2:
+	if player.position.distance_to(Arena.size / 2.0) > 200.0:
+		return player.position.direction_to(Arena.size / 2.0).round()
+	return Vector2.from_angle(floorf(boss.special_time / 0.5) * PI / 2.0).round()
+
+
+## Para donde el reflector lo tenga menos tiempo adentro, aunque haya que pasarle por el medio.
+func _way_from_spots(boss: NightGuard, player: Player) -> Vector2:
+	var best := Vector2.ZERO
+	var best_score := -INF
+	for i in 8:
+		var way := Vector2.from_angle(i * PI / 4.0)
+		var here := player.position
+		var spot := boss.marks[0]
+		var score := 0.0
+		for step in 12:
+			here = Player.clamped_to_world(here + way * player.speed * 0.15)
+			spot = spot.move_toward(here, player.speed * GameConfig.FINAL_SPOT_CHASE * 0.15)
+			score -= 100.0 if here.distance_to(spot) < GameConfig.FINAL_SPOT_RADIUS else 0.0
+		score += minf(here.distance_to(spot), 400.0) * 0.2 - here.distance_to(Arena.size / 2.0) * 0.03
 		if score > best_score + 0.01:
 			best_score = score
 			best = way.round()
@@ -1763,7 +1808,7 @@ func test_night_guard_generators() -> void:
 			player.step(FRAME)
 			boss.step(FRAME, player.position)
 			time += FRAME
-		check(time < 40.0, "uno solo los rompe a todos, aunque haya un caído: %.0f s" % time)
+		check(time < 25.0 + 15.0 * crew, "uno solo los rompe a todos, aunque haya un caído: %.0f s" % time)
 		check(boss.is_stunned(), "queda aturdido")
 		boss.take_damage(100.0)
 		check_near(health - boss.health, 100.0 * GameConfig.FINAL_STUN_WEAKNESS, 0.01, "y recibe más daño")
@@ -1783,6 +1828,109 @@ func test_night_guard_lamps_are_at_hand() -> void:
 				var way := here.distance_to(boss.closest_lamp(here)) - GameConfig.FINAL_LAMP_RADIUS
 				check(way < GameConfig.ARMORED_SPEED * (GameConfig.FINAL_SCREAM_TIME - 0.9), "queda a mano: a %.0f píxeles" % way)
 	Arena.fit(1)
+
+
+## La multa se paga pasando por la cabina, y sirve que la pague un compañero. La que no se paga cae encima y salpica.
+func test_night_guard_tickets() -> void:
+	seed(3)
+	Arena.fit(2)
+	var payer := create_player(CENTER)
+	var mate := create_player(CENTER + Vector2(90, 0))
+	for pays: bool in [true, false]:
+		var boss := _night_guard(NightGuard.Phase.ROUND, CENTER + Vector2(0, 300), [payer, mate])
+		boss._attacks = NightGuard.ROUTINES[0].find(NightGuard.Attack.TICKETS)
+		boss._attack(CENTER)
+		check_equal(boss.marks.size(), 2, "una cabina para cada uno")
+		for i in 2:
+			var gap := boss.marks[i].distance_to(boss.players[i].position)
+			check(gap > 200.0 and gap < payer.speed * GameConfig.FINAL_TICKET_TIME * 0.7, "queda a mano: a %.0f píxeles" % gap)
+		var time := 0.0
+		while boss.special_time >= 0.0:
+			if pays and time > 1.0:
+				payer.position = boss.marks[0 if time < 1.5 else 1]
+			boss.step(FRAME, CENTER)
+			time += FRAME
+		if pays:
+			check(time < 2.0, "con todas pagas no se espera")
+			check_equal(payer.health + mate.health, payer.max_health + mate.max_health, "y no lastima a nadie")
+			payer.position = CENTER
+		else:
+			var expected := (GameConfig.FINAL_TICKET_DAMAGE + GameConfig.FINAL_TICKET_SPLASH) * (1.0 - payer.armor)
+			check_near(payer.max_health - payer.health, expected, 0.1, "la suya y lo que salpica la del compañero")
+			check_equal(boss.zaps, 3, "y se cuenta a quién le cayó")
+	Arena.fit(1)
+
+
+## Con el semáforo en rojo solo le pega al que se mueve, y perdona al que está frenando.
+func test_night_guard_red_light() -> void:
+	var still := create_player(CENTER)
+	var moving := create_player(CENTER + Vector2(200, 0))
+	var boss := _night_guard(NightGuard.Phase.ROUND, CENTER + Vector2(0, 400), [still, moving])
+	boss._attacks = NightGuard.ROUTINES[0].find(NightGuard.Attack.SIGNAL)
+	boss._attack(CENTER)
+	moving.set_movement(Vector2.RIGHT)
+	var hits := 0
+	while boss.special_time >= 0.0:
+		var before := moving.health
+		still.set_movement(Vector2.ZERO if boss.forbids_moving(-GameConfig.FINAL_SIGNAL_GRACE * 0.8) else Vector2.LEFT)
+		boss.step(FRAME, CENTER)
+		if moving.health < before:
+			hits += 1
+			check(boss.forbids_moving(), "solo pega en rojo")
+	check_equal(hits, GameConfig.FINAL_SIGNAL_ROUNDS, "una vez por cada rojo")
+	check_equal(still.health, still.max_health, "al que frena, no")
+
+
+## De cada tres carriles hay uno libre, que se corre en cada tanda, y a nadie le queda lejos.
+func test_night_guard_traffic_leaves_a_lane() -> void:
+	for crew in [1, 4]:
+		Arena.fit(crew)
+		var boss := _night_guard(NightGuard.Phase.POWER, Arena.size / 2.0, [])
+		for i in 60:
+			boss._start_special(Vector2(randf(), randf()) * Arena.size, i % 4 * PI / 2.0, NightGuard.Attack.TRAFFIC | (NightGuard.REVERSED if i % 8 > 3 else 0))
+			check(not boss.is_free_lane(0, 0), "el que tenía adelante hay que dejarlo")
+			for wave in GameConfig.FINAL_TRAFFIC_WAVES:
+				# Justo cuando la tanda anterior ya le pasó por al lado
+				boss.special_time = GameConfig.FINAL_TRAFFIC_AIM + (wave - 1) * GameConfig.FINAL_TRAFFIC_GAP
+				var here := Player.clamped_to_world(Vector2(randf(), randf()) * Arena.size)
+				var lane := boss.free_lane(here)
+				check(lane != NightGuard.NOWHERE, "siempre hay un carril libre")
+				var arrives := (boss._traffic_way().dot(lane - boss.special_center) - boss.traffic_front(0, 0.0)) / GameConfig.FINAL_TRAFFIC_SPEED
+				check(not boss.traffic_reaches(lane, arrives, NightGuard.TOUCH) or wave > 0, "y ahí no pega")
+				check(lane.distance_to(here) < GameConfig.FINAL_TRAFFIC_LANE * 2.5, "queda a mano: a %.0f píxeles" % lane.distance_to(here))
+	Arena.fit(1)
+
+
+## Dos camionetas en el mismo reflector lo cargan al doble: conviene separarse.
+func test_night_guard_spots_punish_crowds() -> void:
+	var times: Array[float] = []
+	for crew in [1, 2]:
+		var players: Array[Player] = []
+		for i in crew:
+			players.append(create_player(CENTER + Vector2(i * 40, 0)))
+		var boss := _night_guard(NightGuard.Phase.BLACKOUT, CENTER + Vector2(0, 400), players)
+		boss._attacks = NightGuard.ROUTINES[2].find(NightGuard.Attack.SPOTS)
+		boss._attack(CENTER)
+		boss.marks[0] = CENTER
+		while boss.special_time >= 0.0 and players[0].health == players[0].max_health:
+			boss.step(FRAME, CENTER)
+		times.append(boss.special_time - GameConfig.FINAL_SPOT_AIM)
+	check_near(times[0], GameConfig.FINAL_SPOT_CHARGE, 0.05, "solo, hay tiempo de salir")
+	check_near(times[1], times[0] / 2.0, 0.05, "juntos, la mitad")
+
+
+## El faro lo deja agotado, y ahí recibe más.
+func test_night_guard_is_spent_after_the_lighthouse() -> void:
+	var boss := _night_guard(NightGuard.Phase.LAST, CENTER + Vector2(300, 0), [])
+	boss._attacks = NightGuard.ROUTINES[3].find(NightGuard.Attack.LIGHTHOUSE)
+	boss._attack(CENTER)
+	var arms := 0
+	while boss.special_time >= 0.0:
+		arms = maxi(arms, boss.arm_count(boss.special_time))
+		boss.step(FRAME, CENTER)
+	check_equal(arms, NightGuard.HOUSE_ARMS.size(), "se van sumando haces")
+	check(boss.is_stunned(), "queda agotado")
+	check(boss.position.distance_to(Arena.size / 2.0) < 1.0, "en el medio del estacionamiento")
 
 
 ## Al final afuera del alambrado se pierde vida, y adentro no.

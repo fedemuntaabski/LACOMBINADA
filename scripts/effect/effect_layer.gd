@@ -837,3 +837,64 @@ func scrap_drop(center: Vector2, radius: float) -> void:
 	for i in 4:
 		_smoke(center, Vector2.from_angle(randf() * TAU) * randf_range(40, 120), Vector2(20, 60), randf_range(0.4, 0.8), DUST)
 	shake = maxf(shake, minf(shake + 1.2, MAX_EXPLOSION_SHAKE))
+
+
+## Un estallido de luz que sale de su farol y llega hasta `reach`.
+func light_burst(center: Vector2, reach: float, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(reach * 1.2, reach * 2.4), 0.4, Color(color, 0.85))
+	for i in 3:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(80, reach * 2.1), 0.45, Color(color, 0.8), 0.0, i * 0.07)
+	for i in 18:
+		_spark(center, i * TAU / 18.0 + randf_range(-0.1, 0.1), randf_range(400, 900), 34.0, randf_range(0.3, 0.55))
+	flash(center, reach * 1.6, 1.7, 0.5)
+	add_shake(4.0)
+
+
+## El farolazo: un barrido de chispas que se abre hasta donde pega.
+func lantern_swing(center: Vector2, angle: float, half: float, reach: float, color: Color) -> void:
+	for i in 13:
+		var way := Vector2.from_angle(angle + lerpf(-half, half, i / 12.0))
+		_spark(center + way * reach * 0.3, way.angle(), randf_range(700, 1100), 36.0, 0.36)
+		_pool.emit(ParticlePool.Kind.GLOW, center + way * reach * randf_range(0.45, 0.95), way * 90.0, Vector2(90, 20), randf_range(0.25, 0.45), color)
+		if i % 2 == 0:
+			_smoke(center + way * reach * 0.85, way * 80.0, Vector2(24, 76), randf_range(0.4, 0.8), DUST)
+	flash(center + Vector2.from_angle(angle) * reach * 0.5, reach * 1.6, 1.6, 0.3)
+	add_shake(4.0)
+
+
+## Revienta un farol de la calle y se apaga.
+func lamp_pop(center: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(120, 210), 0.14, FLASH, randf() * TAU)
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(260, 60), 0.35, Color(1.0, 0.85, 0.5))
+	for i in 16:
+		_spark(center, randf() * TAU, randf_range(180, 520), 22.0, randf_range(0.3, 0.7))
+	flash(center, 480.0, 1.6, 0.3)
+	add_shake(2.0)
+
+
+## Se pagó una multa.
+func paid(center: Vector2, color: Color) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(150, 320), 0.35, Color(color, 0.8))
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(60, 330), 0.4, Color(color, 0.9))
+	for i in 12:
+		_pool.emit(ParticlePool.Kind.GLOW, center + Vector2(randf_range(-50, 50), randf_range(-40, 40)), Vector2(0, randf_range(-150, -60)), Vector2(24, 5), randf_range(0.5, 0.9), color)
+
+
+## Lo que levantan las ruedas de un auto que sale disparado.
+func tire_smoke(center: Vector2, way: Vector2) -> void:
+	_smoke(center, way.rotated(randf_range(-0.5, 0.5)) * -70.0, Vector2(24, 74), randf_range(0.4, 0.8), DUST)
+	_spark(center, way.angle() + PI + randf_range(-0.5, 0.5), randf_range(160, 340), 18.0, 0.3)
+
+
+## Cae el Sereno: toda la luz que juntó sale de golpe y se hace de día.
+func guard_farewell(center: Vector2, size: float) -> void:
+	add_explosion(center, size * 1.8)
+	elite_death(center, size * 1.6, Color(1.0, 0.84, 0.42))
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(1200, 3000), 1.1, Color(1.0, 0.95, 0.8))
+	for i in 5:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(100, 1900), 1.0, Color(1.0, 0.88, 0.55, 0.85), 0.0, i * 0.14)
+	for i in 40:
+		_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.from_angle(i * TAU / 40.0) * randf_range(120, 620), Vector2(46, 8), randf_range(0.9, 1.7), Color(1.0, 0.85, 0.45))
+	roar(center)
+	flash(center, 1800.0, 2.0, 1.2)
+	add_shake(MAX_SHAKE)

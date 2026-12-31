@@ -1709,10 +1709,12 @@ const FINAL_ARRIVAL_GAP := 390.0
 const FINAL_ENEMIES := 14
 const FINAL_SPAWN_INTERVAL := 0.9
 ## Vida, velocidad (píxeles por segundo), tamaño (píxeles) y daño si te toca
-const FINAL_BOSS_HEALTH := 54000.0
-const FINAL_BOSS_SPEED := 58.0
+const FINAL_BOSS_HEALTH := 78000.0
+const FINAL_BOSS_SPEED := 64.0
 const FINAL_BOSS_SIZE := 108
 const FINAL_BOSS_CONTACT_DAMAGE := 20.0
+## En equipo aguanta más que otro jefe: cuánta vida se le suma por cada compañero, aparte de COOP_BOSS_HEALTH (0.1 = 10 %)
+const FINAL_MATE_HEALTH := 0.1
 ## Con qué parte de la vida pasa a cada parte de la pelea (0.75 = 75 %)
 const FINAL_PHASES: Array[float] = [0.75, 0.5, 0.25]
 ## Al cambiar de parte (y al llegar), cuánto tiempo no recibe daño ni hace nada (segundos)
@@ -1720,7 +1722,9 @@ const FINAL_PHASE_GUARD := 1.8
 ## Cuánta chatarra larga cada vez que cambia
 const FINAL_SCRAP := 2
 ## Descanso entre un ataque y el siguiente en cada parte (segundos)
-const FINAL_RESTS: Array[float] = [2.4, 2.2, 2.0, 1.7]
+const FINAL_RESTS: Array[float] = [1.8, 1.6, 1.4, 1.1]
+## Descanso entre una aparición y la siguiente cuando las encadena (segundos)
+const FINAL_CHAIN_REST := 0.12
 ## A la misma camioneta, la linterna o la barrera le vuelven a pegar recién después de este tiempo (segundos)
 const FINAL_GRAZE_WAIT := 1.2
 ## Linterna: cuánto avisa y cuánto gira (segundos), cuánto recorre y desde cuánto antes de la camioneta arranca (grados)
@@ -1763,8 +1767,77 @@ const FINAL_ZONE_RADIUS := 430.0
 const FINAL_ZONE_PER_MATE := 70.0
 const FINAL_ZONE_TIME := 14.0
 const FINAL_ZONE_DAMAGE := 9.0
+## Multa: cuánto hay para pagarla (segundos), a cuántos segundos de marcha queda la cabina, entre qué distancias, y su radio (píxeles)
+const FINAL_TICKET_TIME := 4.4
+const FINAL_TICKET_TRIP := 2.2
+const FINAL_TICKET_NEAR := 300.0
+const FINAL_TICKET_FAR := 600.0
+const FINAL_BOOTH_RADIUS := 48.0
+## Si no se paga: daño al multado, daño a los compañeros que tenga pegados y hasta dónde los alcanza (píxeles)
+const FINAL_TICKET_DAMAGE := 30.0
+const FINAL_TICKET_SPLASH := 16.0
+const FINAL_TICKET_RADIUS := 170.0
+## Semáforo: cuántas vueltas da, y cuánto dura cada luz (segundos)
+const FINAL_SIGNAL_ROUNDS := 3
+const FINAL_SIGNAL_GREEN := 1.15
+const FINAL_SIGNAL_AMBER := 0.7
+const FINAL_SIGNAL_RED := 1.25
+## Cuánto perdona desde que se pone en rojo (segundos), el daño al que se mueve y cuánto más rápido camina él mientras tanto
+const FINAL_SIGNAL_GRACE := 0.42
+const FINAL_SIGNAL_DAMAGE := 24.0
+const FINAL_SIGNAL_STRIDE := 1.7
+## Hora de salida: cuánto avisa (segundos), cuántas tandas de autos, cada cuánto (segundos) y a qué velocidad van
+const FINAL_TRAFFIC_AIM := 1.3
+const FINAL_TRAFFIC_WAVES := 3
+const FINAL_TRAFFIC_GAP := 1.9
+const FINAL_TRAFFIC_SPEED := 900.0
+## Ancho de cada carril, la mitad del ancho de un auto, su largo (píxeles) y el daño
+const FINAL_TRAFFIC_LANE := 180.0
+const FINAL_TRAFFIC_HALF := 48.0
+const FINAL_TRAFFIC_LENGTH := 170.0
+const FINAL_TRAFFIC_DAMAGE := 26.0
+## Fogonazo: cuánto avisa el primero y cuánto el segundo (segundos), y el daño al que no esté a la sombra
+const FINAL_SHADE_AIM := 3.4
+const FINAL_SHADE_AGAIN := 2.7
+const FINAL_SHADE_DAMAGE := 28.0
+## Cuántos autos deja caer la grúa, a qué distancia de él, hasta dónde llega la luz (píxeles) y la mitad de cada sombra (grados)
+const FINAL_SHADE_CARS := 6
+const FINAL_SHADE_RING := 290.0
+const FINAL_SHADE_REACH := 1100.0
+const FINAL_SHADE_HALF := 18.0
+## Laberinto: cuántas barreras, cuánto hay entre una y otra (píxeles) y cuánto se corre el hueco (grados)
+const FINAL_GATES := 3
+const FINAL_GATES_SPACE := 250.0
+const FINAL_GATES_TURN := 62.0
+## Reflectores: cuánto avisan y cuánto duran (segundos), su radio (píxeles) y qué parte de la velocidad de cada camioneta llevan
+const FINAL_SPOT_AIM := 0.9
+const FINAL_SPOT_TIME := 7.0
+const FINAL_SPOT_RADIUS := 105.0
+const FINAL_SPOT_CHASE := 0.74
+## A cuánta distancia de cada camioneta se prenden (píxeles), cuánto hay que quedarse en la luz para que caiga el golpe (segundos) y su daño
+const FINAL_SPOT_START := 300.0
+const FINAL_SPOT_CHARGE := 1.2
+const FINAL_SPOT_DAMAGE := 26.0
+## Aparición: cuánto tarda en apagarse, desde cuándo pega y cuánto dura (segundos)
+const FINAL_AMBUSH_HIDE := 0.35
+const FINAL_AMBUSH_STRIKE := 1.4
+const FINAL_AMBUSH_TIME := 1.75
+## A qué distancia aparece, hasta dónde llega el farolazo (píxeles), la mitad de lo que barre (grados) y el daño
+const FINAL_AMBUSH_GAP := 255.0
+const FINAL_AMBUSH_REACH := 420.0
+const FINAL_AMBUSH_HALF := 34.0
+const FINAL_AMBUSH_DAMAGE := 26.0
+## El faro del final: cuánto avisa, cuánto dura cada tramo (segundos; en cada uno se suma un haz) y cuánto gira por segundo (grados)
+const FINAL_HOUSE_AIM := 1.5
+const FINAL_HOUSE_STAGE := 3.2
+const FINAL_HOUSE_SPIN := 29.0
+## A la misma camioneta le vuelve a pegar recién después de este tiempo (segundos): son muchos haces juntos
+const FINAL_HOUSE_GRAZE := 3.0
+## Cuánto se frena antes de girar para el otro lado, y cuánto queda agotado al terminar (segundos)
+const FINAL_HOUSE_PAUSE := 0.8
+const FINAL_HOUSE_STUN := 4.0
 ## Cuánto tarda en caer (segundos)
-const FINAL_DEATH_TIME := 2.8
+const FINAL_DEATH_TIME := 3.4
 
 # ---------- LA NOCHE
 

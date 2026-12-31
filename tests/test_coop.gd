@@ -1442,7 +1442,7 @@ func test_night_guard_travels() -> void:
 		check(boss != null and mirror != null, "el invitado ve llegar al Sereno")
 		if boss == null or mirror == null:
 			return
-		check_near(boss.max_health, GameConfig.FINAL_BOSS_HEALTH * (1.0 + (crew - 1) * GameConfig.COOP_BOSS_HEALTH), 1.0, "aguanta por todos")
+		check_near(boss.max_health, GameConfig.FINAL_BOSS_HEALTH * (1.0 + (crew - 1) * (GameConfig.COOP_BOSS_HEALTH + GameConfig.FINAL_MATE_HEALTH)), 1.0, "aguanta por todos")
 		var kinds := {}
 		for phase in 4:
 			if phase > 0:
@@ -1467,8 +1467,21 @@ func test_night_guard_travels() -> void:
 				check(boss.is_stunned(), "y lo está")
 			var seen := 0
 			var fence := 0.0
-			for i in 160:
+			var marked := 0
+			var struck := 0
+			var zapped := {}
+			for i in 450:
+				if i > 160 and kinds.has_all(NightGuard.ROUTINES[phase]):
+					break
 				_run(0.1, _circles)
+				if boss.special_time > 0.4 and boss.special_time < boss.special_length() - 0.2 and not boss.marks.is_empty() and mirror.special_time >= 0.0:
+					# Las cabinas y los reflectores de cada uno
+					marked += 1
+					check_equal(mirror.marks.size(), crew, "una marca para cada camioneta")
+					for slot in mini(mirror.marks.size(), crew):
+						check(mirror.marks[slot].distance_to(boss.marks[slot]) < 60.0, "en el mismo lugar: a %.0f" % mirror.marks[slot].distance_to(boss.marks[slot]))
+				zapped[boss.zaps] = true
+				struck += int(mirror.zaps == boss.zaps)
 				if boss.special_time > 0.4 and mirror.special_time >= 0.0 and boss.special_time < boss.special_length() - 0.2:
 					seen += 1
 					kinds[boss.attack_kind()] = true
@@ -1476,7 +1489,12 @@ func test_night_guard_travels() -> void:
 					check(mirror.special_center.distance_to(boss.special_center) < 1.0 and absf(angle_difference(mirror.special_angle, boss.special_angle)) < 0.001, "en el mismo lugar")
 					check(absf(mirror.special_time - boss.special_time) < 0.15, "a la vez: %.2f y %.2f" % [mirror.special_time, boss.special_time])
 				fence = maxf(fence, absf(mirror.zone_radius(0.0) - boss.zone_radius(0.0)))
-			check(seen > 30, "parte %d: ve sus ataques: %d" % [phase, seen])
+			check(seen > 60, "parte %d: ve sus ataques: %d" % [phase, seen])
+			if phase == NightGuard.Phase.ROUND or phase == NightGuard.Phase.BLACKOUT:
+				check(marked > 10, "ve las cabinas o los reflectores: %d" % marked)
+				check(struck > 100, "y a quién le cae cada golpe: %d" % struck)
+			if phase == NightGuard.Phase.ROUND:
+				check(zapped.size() > 1, "al que se mueve en rojo le cae uno")
 			check(fence < 25.0, "y el alambrado en el mismo lugar: %.0f" % fence)
 			check(absf(mirror.gloom - boss.gloom) < 0.35, "y la misma luz: %.2f y %.2f" % [mirror.gloom, boss.gloom])
 		check_equal(kinds.size(), NightGuard.Attack.size(), "vio todos los ataques")

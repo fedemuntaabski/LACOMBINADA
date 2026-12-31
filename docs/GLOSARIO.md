@@ -104,6 +104,7 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Catch-up reward** | Un premio en el acto cuando ya no queda nada para elegir | Los premios de nivel: vida, nafta o furia (`PRIZE_...`) |
 | **Wave timer** | La oleada siguiente llega aunque la anterior no haya terminado | `WAVE_TIME`, con un respiro de `WAVE_BREAK` |
 | **Swarm** / **horde** | Muchísimos enemigos flojos a la vez | Las avalanchas desde la oleada 9 (`HORDE_...`) |
+| **Stagger** / **punish window** | El rato en que el jefe queda agotado y conviene pegarle | En el Sereno, después de los generadores y del faro (`FINAL_STUN_TIME`, `FINAL_HOUSE_STUN`) |
 | **Contagion** | Un efecto que pasa de un jugador a otro si se juntan | El parásito del Infectador (`INFECTOR_CONTAGION_...`) |
 | **Stealth** / **reveal** | Un enemigo que se esconde, y queda expuesto si lo encuentran | La cacería del Acechador (`STALKER_HUNT_...`, `STALKER_CAUGHT_...`) |
 | **Deployable** | Algo que un enemigo deja armado y se puede romper | Las torretas del Chatarrero (`SCRAPPER_TURRET_...`) |

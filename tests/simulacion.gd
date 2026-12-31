@@ -558,6 +558,9 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2, ahead: float) -> floa
 	# Se pregunta por su nombre: así también se puede jugar una versión vieja, que no lo tiene
 	if boss.has_method(&"threatens") and boss.call(&"threatens", next, ahead, 25.0):
 		danger += 1.0
+	# Con el semáforo en rojo, moverse es lo que lastima
+	if next != now and boss.has_method(&"forbids_moving") and boss.call(&"forbids_moving", 0.1):
+		danger += 3.0
 	for blast in boss.blasts:
 		if next.distance_to(blast.position) < blast.radius + 25.0:
 			danger += 0.8

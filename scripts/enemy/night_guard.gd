@@ -1,37 +1,40 @@
 class_name NightGuard
 extends Boss
 ## El Sereno: el jefe único de la oleada final. Cuida el estacionamiento desde antes de morirse, y todo lo que hace
-## sale de ahí: la linterna, la barrera, la corriente y los faroles.
+## sale de ahí: la linterna, la barrera, las multas, los autos estacionados, la corriente y los faroles.
 ##
-## La pelea tiene cuatro partes, según la vida que le queda, y en cada una cambia lo que hay que hacer:
-## - Ronda: barre con la linterna y cierra una barrera redonda que deja un hueco.
-## - Corriente: no recibe daño hasta que se chocan los generadores que lo alimentan. Después queda aturdido.
-## - Apagón: corta la luz, y cuando levanta el farol hay que estar parado en un círculo iluminado.
-## - Última ronda: el alambrado se va cerrando y la linterna alumbra para los dos lados.
+## La pelea tiene cuatro partes, según la vida que le queda, y cada una tiene lo suyo:
+## - Ronda: hace cumplir el reglamento. Barre con la linterna, pone multas, para el tránsito y baja la barrera.
+## - Corriente: no recibe daño hasta que se chocan los generadores que lo alimentan. Con esa corriente prende los autos
+##   abandonados, descarga en las cocheras y larga un fogonazo del que hay que taparse.
+## - Apagón: solo se ve lo que él alumbra. Se apaga y aparece por otro lado, y los reflectores siguen a cada uno.
+## - Última ronda: el alambrado se va cerrando, vuelve lo de antes más difícil, y desde el medio prende el faro. Ahí queda agotado.
 ##
 ## Nunca hace dos ataques a la vez. Cada uno depende solo de dónde y hacia dónde empezó (`special_center`, `special_angle`),
-## de cuál es (`special_kind`) y del reloj: con eso cada invitado lo ve igual.
+## de cuál es (`special_kind`) y del reloj: con eso cada invitado lo ve igual. Lo que además depende de por dónde anda
+## cada uno (las cabinas y los reflectores) va en `marks` y viaja con su estado. Cómo se ve está en `NightGuardArt`.
 
 ## Cambió de parte: se le caen pedazos que sirven para reparar.
 signal phase_started
 
 enum Phase { ROUND, POWER, BLACKOUT, LAST }
-enum Attack { BEAM, RING, BANDS, SCREAM, CROSS }
+enum Attack { BEAM, RING, BANDS, SCREAM, CROSS, TICKETS, SIGNAL, TRAFFIC, SHADE, GATES, SPOTS, AMBUSH, LIGHTHOUSE }
+enum StopLight { GREEN, AMBER, RED }
 
 ## Qué va haciendo en cada parte, en ronda.
 const ROUTINES: Array[Array] = [
-	[Attack.BEAM, Attack.RING],
-	[Attack.BANDS, Attack.BEAM, Attack.RING],
-	[Attack.SCREAM, Attack.BEAM, Attack.SCREAM, Attack.BANDS],
-	[Attack.CROSS, Attack.RING, Attack.CROSS, Attack.BANDS],
+	[Attack.BEAM, Attack.TICKETS, Attack.SIGNAL, Attack.RING],
+	[Attack.TRAFFIC, Attack.BANDS, Attack.SHADE, Attack.BEAM],
+	[Attack.AMBUSH, Attack.AMBUSH, Attack.AMBUSH, Attack.SCREAM, Attack.SPOTS],
+	[Attack.CROSS, Attack.TRAFFIC, Attack.GATES, Attack.SIGNAL, Attack.LIGHTHOUSE],
 ]
-## Se suma a `special_kind` cuando la linterna gira para el otro lado.
-const REVERSED := 8
+## Se suma a `special_kind` cuando gira o se corre para el otro lado. El número entero viaja en un byte.
+const REVERSED := 128
 const PHASE_NAMES: Array[String] = ["EL SERENO", "CORTOCIRCUITO", "¡APAGÓN!", "LA ÚLTIMA RONDA"]
 const PHASE_HINTS: Array[String] = [
 	"Cuida el estacionamiento, y no te dio permiso para entrar",
 	"La corriente lo protege: rompé los generadores chocándolos",
-	"Cuando levante el farol, metete en un círculo de luz",
+	"Aparece por cualquier lado: seguí su farol",
 	"El alambrado se cierra: quedate adentro",
 ]
 ## Lo que ocupa la camioneta al medir si algo la toca.
@@ -39,10 +42,23 @@ const TOUCH := 22.0
 ## Más chica que esto, la barrera ya no deja hueco.
 const RING_SHUT := 90.0
 const RING_PIECES := 30
+## Desde cuánto antes de entrar al mapa salen los autos (píxeles).
+const TRAFFIC_RUN_UP := 300.0
+## Cuánto más allá del auto empieza su sombra, y a cuánto del borde del mapa se para como mínimo para el fogonazo.
+const SHADE_START := 40.0
+const SHADE_MARGIN := 420.0
+## En qué orden se prenden los haces del faro.
+const HOUSE_ARMS: Array[float] = [0.0, PI, PI / 2.0, -PI / 2.0]
+## Más cerca que esto no camina cuando el semáforo está en rojo.
+const SIGNAL_DISTANCE := 230.0
+## Cuánto hace falta alrededor del laberinto, y a qué distancia del medio conviene esperar cada hueco (píxeles).
+const GATES_ROOM := 330.0
+const GATES_ORBIT := 240.0
+## No hay ninguna marca para esa camioneta.
+const NO_MARK := Vector2.ZERO
 const LIGHT := Color(1.0, 0.84, 0.42)
 const POWER_COLOR := Color(0.45, 0.85, 1.0)
 const SAFE := Color(0.45, 1.0, 0.5)
-const INK := Color(0.07, 0.06, 0.07)
 ## Cómo se ve en cada parte.
 const SKINS: Array[Color] = [Color.WHITE, Color(0.85, 1.1, 1.35), Color(1.05, 1.05, 1.1), Color(1.45, 0.95, 0.8)]
 ## Cuánto se oscurece en el apagón entre un ataque y otro, y cuántos cambios de luz por segundo hace.
@@ -50,14 +66,23 @@ const GLOOM := 0.5
 const GLOOM_SPEED := 1.6
 ## Desde cuánto antes conviene salir de lo que va a pegar de golpe (segundos). Lo usa `threatens`.
 const NOTICE := 0.6
+## Cada cuánto cae un golpe mientras cambia de parte (segundos), y cuántos son.
+const SHOW_GAP := 0.4
+const SHOW_BEATS := 4
 ## Cada cuánto explota algo mientras cae (segundos).
-const DEATH_GAP := 0.2
+const DEATH_GAP := 0.17
 ## Adónde no va nadie: no hay nada que hacer.
 const NOWHERE := Vector2.INF
 
 var phase := Phase.ROUND
 ## Los generadores que siguen en pie, un bit por cada uno.
 var generators := 0
+## Un lugar por cada camioneta, en su orden: la cabina donde paga su multa o el reflector que la sigue. NO_MARK si no tiene.
+var marks := PackedVector2Array()
+## De cada uno, de 0 a 1: si la multa ya se pagó, o cuánto le falta al reflector para pegar.
+var charges := PackedFloat32Array()
+## Un bit por camioneta, que cambia cada vez que le cae un golpe del cielo: así el invitado ve dónde fue.
+var zaps := 0
 
 var _attacks := 0
 var _rest := GameConfig.FINAL_RESTS[0]
@@ -66,6 +91,8 @@ var _stun := 0.0
 var _zone_time := 0.0
 var _clock := 0.0
 var _has_arrived := false
+## Segundos desde que cambió de parte (o llegó): con eso van saliendo los efectos.
+var _show_time := 0.0
 ## Cuánto falta para que termine de caer.
 var _dying := 0.0
 
@@ -87,6 +114,7 @@ func _init(corner: Vector2, scales := Vector3.ONE) -> void:
 
 ## Con varios aguanta más, igual que los demás jefes, y también si el personaje llegó pasado de fuerza.
 static func create_final(place: Vector2, toughness: float, level: int) -> NightGuard:
+	toughness += GameConfig.FINAL_MATE_HEALTH * (Arena.crew - 1)
 	var boss := NightGuard.new(place, Vector3(toughness * level_factor(GameConfig.FINAL_WAVE, level), 1.0, 1.0))
 	boss.position = boss.clamped_to_world(place)
 	return boss
@@ -119,10 +147,25 @@ func order() -> String:
 		return "CHOCÁ LOS GENERADORES: FALTAN %d" % _generators_left()
 	if _stun > 0.0:
 		return "ATURDIDO: ¡DALE CON TODO!"
-	if special_time >= 0.0 and attack_kind() == Attack.SCREAM:
-		return "¡METETE EN LA LUZ!"
-	if special_time >= 0.0 and attack_kind() == Attack.RING:
-		return "¡SALÍ POR EL HUECO!"
+	if special_time < 0.0:
+		return ""
+	match attack_kind():
+		Attack.SCREAM:
+			return "¡METETE EN LA LUZ!"
+		Attack.RING, Attack.GATES:
+			return "¡SALÍ POR EL HUECO!"
+		Attack.TICKETS:
+			return "¡MULTADO! PAGÁ EN LA CABINA"
+		Attack.SIGNAL:
+			return "¡QUIETO!" if signal_light(special_time) == StopLight.RED else "CON EL ROJO, NO TE MUEVAS"
+		Attack.TRAFFIC:
+			return "¡BUSCÁ EL CARRIL LIBRE!"
+		Attack.SHADE:
+			return "¡TAPATE DETRÁS DE UN AUTO!"
+		Attack.SPOTS:
+			return "¡QUE NO TE AGARRE LA LUZ!"
+		Attack.LIGHTHOUSE:
+			return "¡GIRÁ CON EL FARO!"
 	return ""
 
 
@@ -141,6 +184,27 @@ func goal_for(point: Vector2) -> Vector2:
 				var way_out := _past_the_beam(point)
 				if way_out != NOWHERE:
 					return way_out
+			Attack.LIGHTHOUSE:
+				return _between_beams(point)
+			Attack.TICKETS:
+				var booth := _closest_booth(point)
+				if booth != NOWHERE:
+					return booth
+			Attack.TRAFFIC:
+				# Si el suyo ya está libre, que siga con lo que estaba
+				var lane := free_lane(point)
+				if lane != NOWHERE and point.distance_to(lane) > GameConfig.FINAL_TRAFFIC_LANE * 0.4:
+					return lane
+			Attack.SHADE:
+				if not is_shaded(point, shade_pulse(special_time), TOUCH):
+					return closest_shade(point)
+			Attack.AMBUSH:
+				if special_time < GameConfig.FINAL_AMBUSH_STRIKE and ambush_reaches(point, TOUCH):
+					return _past_the_swing(point)
+			Attack.GATES:
+				var gate := _next_gate(point)
+				if gate >= 0:
+					return special_center + Vector2.from_angle(gate_angle(gate)) * GATES_ORBIT
 	if phase == Phase.LAST and point.distance_to(Arena.size / 2.0) > zone_radius(0.0) - TOUCH:
 		return Arena.size / 2.0
 	var best := NOWHERE
@@ -151,7 +215,7 @@ func goal_for(point: Vector2) -> Vector2:
 
 
 func attack_kind() -> Attack:
-	return mini(special_kind & (REVERSED - 1), Attack.CROSS) as Attack
+	return mini(special_kind & (REVERSED - 1), Attack.LIGHTHOUSE) as Attack
 
 
 func is_guarded() -> bool:
@@ -178,14 +242,31 @@ func step(delta: float, player_position: Vector2) -> void:
 	_check_generators()
 	_hurt_outside(delta)
 	if is_busy():
+		_walk_attacking(delta, player_position)
 		return
 	_rest -= delta
 	if _rest <= 0.0:
 		_attack(player_position)
 		return
-	position += position.direction_to(player_position) * speed * delta
-	_animate_walk(player_position - position, speed * delta)
+	_walk(delta, player_position, 1.0)
+
+
+func _walk(delta: float, target: Vector2, stride: float) -> void:
+	position += position.direction_to(target) * speed * stride * delta
+	_animate_walk(target - position, speed * stride * delta)
 	_clamp_to_world()
+
+
+## Con las multas y los reflectores sigue caminando. Y cuando pone el semáforo en rojo, el que camina es él.
+func _walk_attacking(delta: float, target: Vector2) -> void:
+	if special_time < 0.0 or _guard > 0.0 or _stun > 0.0:
+		return
+	match attack_kind():
+		Attack.TICKETS, Attack.SPOTS:
+			_walk(delta, target, 1.0)
+		Attack.SIGNAL:
+			if signal_light(special_time) == StopLight.RED and position.distance_to(target) > SIGNAL_DISTANCE:
+				_walk(delta, target, GameConfig.FINAL_SIGNAL_STRIDE)
 
 
 func follow(delta: float, target: Vector2, blend: float) -> void:
@@ -201,29 +282,104 @@ func _step_base(delta: float) -> void:
 		_show_arrival()
 	super(delta)
 	_stun = maxf(0.0, _stun - delta)
-	if phase == Phase.LAST:
+	# Con el semáforo en rojo el alambrado también espera: no se puede pedir que se queden quietos y que se muevan
+	if phase == Phase.LAST and not forbids_moving():
 		_zone_time += delta
-	var is_screaming := special_time >= 0.0 and attack_kind() == Attack.SCREAM
-	var dark := 0.0
-	if alive and phase == Phase.BLACKOUT:
-		dark = 1.0 if is_screaming else GLOOM
-	gloom = move_toward(gloom, dark, GLOOM_SPEED * delta)
+	if special_time >= 0.0 and attack_kind() == Attack.SPOTS:
+		_step_spots(delta)
+	gloom = move_toward(gloom, _wanted_gloom(), GLOOM_SPEED * delta)
 	if effects != null:
-		if is_screaming:
-			_light_lamps()
-		else:
-			effects.held_lights = 0
+		_step_show(delta)
+		effects.held_lights = _hold_lights()
 	if not alive and _dying > 0.0:
 		_step_death(delta)
 
 
-## Se corta la luz, cae un rayo y ahí está.
+## Cuánto se oscurece todo ahora.
+func _wanted_gloom() -> float:
+	if not alive:
+		return 0.6 if _dying > 0.5 else 0.0
+	if _guard > 0.0 and phase == Phase.ROUND:
+		# Recién llega: se corta la luz de todo el estacionamiento
+		return 1.0
+	if special_time >= 0.0:
+		match attack_kind():
+			Attack.SCREAM:
+				return 1.0
+			Attack.AMBUSH, Attack.SPOTS:
+				return 0.85
+			Attack.LIGHTHOUSE:
+				return 0.72
+			Attack.SHADE:
+				return 0.5
+	return GLOOM if phase == Phase.BLACKOUT else 0.0
+
+
+## Las luces fijas de lo que está haciendo. Devuelve cuántas.
+func _hold_lights() -> int:
+	if not alive:
+		return 0
+	if special_time >= 0.0:
+		match attack_kind():
+			Attack.SCREAM:
+				_light_lamps()
+				return EffectLayer.MAX_HELD
+			Attack.SPOTS:
+				var count := mini(marks.size(), EffectLayer.MAX_HELD)
+				for i in count:
+					effects.hold_light(i, marks[i], GameConfig.FINAL_SPOT_RADIUS * 2.2, 1.4 if marks[i] != NO_MARK else 0.0)
+				return count
+			Attack.AMBUSH:
+				# Lo único que alumbra es su farol: ahí va a pegar
+				effects.hold_light(0, special_center + Vector2.from_angle(special_angle) * GameConfig.FINAL_AMBUSH_REACH * 0.5, GameConfig.FINAL_AMBUSH_REACH * 1.3, 1.2)
+				return 1
+			Attack.LIGHTHOUSE, Attack.SHADE:
+				effects.hold_light(0, special_center, 900.0, 1.3)
+				return 1
+	if gloom <= 0.1:
+		return 0
+	effects.hold_light(0, position, size * 5.0, 1.2)
+	return 1
+
+
+## Se corta la luz de golpe, caen rayos y ahí está. Los que siguen los larga `_step_show`.
 func _show_arrival() -> void:
+	gloom = 1.0
+	_show_time = 0.0
 	if effects != null:
 		effects.sky_lightning(position, size * 1.6)
 		effects.earthquake(position, size * 1.6)
 		effects.roar(position)
 		Sound.play_roar()
+
+
+## Mientras cambia de parte, unos golpes más: cada parte se anuncia con lo suyo.
+func _step_show(delta: float) -> void:
+	var before := _show_time
+	_show_time += delta
+	if not alive or before > GameConfig.FINAL_PHASE_GUARD:
+		return
+	var beat := int(_show_time / SHOW_GAP)
+	if beat == int(before / SHOW_GAP) or beat > SHOW_BEATS:
+		return
+	match phase:
+		Phase.ROUND:
+			if beat == SHOW_BEATS:
+				# Prende el farol
+				effects.light_burst(position, 520.0, LIGHT)
+				effects.roar(position)
+			else:
+				effects.sky_lightning(position + Vector2.from_angle(beat * 2.3) * 210.0, 80.0)
+		Phase.POWER:
+			effects.sky_lightning(generator_place((beat - 1) % generator_count()), 90.0)
+			effects.lightning(generator_place((beat - 1) % generator_count()), position)
+		Phase.BLACKOUT:
+			# Revientan los faroles de la calle, de a uno
+			effects.lamp_pop(view.get_center() + Vector2.from_angle(beat * 1.9) * Vector2(430, 230))
+		Phase.LAST:
+			for i in 3:
+				effects.sky_lightning(position + Vector2.from_angle((beat * 3 + i) * 0.7) * 250.0, 80.0)
+	Sound.play_explosion()
 
 
 func take_damage(amount: float) -> void:
@@ -253,7 +409,10 @@ func _enter_phase(next: Phase) -> void:
 	_stun = 0.0
 	_guard = GameConfig.FINAL_PHASE_GUARD
 	_zone_time = 0.0
+	_show_time = 0.0
+	marks.clear()
 	if effects != null:
+		effects.earthquake(position, size * 1.6)
 		effects.roar(position)
 		effects.elite_death(position, size, LIGHT)
 		Sound.play_roar()
@@ -268,6 +427,7 @@ func _die() -> void:
 	super()
 	_dying = GameConfig.FINAL_DEATH_TIME
 	_stun = 0.0
+	marks.clear()
 	# Ya ganaron: que nadie quede en el camino mientras cae
 	for player in players:
 		if player.alive:
@@ -285,27 +445,34 @@ func _step_death(delta: float) -> void:
 	if effects == null:
 		return
 	if _dying <= 0.0:
-		effects.add_explosion(position, size * 1.7)
-		effects.elite_death(position, size * 1.5, LIGHT)
-		effects.roar(position)
-		Sound.play_explosion()
+		effects.guard_farewell(position, size)
+		Sound.play_roar()
 	elif int(_dying / DEATH_GAP) != before:
 		var place := position + Vector2(randf_range(-0.8, 0.8), randf_range(-1.0, 0.6)) * size
 		effects.add_explosion(place, randf_range(34.0, 58.0))
 		effects.elite_death(place, 22.0, LIGHT)
+		if int(_dying / DEATH_GAP) % 5 == 0:
+			effects.sky_lightning(position, size)
 		Sound.play_explosion()
 
 
 func write_state(packet: Packet) -> void:
-	packet.add_byte(phase | int(not alive) << 2)
+	var count := marks.size() if special_time >= 0.0 else 0
+	packet.add_byte(phase | int(not alive) << 2 | count << 3)
 	packet.add_byte(generators)
+	packet.add_byte(zaps)
+	for i in count:
+		packet.add_point(marks[i])
+		packet.add_ratio(charges[i])
 
 
 func read_state(packet: Packet) -> void:
 	var header := packet.read_byte()
 	var standing := packet.read_byte() & (1 << generator_count()) - 1
+	var struck := packet.read_byte()
 	if packet.broken:
 		return
+	_read_marks(packet, header >> 3 & 7)
 	if header & 3 > phase:
 		_enter_phase((header & 3) as Phase)
 	if standing != generators:
@@ -315,8 +482,30 @@ func read_state(packet: Packet) -> void:
 		if standing == 0:
 			_be_stunned()
 		generators = standing
+	for i in prey.size():
+		if (struck ^ zaps) & 1 << i:
+			_show_zap(prey[i].position)
+	zaps = struck
 	if header & 4 and alive:
 		mirror_death()
+
+
+## Las cabinas y los reflectores, tal como los tiene el anfitrión.
+func _read_marks(packet: Packet, count: int) -> void:
+	marks.resize(count)
+	charges.resize(count)
+	for i in count:
+		var place := packet.read_point()
+		var charge := packet.read_ratio()
+		if packet.broken:
+			marks.clear()
+			return
+		if special_time >= 0.0 and attack_kind() == Attack.TICKETS and charge >= 1.0 and charges[i] < 1.0 and marks[i] == place:
+			_show_paid(place)
+		# El reflector ya se venía moviendo solo: se corrige de a poco para que no salte
+		var is_near := marks[i].distance_to(place) < 120.0
+		marks[i] = marks[i].lerp(place, 0.4) if is_near else place
+		charges[i] = charge
 
 
 # ---------- Los generadores
@@ -365,6 +554,7 @@ func _show_break(index: int) -> void:
 func _be_stunned() -> void:
 	_stun = GameConfig.FINAL_STUN_TIME
 	special_time = -1.0
+	marks.clear()
 	_rest = GameConfig.FINAL_RESTS[phase]
 	if effects != null:
 		effects.plates_off(position)
@@ -397,16 +587,20 @@ func _attack(player_position: Vector2) -> void:
 		target = players[_attacks % players.size()].position
 	_attacks += 1
 	_direction = Figure.direction_of(target - position, _direction)
+	marks.clear()
 	match kind:
 		Attack.BEAM, Attack.CROSS:
 			# Empuja hacia donde hay lugar: así nadie queda encerrado contra un borde
 			var open := (target - position).orthogonal().dot(target - Arena.size / 2.0)
 			var turn := signf(open) if absf(open) > 1.0 else 1.0
 			_start_special(position, position.angle_to_point(target) - turn * deg_to_rad(GameConfig.FINAL_BEAM_LEAD), kind | (0 if turn > 0.0 else REVERSED))
-		Attack.RING:
+		Attack.RING, Attack.GATES:
+			if kind == Attack.GATES and phase == Phase.LAST:
+				# Con lugar para girar de hueco en hueco sin salirse del alambrado
+				target = Arena.size / 2.0 + (target - Arena.size / 2.0).limit_length(maxf(0.0, zone_radius(4.0) - GATES_ROOM))
 			var middle := Arena.size / 2.0 - target
 			var way := middle.angle() if middle.length() > 60.0 else randf() * TAU
-			_start_special(target, way + randf_range(-0.8, 0.8), kind)
+			_start_special(target, way + randf_range(-0.8, 0.8), kind | _any_turn())
 		Attack.BANDS:
 			_start_special(target, 0.0 if randf() < 0.5 else PI / 2.0, kind)
 		Attack.SCREAM:
@@ -414,27 +608,102 @@ func _attack(player_position: Vector2) -> void:
 			var lamp := target + Vector2.from_angle(turn + PI / 6.0) * GameConfig.FINAL_LAMP_GAP * 0.55
 			# Adentro del mapa, que si no su lugar no viaja bien
 			_start_special(lamp.clamp(Vector2.ZERO, Arena.size), turn, kind)
+		Attack.TICKETS:
+			_place_booths()
+			_start_special(position, 0.0, kind)
+		Attack.SPOTS:
+			_place_spots()
+			_start_special(position, 0.0, kind)
+		Attack.SIGNAL:
+			_start_special(position, 0.0, kind)
+		Attack.TRAFFIC:
+			_start_special(target, randi_range(0, 3) * PI / 2.0, kind | _any_turn())
+		Attack.SHADE:
+			# El primer auto nunca cae justo adelante de la camioneta: hay que ir a buscarlo
+			var place := _place_around(target, 330.0, SHADE_MARGIN)
+			_start_special(place, place.angle_to_point(target) + PI / GameConfig.FINAL_SHADE_CARS + randf_range(-0.12, 0.12), kind)
+		Attack.AMBUSH:
+			var place := _place_around(target, GameConfig.FINAL_AMBUSH_GAP, size)
+			_start_special(place, place.angle_to_point(target), kind)
+		Attack.LIGHTHOUSE:
+			_start_special(Arena.size / 2.0, randf() * TAU, kind | _any_turn())
+
+
+static func _any_turn() -> int:
+	return 0 if randf() < 0.5 else REVERSED
+
+
+## Un lugar a `gap` píxeles de `target` y lejos de las demás camionetas, sin acercarse al borde más que `margin`.
+func _place_around(target: Vector2, gap: float, margin: float) -> Vector2:
+	var best := position
+	var best_gap := -1.0
+	var start := randf() * TAU
+	for i in 8:
+		var place := (target + Vector2.from_angle(start + i * TAU / 8.0) * gap).clamp(Vector2.ONE * margin, Arena.size - Vector2.ONE * margin)
+		var room := place.distance_to(target)
+		for player in players:
+			if player.alive:
+				room = minf(room, place.distance_to(player.position))
+		if room > best_gap:
+			best = place
+			best_gap = room
+	return Packet.rounded_point(best)
 
 
 func special_length() -> float:
 	match attack_kind():
-		Attack.RING:
-			return GameConfig.FINAL_RING_AIM + GameConfig.FINAL_RING_TIME
+		Attack.RING, Attack.GATES:
+			return GameConfig.FINAL_RING_AIM + (GameConfig.FINAL_RING_RADIUS + (gate_count() - 1) * GameConfig.FINAL_GATES_SPACE) / _ring_speed()
 		Attack.BANDS:
 			return GameConfig.FINAL_BAND_FUSE * GameConfig.FINAL_BAND_PULSES
 		Attack.SCREAM:
 			return GameConfig.FINAL_SCREAM_TIME
+		Attack.TICKETS:
+			return GameConfig.FINAL_TICKET_TIME
+		Attack.SIGNAL:
+			return GameConfig.FINAL_SIGNAL_ROUNDS * signal_round()
+		Attack.TRAFFIC:
+			return GameConfig.FINAL_TRAFFIC_AIM + (GameConfig.FINAL_TRAFFIC_WAVES - 1) * GameConfig.FINAL_TRAFFIC_GAP \
+					+ (Arena.size.dot(_traffic_way().abs()) + TRAFFIC_RUN_UP + GameConfig.FINAL_TRAFFIC_LENGTH) / GameConfig.FINAL_TRAFFIC_SPEED
+		Attack.SHADE:
+			return GameConfig.FINAL_SHADE_AIM + GameConfig.FINAL_SHADE_AGAIN
+		Attack.SPOTS:
+			return GameConfig.FINAL_SPOT_AIM + GameConfig.FINAL_SPOT_TIME
+		Attack.AMBUSH:
+			return GameConfig.FINAL_AMBUSH_TIME
+		Attack.LIGHTHOUSE:
+			return GameConfig.FINAL_HOUSE_AIM + GameConfig.FINAL_HOUSE_STAGE * 3.0 + GameConfig.FINAL_HOUSE_PAUSE
 	return GameConfig.FINAL_BEAM_AIM + GameConfig.FINAL_BEAM_TIME
 
 
+## Si el reloj del ataque pasó por `moment` en este cuadro.
+func _passed(moment: float, delta: float) -> bool:
+	return special_time >= moment and special_time - delta < moment
+
+
+## Se apaga donde está y aparece donde empieza el ataque.
+func hides() -> bool:
+	var kind := attack_kind()
+	return kind == Attack.AMBUSH or kind == Attack.SHADE or kind == Attack.LIGHTHOUSE
+
+
 func _step_special(delta: float) -> void:
-	match attack_kind():
-		Attack.BEAM, Attack.CROSS:
+	if hides():
+		if special_time >= GameConfig.FINAL_AMBUSH_HIDE:
 			position = special_center
+		if effects != null and (_passed(0.02, delta) or _passed(GameConfig.FINAL_AMBUSH_HIDE, delta)):
+			effects.vanish(position, LIGHT)
+	match attack_kind():
+		Attack.BEAM, Attack.CROSS, Attack.LIGHTHOUSE:
+			if special_time >= GameConfig.FINAL_AMBUSH_HIDE:
+				position = special_center
+			_direction = Figure.direction_of(Vector2.from_angle(beam_angle(special_time)), _direction)
 			for i in players.size():
 				if players[i].alive and beam_reaches(players[i].position, special_time, TOUCH):
-					_graze(i, GameConfig.FINAL_BEAM_DAMAGE, GameConfig.FINAL_GRAZE_WAIT)
-		Attack.RING:
+					_graze(i, GameConfig.FINAL_BEAM_DAMAGE, GameConfig.FINAL_HOUSE_GRAZE if attack_kind() == Attack.LIGHTHOUSE else GameConfig.FINAL_GRAZE_WAIT)
+			if attack_kind() == Attack.LIGHTHOUSE:
+				_show_lighthouse(delta)
+		Attack.RING, Attack.GATES:
 			for i in players.size():
 				if players[i].alive and ring_reaches(players[i].position, special_time, TOUCH):
 					_graze(i, GameConfig.FINAL_RING_DAMAGE, GameConfig.FINAL_GRAZE_WAIT)
@@ -442,30 +711,95 @@ func _step_special(delta: float) -> void:
 			var pulse := int(special_time / GameConfig.FINAL_BAND_FUSE)
 			if pulse != int((special_time - delta) / GameConfig.FINAL_BAND_FUSE):
 				_discharge(pulse - 1)
+		Attack.TICKETS:
+			_collect_tickets()
+		Attack.SIGNAL:
+			_step_signal(delta)
+		Attack.TRAFFIC:
+			_step_traffic(delta)
+		Attack.SHADE:
+			if _passed(GameConfig.FINAL_SHADE_AIM, delta):
+				_flash_light(0)
+			elif _passed(0.5, delta) or _passed(GameConfig.FINAL_SHADE_AIM + 0.5, delta):
+				_show_landing()
+		Attack.AMBUSH:
+			_direction = Figure.direction_of(Vector2.from_angle(special_angle), _direction)
+			if _passed(GameConfig.FINAL_AMBUSH_STRIKE, delta):
+				_swing_lantern()
 
 
 func _end_special() -> void:
 	_rest = GameConfig.FINAL_RESTS[phase]
-	if attack_kind() != Attack.SCREAM:
-		return
-	for player in players:
-		if player.alive and not is_lit(player.position, 0.0):
-			player.damage(boosted(GameConfig.FINAL_SCREAM_DAMAGE * _strength), NAMES[type])
+	var routine := ROUTINES[phase]
+	match attack_kind():
+		Attack.AMBUSH:
+			if routine[_attacks % routine.size()] == Attack.AMBUSH:
+				_rest = GameConfig.FINAL_CHAIN_REST
+		Attack.SCREAM:
+			for player in players:
+				if player.alive and not is_lit(player.position, 0.0):
+					player.damage(boosted(GameConfig.FINAL_SCREAM_DAMAGE * _strength), NAMES[type])
+			if effects != null:
+				effects.roar(position)
+				Sound.play_roar()
+		Attack.SHADE:
+			_flash_light(1)
+		Attack.TICKETS:
+			_charge_fines()
+		Attack.LIGHTHOUSE:
+			# Se le gastó el farol: es el momento de darle con todo
+			_stun = GameConfig.FINAL_HOUSE_STUN
+			if effects != null:
+				effects.light_burst(position, 700.0, LIGHT)
+	marks.clear()
+
+
+## Un golpe que cae del cielo sobre una camioneta.
+func _zap(index: int, amount: float) -> void:
+	zaps ^= 1 << index
+	_show_zap(players[index].position)
+	players[index].damage(boosted(amount * _strength), NAMES[type])
+
+
+func _show_zap(place: Vector2) -> void:
 	if effects != null:
-		effects.roar(position)
-		Sound.play_roar()
+		effects.sky_lightning(place, 85.0)
+		effects.ground_burst(place, 85.0)
+		Sound.play_explosion()
 
 
 ## Si la linterna alumbra `point` cuando el ataque lleva `time` segundos, con `margin` píxeles de más.
 func beam_reaches(point: Vector2, time: float, margin: float) -> bool:
-	if time < GameConfig.FINAL_BEAM_AIM or time > special_length():
+	if time < beam_aim() or time > special_length():
 		return false
-	var way := Vector2.from_angle(beam_angle(time))
 	var gap := point - special_center
-	var along := gap.dot(way)
-	if attack_kind() == Attack.CROSS:
-		along = absf(along)
-	return along > 0.0 and along < GameConfig.FINAL_BEAM_LENGTH + margin and absf(gap.cross(way)) < GameConfig.FINAL_BEAM_WIDTH + margin
+	var angle := beam_angle(time)
+	for i in arm_count(time):
+		var way := Vector2.from_angle(angle + arm_offset(i))
+		var along := gap.dot(way)
+		if along > 0.0 and along < GameConfig.FINAL_BEAM_LENGTH + margin and absf(gap.cross(way)) < GameConfig.FINAL_BEAM_WIDTH + margin:
+			return true
+	return false
+
+
+## Cuánto avisa antes de prenderse.
+func beam_aim() -> float:
+	return GameConfig.FINAL_HOUSE_AIM if attack_kind() == Attack.LIGHTHOUSE else GameConfig.FINAL_BEAM_AIM
+
+
+## Cuántos haces hay prendidos. El faro suma uno en cada tramo.
+func arm_count(time: float) -> int:
+	match attack_kind():
+		Attack.BEAM:
+			return 1
+		Attack.LIGHTHOUSE:
+			return clampi(2 + int(maxf(0.0, time - GameConfig.FINAL_HOUSE_AIM) / GameConfig.FINAL_HOUSE_STAGE), 2, HOUSE_ARMS.size())
+	return 2
+
+
+## Hacia dónde va cada haz respecto del primero.
+static func arm_offset(index: int) -> float:
+	return HOUSE_ARMS[index]
 
 
 ## Del linternazo se sale para el mismo lado que gira, cerca del Sereno: ahí se recorre menos. NOWHERE si a `point` no llega.
@@ -477,12 +811,44 @@ func _past_the_beam(point: Vector2) -> Vector2:
 	var last := special_angle + _turn() * deg_to_rad(GameConfig.FINAL_BEAM_SWEEP + 14.0)
 	for i in 2 if attack_kind() == Attack.CROSS else 1:
 		var ahead := fposmod((gap.angle() - now - i * PI) * _turn(), TAU)
-		if ahead < absf(last - now):
-			return special_center + Vector2.from_angle(last + i * PI + _turn() * 0.15) * clampf(gap.length(), 200.0, 320.0)
+		if ahead < absf(last - now) + 45.0 / maxf(gap.length(), 60.0):
+			var way := Vector2.from_angle(last + i * PI + _turn() * 0.19)
+			var reach := clampf(gap.length(), 200.0, 320.0)
+			# Con el alambrado cerrado hay que pasarle más cerca
+			while phase == Phase.LAST and reach > 190.0 and (special_center + way * reach).distance_to(Arena.size / 2.0) > zone_radius(1.0) - 60.0:
+				reach -= 20.0
+			return special_center + way * reach
 	return NOWHERE
 
 
+## Con el faro hay que ir girando en el medio de dos haces. Se cuentan los cuatro, aunque falte prender alguno.
+func _between_beams(point: Vector2) -> Vector2:
+	var way := (point - special_center).angle()
+	var past := fposmod((way - beam_angle(special_time)), PI / 2.0)
+	return special_center + Vector2.from_angle(way - past + PI / 4.0 + house_turn(special_time) * 0.3) * 235.0
+
+
+## Para qué lado gira el faro en ese momento: el último tramo va al revés.
+func house_turn(time: float) -> float:
+	return _turn() * (1.0 if time < GameConfig.FINAL_HOUSE_AIM + GameConfig.FINAL_HOUSE_STAGE * 2.0 else -1.0)
+
+
+func _show_lighthouse(delta: float) -> void:
+	if effects == null:
+		return
+	for stage_index in 3:
+		if _passed(GameConfig.FINAL_HOUSE_AIM + GameConfig.FINAL_HOUSE_STAGE * stage_index, delta):
+			effects.light_burst(special_center, 420.0, LIGHT)
+			effects.add_shake(6.0)
+			Sound.play_roar()
+
+
 func beam_angle(time: float) -> float:
+	if attack_kind() == Attack.LIGHTHOUSE:
+		var spent := maxf(0.0, time - GameConfig.FINAL_HOUSE_AIM)
+		var ahead := GameConfig.FINAL_HOUSE_STAGE * 2.0
+		var turned := minf(spent, ahead) - maxf(0.0, spent - ahead - GameConfig.FINAL_HOUSE_PAUSE)
+		return special_angle + _turn() * turned * deg_to_rad(GameConfig.FINAL_HOUSE_SPIN)
 	var run := clampf((time - GameConfig.FINAL_BEAM_AIM) / GameConfig.FINAL_BEAM_TIME, 0.0, 1.0)
 	return special_angle + _turn() * run * deg_to_rad(GameConfig.FINAL_BEAM_SWEEP)
 
@@ -492,19 +858,44 @@ func _turn() -> float:
 	return -1.0 if special_kind & REVERSED else 1.0
 
 
-func ring_radius(time: float) -> float:
-	return GameConfig.FINAL_RING_RADIUS * clampf(1.0 - (time - GameConfig.FINAL_RING_AIM) / GameConfig.FINAL_RING_TIME, 0.0, 1.0)
+## Cuántas barreras se cierran, una adentro de la otra.
+func gate_count() -> int:
+	return GameConfig.FINAL_GATES if attack_kind() == Attack.GATES else 1
 
 
-## Si la barrera toca `point`. El hueco sirve hasta que queda demasiado chica.
+static func _ring_speed() -> float:
+	return GameConfig.FINAL_RING_RADIUS / GameConfig.FINAL_RING_TIME
+
+
+func ring_radius(time: float, index := 0) -> float:
+	return maxf(0.0, GameConfig.FINAL_RING_RADIUS + index * GameConfig.FINAL_GATES_SPACE - _ring_speed() * maxf(0.0, time - GameConfig.FINAL_RING_AIM))
+
+
+## Para dónde queda el hueco de cada una.
+func gate_angle(index: int) -> float:
+	return special_angle + index * _turn() * deg_to_rad(GameConfig.FINAL_GATES_TURN)
+
+
+## Si alguna barrera toca `point`. El hueco sirve hasta que queda demasiado chica.
 func ring_reaches(point: Vector2, time: float, margin: float) -> bool:
 	if time < GameConfig.FINAL_RING_AIM:
 		return false
 	var gap := point - special_center
-	var radius := ring_radius(time)
-	if absf(gap.length() - radius) > GameConfig.FINAL_RING_WIDTH + margin:
-		return false
-	return radius < RING_SHUT or absf(angle_difference(gap.angle(), special_angle)) > deg_to_rad(GameConfig.FINAL_RING_GAP)
+	for i in gate_count():
+		var radius := ring_radius(time, i)
+		if absf(gap.length() - radius) > GameConfig.FINAL_RING_WIDTH + margin or (radius <= 0.0 and i < gate_count() - 1):
+			continue
+		if radius < RING_SHUT or absf(angle_difference(gap.angle(), gate_angle(i))) > deg_to_rad(GameConfig.FINAL_RING_GAP):
+			return true
+	return false
+
+
+## La próxima barrera que va a pasar por `point`, o -1 si ya no queda ninguna.
+func _next_gate(point: Vector2) -> int:
+	for i in gate_count():
+		if ring_radius(special_time, i) > maxf(RING_SHUT * 0.5, point.distance_to(special_center) - TOUCH - GameConfig.FINAL_RING_WIDTH):
+			return i
+	return -1
 
 
 ## Si `point` está en una franja que descarga en esa tanda. Se van alternando.
@@ -576,6 +967,308 @@ func _light_lamps() -> void:
 	effects.held_lights = EffectLayer.MAX_HELD
 
 
+# ---------- Las multas
+
+## Una cabina para cada camioneta, a la misma cantidad de segundos de marcha para todos y sin cruzarse con él.
+func _place_booths() -> void:
+	marks.resize(players.size())
+	charges.resize(players.size())
+	charges.fill(0.0)
+	for i in players.size():
+		marks[i] = NO_MARK
+		if not players[i].alive:
+			continue
+		var here := players[i].position
+		var gap := clampf(players[i].current_speed() * GameConfig.FINAL_TICKET_TRIP, GameConfig.FINAL_TICKET_NEAR, GameConfig.FINAL_TICKET_FAR)
+		var start := randf() * TAU
+		var best_score := -INF
+		for turn in 8:
+			var place := (here + Vector2.from_angle(start + turn * TAU / 8.0) * gap).clamp(Vector2.ONE * 110.0, Arena.size - Vector2.ONE * 110.0)
+			var score := minf(here.distance_to(place), gap) + minf(distance_to_line(position, here, place), 180.0)
+			if place.x < here.x - 260.0 and place.y > here.y + 180.0:
+				# Ahí la taparía el tablero
+				score -= 150.0
+			if score > best_score:
+				best_score = score
+				marks[i] = Packet.rounded_point(place)
+
+
+## La cabina sin pagar más cercana a `point`.
+func _closest_booth(point: Vector2) -> Vector2:
+	var best := NOWHERE
+	for i in marks.size():
+		if marks[i] != NO_MARK and charges[i] < 1.0 and (best == NOWHERE or point.distance_squared_to(marks[i]) < point.distance_squared_to(best)):
+			best = marks[i]
+	return best
+
+
+## Cualquiera puede pagar la multa de otro: alcanza con pasar por la cabina. Con todas pagas, termina antes.
+func _collect_tickets() -> void:
+	if mirrored:
+		return
+	var is_owed := false
+	for i in mini(marks.size(), players.size()):
+		if marks[i] == NO_MARK or charges[i] >= 1.0:
+			continue
+		for player in players:
+			if player.alive and player.position.distance_to(marks[i]) < GameConfig.FINAL_BOOTH_RADIUS + TOUCH:
+				charges[i] = 1.0
+				_show_paid(marks[i])
+				break
+		is_owed = is_owed or (charges[i] < 1.0 and players[i].alive)
+	if not is_owed and special_time > 0.5:
+		special_time = special_length()
+
+
+## Se terminó el plazo: al que debe le cae encima, y salpica a los que tenga pegados.
+func _charge_fines() -> void:
+	for i in mini(marks.size(), players.size()):
+		if marks[i] == NO_MARK or charges[i] >= 1.0 or not players[i].alive:
+			continue
+		var center := players[i].position
+		_zap(i, GameConfig.FINAL_TICKET_DAMAGE)
+		for other in players:
+			if other != players[i] and other.alive and other.position.distance_to(center) < GameConfig.FINAL_TICKET_RADIUS:
+				other.damage(boosted(GameConfig.FINAL_TICKET_SPLASH * _strength), NAMES[type])
+
+
+func _show_paid(place: Vector2) -> void:
+	if effects != null:
+		effects.paid(place, SAFE)
+
+
+# ---------- El semáforo
+
+static func signal_round() -> float:
+	return GameConfig.FINAL_SIGNAL_GREEN + GameConfig.FINAL_SIGNAL_AMBER + GameConfig.FINAL_SIGNAL_RED
+
+
+static func signal_light(time: float) -> StopLight:
+	var along := fposmod(time, signal_round())
+	if along < GameConfig.FINAL_SIGNAL_GREEN:
+		return StopLight.GREEN
+	return StopLight.AMBER if along < GameConfig.FINAL_SIGNAL_GREEN + GameConfig.FINAL_SIGNAL_AMBER else StopLight.RED
+
+
+## Si dentro de `ahead` segundos no se puede mover nadie.
+func forbids_moving(ahead := 0.0) -> bool:
+	var time := special_time + ahead
+	return alive and special_time >= 0.0 and attack_kind() == Attack.SIGNAL and time < special_length() and signal_light(time) == StopLight.RED
+
+
+## Con el rojo, al que se mueve le cae un rayo. Los primeros instantes no cuentan: hay que llegar a frenar.
+func _step_signal(delta: float) -> void:
+	var along := fposmod(special_time, signal_round())
+	var red := GameConfig.FINAL_SIGNAL_GREEN + GameConfig.FINAL_SIGNAL_AMBER
+	if along >= red and along - delta < red and effects != null:
+		effects.light_burst(position, 460.0, WARNING)
+		Sound.play_roar()
+	if along < red + GameConfig.FINAL_SIGNAL_GRACE:
+		return
+	for i in players.size():
+		if players[i].alive and players[i].is_moving() and _graze_waits[i] <= 0.0:
+			_graze_waits[i] = GameConfig.FINAL_SIGNAL_RED
+			_zap(i, GameConfig.FINAL_SIGNAL_DAMAGE)
+
+
+# ---------- Los autos que salen
+
+func _traffic_way() -> Vector2:
+	return Vector2.from_angle(special_angle).round()
+
+
+## Por dónde va la trompa de los autos de esa tanda, medido a lo largo de los carriles desde donde empezó el ataque.
+func traffic_front(wave: int, time: float) -> float:
+	var way := _traffic_way()
+	var entry := (special_center if way.x + way.y > 0.0 else Arena.size - special_center).dot(way.abs())
+	return (time - GameConfig.FINAL_TRAFFIC_AIM - wave * GameConfig.FINAL_TRAFFIC_GAP) * GameConfig.FINAL_TRAFFIC_SPEED - entry - TRAFFIC_RUN_UP
+
+
+## De cada tres carriles, uno queda libre, y en cada tanda se corre al de al lado. El que tenía la camioneta nunca es el primero.
+func is_free_lane(lane: int, wave: int) -> bool:
+	return posmod(lane - (1 + wave if _turn() > 0.0 else 2 - wave), 3) == 0
+
+
+func traffic_reaches(point: Vector2, time: float, margin: float, notice := 0.0) -> bool:
+	var way := _traffic_way()
+	var gap := point - special_center
+	var along := gap.dot(way)
+	var side := gap.dot(way.orthogonal()) / GameConfig.FINAL_TRAFFIC_LANE
+	var lane := roundi(side)
+	if absf(side - lane) * GameConfig.FINAL_TRAFFIC_LANE > GameConfig.FINAL_TRAFFIC_HALF + margin:
+		return false
+	for wave in GameConfig.FINAL_TRAFFIC_WAVES:
+		var past := traffic_front(wave, time) - along
+		if past > -margin - notice * GameConfig.FINAL_TRAFFIC_SPEED and past < GameConfig.FINAL_TRAFFIC_LENGTH and not is_free_lane(lane, wave):
+			return true
+	return false
+
+
+## El carril libre más cercano para la próxima tanda que va a pasar por `point`.
+func free_lane(point: Vector2) -> Vector2:
+	var way := _traffic_way()
+	var side := way.orthogonal()
+	var along := (point - special_center).dot(way)
+	var lane := roundi((point - special_center).dot(side) / GameConfig.FINAL_TRAFFIC_LANE)
+	if phase == Phase.LAST:
+		# Cerca del medio hay más carriles adentro del alambrado
+		along = lerpf(along, (Arena.size / 2.0 - special_center).dot(way), 0.6)
+	for wave in GameConfig.FINAL_TRAFFIC_WAVES:
+		if traffic_front(wave, special_time) - GameConfig.FINAL_TRAFFIC_LENGTH - 80.0 > (point - special_center).dot(way):
+			continue
+		var best := NOWHERE
+		for i in range(lane - 2, lane + 3):
+			var middle := special_center + way * along + side * i * GameConfig.FINAL_TRAFFIC_LANE
+			# El del borde sirve aunque no se llegue hasta el medio
+			var place := Player.clamped_to_world(middle)
+			if is_free_lane(i, wave) and place.distance_to(middle) < GameConfig.FINAL_TRAFFIC_LANE * 0.51 and (phase != Phase.LAST or place.distance_to(Arena.size / 2.0) < zone_radius(1.0)) \
+					and (best == NOWHERE or point.distance_squared_to(place) < point.distance_squared_to(best)):
+				best = place
+		return best
+	return NOWHERE
+
+
+func _step_traffic(delta: float) -> void:
+	for i in players.size():
+		if players[i].alive and traffic_reaches(players[i].position, special_time, TOUCH):
+			_graze(i, GameConfig.FINAL_TRAFFIC_DAMAGE, GameConfig.FINAL_GRAZE_WAIT)
+	if effects == null:
+		return
+	var way := _traffic_way()
+	var side := way.orthogonal()
+	var lane := roundi((view.get_center() - special_center).dot(side) / GameConfig.FINAL_TRAFFIC_LANE) + randi_range(-4, 4)
+	for wave in GameConfig.FINAL_TRAFFIC_WAVES:
+		if _passed(GameConfig.FINAL_TRAFFIC_AIM + wave * GameConfig.FINAL_TRAFFIC_GAP, delta):
+			effects.add_shake(5.0)
+			Sound.play_roar()
+		var place := special_center + way * (traffic_front(wave, special_time) - GameConfig.FINAL_TRAFFIC_LENGTH) + side * lane * GameConfig.FINAL_TRAFFIC_LANE
+		if view.has_point(place) and not is_free_lane(lane, wave):
+			effects.tire_smoke(place, way)
+
+
+# ---------- El fogonazo
+
+## Cuál de los dos fogonazos viene ahora.
+static func shade_pulse(time: float) -> int:
+	return int(time >= GameConfig.FINAL_SHADE_AIM)
+
+
+## Hacia dónde queda cada auto. Para el segundo caen en el medio de los primeros.
+func shade_angle(index: int, pulse: int) -> float:
+	return special_angle + (index + 0.5 * pulse) * TAU / GameConfig.FINAL_SHADE_CARS
+
+
+## Si a `point` lo tapa un auto, o está más lejos de lo que llega la luz.
+func is_shaded(point: Vector2, pulse: int, margin: float) -> bool:
+	var gap := point - special_center
+	var distance := gap.length()
+	if distance > GameConfig.FINAL_SHADE_REACH + margin:
+		return true
+	if distance < GameConfig.FINAL_SHADE_RING + SHADE_START + margin:
+		return false
+	var space := TAU / GameConfig.FINAL_SHADE_CARS
+	var off := fposmod(gap.angle() - shade_angle(0, pulse) + space / 2.0, space) - space / 2.0
+	return absf(off) < deg_to_rad(GameConfig.FINAL_SHADE_HALF) - margin / distance
+
+
+func closest_shade(point: Vector2) -> Vector2:
+	var pulse := shade_pulse(special_time)
+	var best := NOWHERE
+	for i in GameConfig.FINAL_SHADE_CARS:
+		var way := Vector2.from_angle(shade_angle(i, pulse))
+		var place := Player.clamped_to_world(special_center + way * clampf((point - special_center).dot(way), GameConfig.FINAL_SHADE_RING + 100.0, GameConfig.FINAL_SHADE_REACH))
+		if is_shaded(place, pulse, TOUCH) and (best == NOWHERE or point.distance_squared_to(place) < point.distance_squared_to(best)):
+			best = place
+	return best
+
+
+func _flash_light(pulse: int) -> void:
+	for player in players:
+		if player.alive and not is_shaded(player.position, pulse, 0.0):
+			player.damage(boosted(GameConfig.FINAL_SHADE_DAMAGE * _strength), NAMES[type])
+	if effects != null:
+		effects.light_burst(special_center, GameConfig.FINAL_SHADE_REACH, Color(1.0, 0.95, 0.8))
+		for i in GameConfig.FINAL_SHADE_CARS:
+			effects.elite_death(special_center + Vector2.from_angle(shade_angle(i, pulse)) * GameConfig.FINAL_SHADE_RING, 26.0, LIGHT)
+		Sound.play_roar()
+
+
+## Los autos que suelta la grúa tocan el piso.
+func _show_landing() -> void:
+	if effects == null:
+		return
+	for i in GameConfig.FINAL_SHADE_CARS:
+		effects.heavy_landing(special_center + Vector2.from_angle(shade_angle(i, shade_pulse(special_time))) * GameConfig.FINAL_SHADE_RING, 90.0)
+	Sound.play_explosion()
+
+
+# ---------- Los reflectores y las apariciones
+
+func _place_spots() -> void:
+	marks.resize(players.size())
+	charges.resize(players.size())
+	charges.fill(0.0)
+	for i in players.size():
+		marks[i] = NO_MARK
+		if players[i].alive:
+			var place := _place_around(players[i].position, GameConfig.FINAL_SPOT_START, 100.0)
+			marks[i] = place
+
+
+## Cada reflector persigue a la suya, un poco más despacio de lo que ella anda. Con dos adentro se carga al doble: juntos es peor.
+func _step_spots(delta: float) -> void:
+	if special_time < GameConfig.FINAL_SPOT_AIM:
+		return
+	for i in mini(marks.size(), prey.size()):
+		if marks[i] == NO_MARK:
+			continue
+		if prey[i].alive:
+			marks[i] = marks[i].move_toward(prey[i].position, prey[i].current_speed() * GameConfig.FINAL_SPOT_CHASE * delta)
+		var caught := 0
+		for truck in prey:
+			caught += int(truck.alive and truck.position.distance_to(marks[i]) < GameConfig.FINAL_SPOT_RADIUS)
+		if charges[i] < 0.0:
+			# Recién pegó: tarda en volver a juntar fuerza
+			charges[i] += delta / GameConfig.FINAL_SPOT_CHARGE
+			continue
+		charges[i] = clampf(charges[i] + (caught / GameConfig.FINAL_SPOT_CHARGE if caught > 0 else -2.0) * delta, 0.0, 1.0)
+		if charges[i] < 1.0 or mirrored:
+			continue
+		charges[i] = -1.0
+		for j in players.size():
+			if players[j].alive and players[j].position.distance_to(marks[i]) < GameConfig.FINAL_SPOT_RADIUS:
+				_zap(j, GameConfig.FINAL_SPOT_DAMAGE)
+
+
+## Si `point` queda adentro de lo que barre el farol cuando aparece.
+func ambush_reaches(point: Vector2, margin: float) -> bool:
+	var gap := point - special_center
+	var distance := gap.length()
+	if distance > GameConfig.FINAL_AMBUSH_REACH + margin:
+		return false
+	return distance < size / 2.0 + margin or absf(angle_difference(gap.angle(), special_angle)) < deg_to_rad(GameConfig.FINAL_AMBUSH_HALF) + margin / distance
+
+
+## Por el costado que quede más cerca.
+func _past_the_swing(point: Vector2) -> Vector2:
+	var gap := point - special_center
+	var side := signf(angle_difference(special_angle, gap.angle()))
+	var way := Vector2.from_angle(special_angle + (side if side != 0.0 else 1.0) * deg_to_rad(GameConfig.FINAL_AMBUSH_HALF + 24.0))
+	var place := special_center + way * maxf(gap.length(), 170.0)
+	if place.distance_to(Player.clamped_to_world(place)) > 40.0:
+		place = special_center + way.reflect(Vector2.from_angle(special_angle)) * maxf(gap.length(), 170.0)
+	return place
+
+
+func _swing_lantern() -> void:
+	for player in players:
+		if player.alive and ambush_reaches(player.position, 0.0):
+			player.damage(boosted(GameConfig.FINAL_AMBUSH_DAMAGE * _strength), NAMES[type])
+	if effects != null:
+		effects.lantern_swing(special_center, special_angle, deg_to_rad(GameConfig.FINAL_AMBUSH_HALF), GameConfig.FINAL_AMBUSH_REACH, LIGHT)
+		Sound.play_explosion()
+
+
 func threatens(point: Vector2, ahead := 0.0, margin := 0.0) -> bool:
 	if not alive:
 		return false
@@ -588,15 +1281,29 @@ func threatens(point: Vector2, ahead := 0.0, margin := 0.0) -> bool:
 		return false
 	margin += TOUCH
 	match attack_kind():
-		Attack.RING:
+		Attack.RING, Attack.GATES:
 			return ring_reaches(point, time, margin)
 		Attack.BANDS:
 			var left := GameConfig.FINAL_BAND_FUSE - fposmod(time, GameConfig.FINAL_BAND_FUSE)
 			return left < NOTICE and is_hot(point, int(time / GameConfig.FINAL_BAND_FUSE), margin)
 		Attack.SCREAM:
 			return time > GameConfig.FINAL_SCREAM_TIME - NOTICE and not is_lit(point, margin)
+		Attack.TICKETS, Attack.SIGNAL:
+			return false
+		Attack.TRAFFIC:
+			return traffic_reaches(point, time, margin, NOTICE)
+		Attack.SHADE:
+			var pulse := shade_pulse(time)
+			return (GameConfig.FINAL_SHADE_AIM if pulse == 0 else special_length()) - time < NOTICE and not is_shaded(point, pulse, margin)
+		Attack.SPOTS:
+			for i in marks.size():
+				if marks[i] != NO_MARK and point.distance_to(marks[i]) < GameConfig.FINAL_SPOT_RADIUS + margin:
+					return true
+			return false
+		Attack.AMBUSH:
+			return time < GameConfig.FINAL_AMBUSH_STRIKE and ambush_reaches(point, margin)
 	# También por donde está por pasar
-	time = maxf(time, GameConfig.FINAL_BEAM_AIM)
+	time = maxf(time, beam_aim())
 	for i in 4:
 		if beam_reaches(point, time + i * 0.3, margin):
 			return true
@@ -606,204 +1313,64 @@ func threatens(point: Vector2, ahead := 0.0, margin := 0.0) -> bool:
 # ---------- El dibujo
 
 func draw_ground(item: CanvasItem) -> void:
-	if phase == Phase.LAST and alive:
-		_draw_zone(item)
-	if special_time >= 0.0:
-		match attack_kind():
-			Attack.RING:
-				_draw_barrier(item)
-			Attack.BANDS:
-				_draw_bands(item)
-			Attack.SCREAM:
-				_draw_lamps(item)
-			_:
-				_draw_beam(item, 0.0)
-				if attack_kind() == Attack.CROSS:
-					_draw_beam(item, PI)
-	for i in generator_count():
-		if generators & 1 << i:
-			_draw_generator(item, generator_place(i), i)
-	item.draw_set_transform(Vector2.ZERO)
+	NightGuardArt.draw_ground(self, item)
 
 
-## Mientras avisa, una franja y flechas hacia donde va a girar; después, el haz prendido.
-func _draw_beam(item: CanvasItem, offset: float) -> void:
-	var angle := beam_angle(special_time) + offset
-	var way := Vector2.from_angle(angle)
-	var from := special_center + way * size * 0.45
-	var to := special_center + way * GameConfig.FINAL_BEAM_LENGTH
-	var is_on := special_time >= GameConfig.FINAL_BEAM_AIM
-	if is_on:
-		_draw_lane(item, from, to, GameConfig.FINAL_BEAM_WIDTH + 14.0, 0.0, Color(WARNING, 1.6))
-		_draw_lane(item, from, to, GameConfig.FINAL_BEAM_WIDTH, 1.0, Color(LIGHT, 1.8))
-		_draw_lane(item, from, to, GameConfig.FINAL_BEAM_WIDTH * 0.45, 1.0, Color(1.0, 0.98, 0.86, 2.4))
-	else:
-		_draw_lane(item, from, to, GameConfig.FINAL_BEAM_WIDTH, special_time / GameConfig.FINAL_BEAM_AIM)
-	# Hasta dónde va a llegar
-	var last := special_angle + offset + _turn() * deg_to_rad(GameConfig.FINAL_BEAM_SWEEP)
-	var left := absf(angle_difference(angle, last))
-	for i in 6:
-		var ahead := 0.2 + i * 0.32 + fposmod(special_time * 0.6, 0.32)
-		if ahead > left:
-			break
-		for reach: float in [230.0, 420.0]:
-			var turn := angle + _turn() * ahead
-			_draw_chevron(item, special_center + Vector2.from_angle(turn) * reach, turn + _turn() * PI / 2.0, 30.0,
-					Color(WARNING.lerp(LIGHT, 0.45), 0.75 * (1.0 - i * 0.14)))
-	item.draw_set_transform(Vector2.ZERO)
-
-
-## La barrera del estacionamiento, roja y blanca, que se cierra. El hueco va marcado en verde.
-func _draw_barrier(item: CanvasItem) -> void:
-	var radius := ring_radius(special_time)
-	var strength := clampf(special_time / 0.25, 0.0, 1.0)
-	var is_moving := special_time >= GameConfig.FINAL_RING_AIM
-	DrawUtil.disc(item, special_center, radius, Color(WARNING, 0.1 * strength))
-	var length := radius * TAU / RING_PIECES * 0.94
-	var half := GameConfig.FINAL_RING_WIDTH
-	var gap := deg_to_rad(GameConfig.FINAL_RING_GAP)
-	for i in RING_PIECES:
-		# Arrancan desde los bordes del hueco, para que sea siempre del mismo tamaño
-		var turn := special_angle + gap + (i + 0.5) * (TAU - gap * 2.0) / RING_PIECES
-		item.draw_set_transform(special_center + Vector2.from_angle(turn) * radius, turn + PI / 2.0)
-		DrawUtil.rect(item, Rect2(-length / 2.0, -half, length, half * 2.0), Color(INK, 0.9 * strength))
-		var color := Color(0.95, 0.16, 0.1) if i % 2 else Color(0.96, 0.94, 0.88)
-		if not is_moving:
-			color.a = 0.45 + 0.35 * sin(special_time * 18.0)
-		DrawUtil.rect(item, Rect2(-length / 2.0, -half + 4.0, length, half * 2.0 - 8.0), Color(color, color.a * strength))
-	if radius < RING_SHUT:
-		return
-	for i in 4:
-		var way := Vector2.from_angle(special_angle)
-		var along := fposmod(special_time * 1.4 + i * 0.25, 1.0)
-		_draw_chevron(item, special_center + way * (radius - 70.0 + along * 170.0), special_angle, 46.0, Color(SAFE, 0.95 * sin(along * PI) * strength))
-
-
-## Franjas como cocheras: las que se llenan van a descargar. La que acaba de hacerlo queda encendida un instante.
-func _draw_bands(item: CanvasItem) -> void:
-	var fuse := GameConfig.FINAL_BAND_FUSE
-	var pulse := int(special_time / fuse)
-	var progress := fposmod(special_time, fuse) / fuse
-	var width := GameConfig.FINAL_BAND_WIDTH
-	var reach := Arena.size.length()
-	var count := ceili(reach / width)
-	item.draw_set_transform(special_center, special_angle)
-	for i in range(-count, count + 1):
-		if posmod(i + pulse, 2) == 0:
-			DrawUtil.rect(item, Rect2(i * width - width / 2.0, -reach, width, reach * 2.0), Color(WARNING, 0.17))
-			DrawUtil.rect(item, Rect2(i * width - width / 2.0 * progress, -reach, width * progress, reach * 2.0), Color(WARNING, 0.2))
-			for side: float in [-0.5, 0.5]:
-				DrawUtil.rect(item, Rect2((i + side) * width - 3.0, -reach, 6.0, reach * 2.0), Color(1.0, 0.75, 0.2, 0.85))
-		elif pulse > 0 and progress < 0.22:
-			var strength := 1.0 - progress / 0.22
-			DrawUtil.rect(item, Rect2(i * width - width / 2.0, -reach, width, reach * 2.0), Color(POWER_COLOR, 0.55 * strength))
-			for line in 3:
-				DrawUtil.rect(item, Rect2((i + (line - 1) * 0.3) * width - 3.0, -reach, 6.0, reach * 2.0), Color(1, 1, 1, 0.9 * strength))
-	item.draw_set_transform(Vector2.ZERO)
-
-
-## Los círculos de luz, que se achican hasta que llega el grito.
-func _draw_lamps(item: CanvasItem) -> void:
-	var progress := special_time / GameConfig.FINAL_SCREAM_TIME
-	var middle := _lamp_cell(view.get_center())
-	var radius := GameConfig.FINAL_LAMP_RADIUS
-	for row in range(middle.y - 2, middle.y + 3):
-		for column in range(middle.x - 2, middle.x + 3):
-			var lamp := _lamp_place(column, row)
-			if lamp == NOWHERE:
-				continue
-			DrawUtil.disc(item, lamp, radius, Color(LIGHT, 0.4))
-			DrawUtil.disc(item, lamp, radius * progress, Color(1.0, 0.95, 0.75, 0.4))
-			item.draw_arc(lamp, radius, 0.0, TAU, 40, Color(1.0, 0.95, 0.7), 5.0)
-			for i in 4:
-				var way := Vector2.from_angle(i * PI / 2.0 + PI / 4.0)
-				_draw_chevron(item, lamp + way * (radius + 16.0 + 10.0 * sin(_clock * 7.0)), way.angle() + PI, 26.0, Color(1.0, 0.95, 0.7, 0.95))
-			item.draw_set_transform(Vector2.ZERO)
-	# El grito que junta fuerza alrededor de él
-	item.draw_arc(position, size * (3.0 - 2.0 * progress), 0.0, TAU, 48, Color(WARNING, 0.4 + 0.5 * progress), 6.0)
-
-
-## Un generador: motor amarillo y negro que larga chispas, con el cable de luz hasta el Sereno.
-func _draw_generator(item: CanvasItem, place: Vector2, index: int) -> void:
-	var beat := 0.5 + 0.5 * sin(_clock * 6.0 + index * 2.0)
-	var from := place + Vector2(0, -30)
-	var to := position + Vector2(0, -size * 0.3)
-	var side := from.direction_to(to).orthogonal()
-	var last := from
-	for i in range(1, 9):
-		var next := from.lerp(to, i / 8.0) + side * (sin(_clock * 37.0 + i * 2.7 + index) * 14.0 if i < 8 else 0.0)
-		item.draw_line(last, next, Color(POWER_COLOR, 0.35), 9.0)
-		item.draw_line(last, next, Color(0.9, 1.0, 1.0, 0.85), 3.0)
-		last = next
-	DrawUtil.disc(item, place, 62.0 + beat * 10.0, Color(LIGHT, 0.22))
-	item.draw_arc(place, 58.0 + beat * 8.0, 0.0, TAU, 36, Color(LIGHT, 0.95), 4.0)
-	DrawUtil.rect(item, Rect2(place + Vector2(-32, -22), Vector2(64, 46)), INK)
-	DrawUtil.rect(item, Rect2(place + Vector2(-29, -19), Vector2(58, 40)), Color(0.86, 0.6, 0.1))
-	for i in 4:
-		DrawUtil.rect(item, Rect2(place + Vector2(-26 + i * 15, 9), Vector2(8, 12)), INK)
-	DrawUtil.rect(item, Rect2(place + Vector2(-20, -40), Vector2(40, 24)), INK)
-	DrawUtil.rect(item, Rect2(place + Vector2(-17, -37), Vector2(34, 18)), Color(0.42, 0.45, 0.48))
-	DrawUtil.disc(item, from, 9.0 + beat * 4.0, POWER_COLOR)
-	DrawUtil.disc(item, from, 5.0, Color.WHITE)
-	DrawUtil.text_centered(item, Fonts.plate, place.x + 1.0, place.y + 53.0, "¡CHOCALO!", 17, INK)
-	DrawUtil.text_centered(item, Fonts.plate, place.x, place.y + 52.0, "¡CHOCALO!", 17, LIGHT)
-
-
-## El alambrado: afuera todo rojo, y postes con púas que marcan el borde.
-func _draw_zone(item: CanvasItem) -> void:
-	var center := Arena.size / 2.0
-	var radius := zone_radius(0.0)
-	var outside := Arena.size.length() / 2.0
-	item.draw_arc(center, radius + outside / 2.0, 0.0, TAU, 72, Color(0.75, 0.04, 0.02, 0.34), outside)
-	item.draw_arc(center, radius, 0.0, TAU, 72, Color(INK, 0.9), 9.0)
-	item.draw_arc(center, radius, 0.0, TAU, 72, Color(1.0, 0.3, 0.12), 4.0)
-	var posts := 44
-	for i in posts:
-		var turn := i * TAU / posts
-		item.draw_set_transform(center + Vector2.from_angle(turn) * radius, turn)
-		DrawUtil.rect(item, Rect2(-13, -5, 26, 10), INK)
-		DrawUtil.rect(item, Rect2(-10, -3, 20, 6), Color(0.7, 0.68, 0.62))
-	item.draw_set_transform(Vector2.ZERO)
+## Cuánto se lo ve: cuando se apaga para aparecer en otro lado, nada.
+func _presence() -> float:
+	if special_time < 0.0 or not hides() or not alive:
+		return 1.0
+	return clampf(absf(special_time - GameConfig.FINAL_AMBUSH_HIDE) / 0.2, 0.0, 1.0)
 
 
 func _draw() -> void:
-	_draw_halo()
+	var presence := _presence()
+	if presence > 0.3:
+		_draw_halo()
 	var offset := Vector2.ZERO
 	var color := SKINS[phase]
 	if not alive:
 		offset = Vector2(sin(_clock * 71.0), cos(_clock * 53.0)) * 6.0
-		color = Color(2.6, 2.3, 1.7).lerp(Color(1.3, 0.6, 0.4), clampf(_dying / GameConfig.FINAL_DEATH_TIME, 0.0, 1.0))
+		color = Color(3.4, 3.1, 2.4).lerp(Color(1.3, 0.6, 0.4), clampf(_dying / GameConfig.FINAL_DEATH_TIME, 0.0, 1.0))
 	elif _guard > 0.0:
 		offset = Vector2(sin(_guard * 71.0), cos(_guard * 53.0)) * 3.0
 		color = color.lerp(Color(2.2, 2.1, 1.8), 0.4 + 0.4 * sin(_guard * 30.0))
 	elif _stun > 0.0:
 		color = Color(0.62, 0.62, 0.72)
 	else:
-		# Que en el apagón se lo siga viendo
-		color = color.lerp(Color(2.6, 2.45, 2.1), gloom)
-	draw_set_transform(offset)
-	_draw_figure(color)
-	draw_set_transform(Vector2.ZERO)
+		# Que en el apagón se lo siga viendo; cuando lo alumbra su propio farol hace falta menos
+		var is_unlit := special_time >= 0.0 and attack_kind() == Attack.SCREAM
+		color = color.lerp(Color(2.6, 2.45, 2.1), gloom * (0.9 if is_unlit else 0.35))
+	if presence > 0.0:
+		draw_set_transform(offset)
+		_draw_figure(Color(color, presence))
+		draw_set_transform(Vector2.ZERO)
 	if generators != 0:
 		_draw_shield()
 	if _stun > 0.0:
 		for i in 5:
 			var way := Vector2.from_angle(_clock * 5.0 + i * TAU / 5.0) * Vector2(46, 14)
 			DrawUtil.disc(self, Vector2(0, figure.head + 4.0) + way, 6.0, LIGHT)
-	if alive:
+	if special_time >= 0.0 and attack_kind() == Attack.SIGNAL:
+		NightGuardArt.draw_signal_head(self, Vector2(0, figure.head - 78.0))
+	if alive and presence > 0.3:
 		var top := maxf(figure.head - 20.0, 24.0 - position.y)
 		_draw_boss_bar(top, top - 6.0, Color(1.0, 0.72, 0.15), "★ EL SERENO ★", LIGHT)
 
 
-## El charco de luz de su farol, y cuando grita, el resplandor.
+## El charco de luz de su farol, y cuando grita o larga el fogonazo, el resplandor.
 func _draw_halo() -> void:
 	var pulse := 0.5 + 0.5 * sin(_clock * 4.0)
 	var center := Vector2(0, figure.feet)
 	for i in 3:
 		var reach := size * (0.85 + i * 0.3 + pulse * 0.06)
 		_oval(Rect2(center - Vector2(reach, reach * 0.6), Vector2(reach, reach * 0.6) * 2.0), Color(LIGHT, 0.26 - i * 0.06))
-	if special_time >= 0.0 and attack_kind() == Attack.SCREAM:
+	if special_time < 0.0:
+		return
+	if attack_kind() == Attack.SCREAM:
 		DrawUtil.disc(self, Vector2.ZERO, size * (0.8 + special_time / GameConfig.FINAL_SCREAM_TIME), Color(LIGHT, 0.3))
+	elif attack_kind() == Attack.SHADE:
+		DrawUtil.disc(self, Vector2.ZERO, size * (0.7 + 0.8 * NightGuardArt.shade_progress(self)), Color(1.0, 0.95, 0.8, 0.4))
 
 
 func _draw_shield() -> void:
