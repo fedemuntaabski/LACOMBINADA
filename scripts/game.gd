@@ -240,6 +240,7 @@ func _match_crew_size() -> void:
 	enemies.wave_toughness = 1.0 + (trucks.size() - 1) * GameConfig.COOP_WAVE_HEALTH
 	enemies.max_enemies = GameConfig.MAX_ENEMIES_ON_MAP if crew.size() == 1 else GameConfig.COOP_MAX_ENEMIES
 	enemies.toughness = 1.0 + (trucks.size() - 1) * GameConfig.COOP_BOSS_HEALTH
+	enemies.boss_toughness = 1.0 + (trucks.size() - 1) * GameConfig.COOP_ROUND_BOSS_HEALTH
 	for truck_player in _players:
 		truck_player.xp_scale = enemies.crowd
 

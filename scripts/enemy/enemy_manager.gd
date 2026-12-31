@@ -52,9 +52,10 @@ var total_kills := 0
 var spawn_enabled := true
 ## Los que faltan de la oleada esperan: hay un enjambre.
 var is_wave_paused := false
-## Cuántas veces más zombis trae cada oleada, y más vida los jefes, cuando juegan varios.
+## Cuántas veces más zombis trae cada oleada, y más vida el Sereno y los jefes de ronda, cuando juegan varios.
 var crowd := 1.0
 var toughness := 1.0
+var boss_toughness := 1.0
 ## Cuánto más se endurecen los zombis en cada oleada, y cuántos entran a la vez.
 var wave_toughness := 1.0
 var max_enemies := GameConfig.MAX_ENEMIES_ON_MAP
@@ -236,16 +237,23 @@ func add_enemy(enemy: Enemy) -> void:
 		enemy.help_called.connect(_on_help_called)
 		enemy.blast_set.connect(blast_set.emit)
 		enemy.special_started.connect(special_started.emit)
+		enemy.volley_thrown.connect(volley_thrown.emit)
+		enemy.built.connect(_on_built)
 		enemy.prey = players
 		enemy.kin_called.connect(_on_help_called.bind(Boss.KIN.get(enemy.type, Enemy.Type.FAST)))
 		if not enemy.mirrored:
 			enemy.players = players
+			enemy.allies = enemies
 		if enemy is InfectorBoss:
 			enemy.bomb_thrown.connect(bomb_thrown.emit)
-		elif enemy is ScrapperBoss:
-			enemy.volley_thrown.connect(volley_thrown.emit)
 		elif enemy is NightGuard:
 			enemy.phase_started.connect(_drop_scrap.bind(enemy))
+	elif enemy is ScrapTurret:
+		enemy.players = players
+		if boss is ScrapperBoss:
+			boss.turrets.append(enemy)
+	elif enemy is Cocoon:
+		enemy.hatched.connect(_on_hatched)
 	if enemy.attack != null:
 		enemy.attack.warned.connect(elite_warned.emit)
 		enemy.attack.acid_fell.connect(spill_acid)
@@ -300,8 +308,10 @@ func _next_type() -> Enemy.Type:
 	return _allowed(random_type(current_wave))
 
 
-## El mismo tipo, o un rápido si es una bruja y ya hay demasiadas vivas.
+## El mismo tipo, o un rápido si es una bruja o un cazador y ya hay demasiados vivos.
 func _allowed(type: Enemy.Type) -> Enemy.Type:
+	if type == Enemy.Type.HUNTER:
+		return type if _count_alive(type) < GameConfig.HUNTER_MAX_ALIVE else Enemy.Type.FAST
 	if type != Enemy.Type.BUFFER and type != Enemy.Type.SUMMONER:
 		return type
 	var summoners := _count_alive(Enemy.Type.SUMMONER)
@@ -428,7 +438,7 @@ func _recall_far() -> void:
 	for i in RECALLS:
 		_recall_index = (_recall_index + 1) % enemies.size()
 		var enemy := enemies[_recall_index]
-		if enemy.is_boss or enemy.airborne or not enemy.alive or enemy.errand != Vector2.INF:
+		if enemy.is_boss or enemy.is_rooted or enemy.airborne or not enemy.alive or enemy.errand != Vector2.INF:
 			continue
 		if _gap(enemy.position) > GameConfig.COOP_RECALL_DISTANCE ** 2 and not _is_seen(enemy.position):
 			enemy.position = enemy.clamped_to_world(_random_edge_point())
@@ -511,7 +521,7 @@ func _spawn_next() -> void:
 	var corner := _pack_place if pack_size(current_wave) == 1 else _around(_pack_place)
 	if not _boss_spawned and Boss.type_for_wave(current_wave) >= 0:
 		_boss_spawned = true
-		boss = Boss.create(current_wave, corner, toughness, _crew_level())
+		boss = Boss.create(current_wave, corner, boss_toughness, _crew_level())
 		add_enemy(boss)
 	elif _elites_left > 0 and elites.size() < GameConfig.ELITE_MAX_ALIVE and _random.randf() * _remaining_in_wave < _elites_left:
 		# Repartidos en cualquier momento de la oleada
@@ -545,6 +555,24 @@ func create_elite(type: Enemy.Type, corner: Vector2) -> Enemy:
 func _on_help_called(count: int, type := Enemy.Type.FAST) -> void:
 	for i in mini(count, max_enemies - enemies.size()):
 		_pending.append(create(_allowed(type), _random_edge_point()))
+
+
+## Un jefe clavó algo suyo en el piso.
+func _on_built(kind: Enemy.Type, place: Vector2, toughness_: float) -> void:
+	var enemy := create(kind, place)
+	enemy.max_health = toughness_
+	enemy.health = toughness_
+	enemy.position = enemy.clamped_to_world(place)
+	_pending.append(enemy)
+
+
+## Nadie rompió el capullo a tiempo: salen todos corriendo, y un escupidor.
+func _on_hatched(center: Vector2) -> void:
+	for i in GameConfig.INFECTOR_COCOON_BROOD:
+		var type := Enemy.Type.SPITTER if i == 0 else Enemy.Type.FAST
+		var enemy := create(type, center)
+		enemy.position = enemy.clamped_to_world(center + Vector2.from_angle(i * TAU / GameConfig.INFECTOR_COCOON_BROOD) * 40.0)
+		_pending.append(enemy)
 
 
 ## Una tanda de la estampida: llegan todos juntos por el mismo lado, corriendo, y algunos son escupidores. Entran aunque el
@@ -697,6 +725,10 @@ func create(type: Enemy.Type, corner: Vector2, factor := Vector3.ONE) -> Enemy:
 			return LeaperZombie.new(corner, scales)
 		Enemy.Type.ARMORED:
 			return ArmoredZombie.new(corner, scales, ArmoredZombie.level_for_wave(current_wave) if factor.x >= 1.0 else 0)
+		Enemy.Type.SCRAP_TURRET:
+			return ScrapTurret.new(corner, scales)
+		Enemy.Type.COCOON:
+			return Cocoon.new(corner, scales)
 		_:
 			return FastZombie.new(corner, scales)
 
@@ -736,7 +768,7 @@ func _check_contact(player: Player) -> void:
 			player.damage(hit, Enemy.NAMES[enemy.type])
 			enemy.reset_damage_cooldown()
 		var push := player.push_vector(enemy.position, radius)
-		if push != Vector2.ZERO:
+		if push != Vector2.ZERO and not enemy.is_rooted:
 			enemy.position = enemy.clamped_to_world(enemy.position + push)
 
 

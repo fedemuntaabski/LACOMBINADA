@@ -328,12 +328,12 @@ const HUNTER_NEAR := 240.0
 const HUNTER_FAR := 380.0
 ## Cuánto apunta antes de tirar, y cuánto espera entre una ráfaga y otra (segundos)
 const HUNTER_AIM_TIME := 0.85
-const HUNTER_WAIT := 3.2
+const HUNTER_WAIT := 4.2
 ## La ráfaga: cuántos tiros, cada cuánto (segundos), cuánto se abren (radianes) y cuánto pega cada uno
 const HUNTER_SHOTS := 3
 const HUNTER_SHOT_GAP := 0.12
 const HUNTER_SPREAD := 0.05
-const HUNTER_SHOT_DAMAGE := 6.0
+const HUNTER_SHOT_DAMAGE := 3.5
 ## Los tiros: velocidad (píxeles por segundo), tamaño y cuánto viajan (segundos)
 const HUNTER_BULLET_SPEED := 460.0
 const HUNTER_BULLET_SIZE := 6.0
@@ -482,7 +482,9 @@ const BROOD_CARRIER_MIN_WAVE := 6
 const LEAPER_MIN_WAVE := 3
 ## Oleada mínima y probabilidad de aparición del cazador
 const HUNTER_MIN_WAVE := 6
-const HUNTER_SPAWN_CHANCE := 8
+const HUNTER_SPAWN_CHANCE := 6
+## Cuántos cazadores puede haber vivos a la vez: más que eso y los tiros llegan de todos lados
+const HUNTER_MAX_ALIVE := 4
 ## Oleada mínima para spawn de blindados
 const ARMORED_MIN_WAVE := 5
 
@@ -993,24 +995,28 @@ const BOSS_LAST_GUARD := 1.5
 ## Cuánto más grande se ve transformado. Solo se ve: tocarlo sigue siendo igual de fácil o difícil
 const BOSS_LAST_SIZE := 1.18
 ## Cuánto pasa entre un último ataque y el siguiente (segundos)
-const BOSS_LAST_COOLDOWN := 4.0
+const BOSS_LAST_COOLDOWN := 3.0
+## Lo que tira un jefe también aplasta zombis: qué parte de la vida pierde un mini jefe. Los comunes no la cuentan
+const BOSS_CRUSH_ELITE := 0.15
+## Experiencia por romper lo que un jefe deja clavado en el piso (torretas y capullos)
+const XP_BOSS_THING := 10
 
 # ---------- JEFE - EL APLASTADOR (BRUISER)
 
 ## Salud del Aplastador (muy alta)
-const BRUISER_BOSS_HEALTH := 1600.0
+const BRUISER_BOSS_HEALTH := 2000.0
 ## Velocidad del Aplastador (baja-media)
 const BRUISER_BOSS_SPEED := 80.0
 ## Tamaño del Aplastador
 const BRUISER_BOSS_SIZE := 74
 ## Daño por contacto del Aplastador (alto)
 const BRUISER_BOSS_CONTACT_DAMAGE := 18.0
-## Radio del golpe de terremoto
-const BRUISER_EARTHQUAKE_RADIUS := 150.0
-## Daño del golpe de terremoto
+## Radio del golpe al caer del salto
+const BRUISER_EARTHQUAKE_RADIUS := 130.0
+## Daño del golpe al caer del salto
 const BRUISER_EARTHQUAKE_DAMAGE := 20.0
-## Cooldown del golpe de terremoto (segundos)
-const BRUISER_EARTHQUAKE_COOLDOWN := 3.0
+## Cada cuánto salta y parte el piso (segundos)
+const BRUISER_EARTHQUAKE_COOLDOWN := 3.6
 ## Velocidad de la carga frontal
 const BRUISER_CHARGE_SPEED := 620.0
 ## Daño de la carga frontal
@@ -1018,30 +1024,57 @@ const BRUISER_CHARGE_DAMAGE := 26.0
 ## Duración de la carga (segundos)
 const BRUISER_CHARGE_DURATION := 1.3
 ## Cooldown de la carga (segundos)
-const BRUISER_CHARGE_COOLDOWN := 4.0
+const BRUISER_CHARGE_COOLDOWN := 3.6
 ## Distancia mínima para activar carga
 const BRUISER_CHARGE_MIN_DISTANCE := 150.0
 ## XP otorgado por el Aplastador
 const XP_BRUISER_BOSS := 400
 ## Cuánto avisa antes de embestir (segundos)
-const BRUISER_AIM_TIME := 0.6
+const BRUISER_AIM_TIME := 0.75
 ## Embestidas seguidas cuando está furioso
 const BRUISER_FURY_CHARGES := 3
 ## Primera oleada en la que aparece el Aplastador
 const BRUISER_BOSS_WAVE := 5
-## Desde la segunda visita, réplica del terremoto: hasta dónde llega el anillo, comparado con el golpe
-const BRUISER_RING_FACTOR := 1.75
-## Réplica del terremoto: cuánto avisa (segundos)
-const BRUISER_RING_FUSE := 0.95
-## Réplica del terremoto: daño
-const BRUISER_RING_DAMAGE := 11.0
-## Desde la segunda visita, grietas que deja la embestida: radio
+## Cuánto camina, como mínimo, entre un ataque y otro (segundos)
+const BRUISER_BREATHER := 0.5
+## Desde cuán lejos salta y parte el piso
+const BRUISER_SLAM_RANGE := 430.0
+## Grietas de cada salto: una va hacia cada camioneta y las demás se reparten. Suma una furioso y una más por cada visita, hasta dos
+const BRUISER_RIFTS := 3
+## Grietas: hasta dónde llegan
+const BRUISER_RIFT_LENGTH := 640.0
+## Grietas: qué tan rápido se abren, desde sus pies hacia afuera
+const BRUISER_RIFT_SPEED := 950.0
+## Grietas: daño al abrirse, y a cuánta distancia
+const BRUISER_RIFT_DAMAGE := 18.0
+const BRUISER_RIFT_WIDTH := 52.0
+## Grietas: cuánto quedan abiertas (segundos)
+const BRUISER_RIFT_TIME := 5.0
+## Grietas abiertas: daño cada 0,8 segundos al que se queda encima, y a cuánta distancia
+const BRUISER_RIFT_BURN := 6.0
+const BRUISER_RIFT_EDGE := 24.0
+## Auto que tira: cada cuánto (segundos)
+const BRUISER_CAR_COOLDOWN := 6.0
+## Auto: desde qué distancia lo tira, y hasta dónde llega
+const BRUISER_CAR_MIN_DISTANCE := 230.0
+const BRUISER_CAR_RANGE := 950.0
+## Auto: cuánto lo tiene levantado antes de tirarlo (segundos)
+const BRUISER_LIFT_TIME := 1.1
+## Auto: cuánto tarda en caer (segundos)
+const BRUISER_CAR_FLIGHT := 0.6
+## Auto: cuánto sigue dando vuelcos después de caer (píxeles), y en cuánto tiempo
+const BRUISER_CAR_ROLL := 380.0
+const BRUISER_CAR_ROLL_TIME := 0.8
+## Auto: daño, y a cuánta distancia
+const BRUISER_CAR_DAMAGE := 24.0
+const BRUISER_CAR_REACH := 66.0
+## Desde la segunda visita, quiebres que deja la embestida: radio
 const BRUISER_CRACK_RADIUS := 70.0
-## Grietas de la embestida: cuánto tardan en reventar (segundos)
+## Quiebres de la embestida: cuánto tardan en reventar (segundos)
 const BRUISER_CRACK_FUSE := 1.0
-## Grietas de la embestida: daño
+## Quiebres de la embestida: daño
 const BRUISER_CRACK_DAMAGE := 9.0
-## Grietas de la embestida: píxeles entre una y la siguiente
+## Quiebres de la embestida: píxeles entre una y la siguiente
 const BRUISER_CRACK_GAP := 150.0
 ## Último ataque, corrida que rebota en los bordes: cuánto muestra el recorrido antes de salir (segundos)
 const BRUISER_ROUTE_AIM := 1.2
@@ -1059,7 +1092,7 @@ const BRUISER_ROUTE_TILT := 24.0
 # ---------- JEFE - EL INFECTADOR (INFECTOR)
 
 ## Salud del Infectador (media-alta)
-const INFECTOR_BOSS_HEALTH := 4600.0
+const INFECTOR_BOSS_HEALTH := 5500.0
 ## Velocidad del Infectador (media)
 const INFECTOR_BOSS_SPEED := 58.0
 ## Tamaño del Infectador
@@ -1079,17 +1112,13 @@ const INFECTOR_TOXIC_POOL_DURATION := 6.0
 ## Daño de la poza tóxica en cada tick
 const INFECTOR_TOXIC_POOL_DAMAGE := 4.0
 ## Cooldown de la bomba química (segundos)
-const INFECTOR_BOMB_COOLDOWN := 2.6
+const INFECTOR_BOMB_COOLDOWN := 2.4
 ## Desde cuán lejos tira bombas químicas
 const INFECTOR_BOMB_RANGE := 620.0
 ## Cuánto tarda en caer una bomba química (segundos)
 const INFECTOR_BOMB_FUSE := 0.7
 ## Bombas químicas a la vez cuando está furioso
 const INFECTOR_FURY_BOMBS := 3
-## Cada cuánto llama ayuda cuando está furioso (segundos)
-const INFECTOR_HELP_COOLDOWN := 10.0
-## Zombis que llama cada vez
-const INFECTOR_HELP_COUNT := 4
 ## Radio de la explosión final al morir
 const INFECTOR_DEATH_EXPLOSION_RADIUS := 140.0
 ## Daño de la explosión final
@@ -1098,24 +1127,39 @@ const INFECTOR_DEATH_EXPLOSION_DAMAGE := 30.0
 const XP_INFECTOR_BOSS := 750
 ## Primera oleada en la que aparece el Infectador
 const INFECTOR_BOSS_WAVE := 10
+## Contagio: cada cuánto le tira el parásito a una camioneta (segundos), y desde cuán lejos
+const INFECTOR_CONTAGION_COOLDOWN := 10.5
+const INFECTOR_CONTAGION_RANGE := 850.0
+## Contagio: cuánto lo lleva encima hasta que se despega (segundos)
+const INFECTOR_FEVER_TIME := 5.0
+## Contagio: a qué distancia se lo pega a una compañera
+const INFECTOR_CONTAGION_REACH := 150.0
+## Parásito que se despegó: cuánto tarda en reventar en el piso (segundos)
+const INFECTOR_SPORE_FUSE := 1.35
+## Parásito: radio y daño del estallido. A los zombis comunes los mata
+const INFECTOR_SPORE_RADIUS := 145.0
+const INFECTOR_SPORE_DAMAGE := 26.0
+## Capullos: cada cuánto los pone (segundos)
+const INFECTOR_COCOON_COOLDOWN := 13.0
+## Capullos: cuántos. Suma uno por cada compañero y uno más furioso, hasta cinco
+const INFECTOR_COCOONS := 2
+## Capullos: a qué distancia de él caen, cuánto tardan (segundos), y radio y daño al caer
+const INFECTOR_COCOON_SPREAD := 260.0
+const INFECTOR_COCOON_FUSE := 0.9
+const INFECTOR_COCOON_REACH := 55.0
+const INFECTOR_COCOON_DAMAGE := 8.0
+## Capullos: cuánto tardan en nacer (segundos), y cuántos zombis salen (uno es escupidor)
+const INFECTOR_COCOON_TIME := 7.0
+const INFECTOR_COCOON_BROOD := 4
+## Capullos: cuánto aguantan, como parte de la vida entera del Infectador, y tamaño
+const INFECTOR_COCOON_HEALTH := 0.025
+const INFECTOR_COCOON_SIZE := 58
 ## Desde la segunda visita, una de cada cuántas tandas es un cerco de bombas alrededor
 const INFECTOR_RING_EVERY := 4
 ## Cerco: en cuántos lugares se reparte (uno queda libre para salir)
 const INFECTOR_RING_PLACES := 6
 ## Cerco: a qué distancia caen las bombas
 const INFECTOR_RING_RADIUS := 175.0
-## Espora que persigue, desde la segunda visita cuando está furioso y desde la tercera siempre: velocidad
-const INFECTOR_SPORE_SPEED := 135.0
-## Espora: cuánto tarda en reventar (segundos)
-const INFECTOR_SPORE_FUSE := 3.4
-## Espora: cuánto antes de reventar se queda quieta (segundos)
-const INFECTOR_SPORE_LOCK := 0.7
-## Espora: radio de la explosión
-const INFECTOR_SPORE_RADIUS := 95.0
-## Espora: daño
-const INFECTOR_SPORE_DAMAGE := 12.0
-## Espora: cada cuánto suelta una (segundos)
-const INFECTOR_SPORE_COOLDOWN := 6.0
 ## Último ataque, chorros de ácido que giran a su alrededor: cuántos
 const INFECTOR_ARMS := 3
 ## Chorros: cuánto avisan antes de salir (segundos)
@@ -1136,7 +1180,7 @@ const INFECTOR_ARMS_WAIT := 0.9
 # ---------- JEFE - EL ACECHADOR (STALKER)
 
 ## Salud del Acechador
-const STALKER_BOSS_HEALTH := 3600.0
+const STALKER_BOSS_HEALTH := 4400.0
 ## Velocidad del Acechador (alta para un jefe)
 const STALKER_BOSS_SPEED := 96.0
 ## Tamaño del Acechador
@@ -1156,9 +1200,9 @@ const STALKER_LEAP_TIME := 0.55
 ## Altura del salto, en píxeles
 const STALKER_LEAP_HEIGHT := 150.0
 ## Cuánto queda agotado después de saltar (segundos)
-const STALKER_TIRED_TIME := 1.4
+const STALKER_TIRED_TIME := 1.0
 ## Cada cuánto vuelve a saltar (segundos)
-const STALKER_LEAP_COOLDOWN := 3.6
+const STALKER_LEAP_COOLDOWN := 3.0
 ## Saltos seguidos cuando está furioso
 const STALKER_FURY_LEAPS := 3
 ## Qué parte del tiempo de apuntar usa en los saltos encadenados
@@ -1171,6 +1215,30 @@ const STALKER_HOWL_COUNT := 3
 const XP_STALKER_BOSS := 550
 ## Primera oleada en la que aparece el Acechador
 const STALKER_BOSS_WAVE := 8
+## Cacería: cada cuánto se esconde (segundos), y desde cuán lejos
+const STALKER_HUNT_COOLDOWN := 6.5
+const STALKER_HUNT_RANGE := 800.0
+## Cacería: cuánto da vueltas escondido antes de atacar (segundos)
+const STALKER_HUNT_TIME := 3.2
+## Cacería: a qué distancia de su presa da vueltas, qué tan rápido la alcanza y qué tan rápido gira
+const STALKER_HUNT_REACH := 270.0
+const STALKER_HUNT_SPEED := 340.0
+const STALKER_HUNT_TURN := 135.0
+## Cacería: desde qué distancia lo descubre una camioneta que se le tira encima
+const STALKER_HUNT_FIND := 100.0
+## Escondido: qué parte del daño le llega. Descubierto: cuánto más daño recibe, y cuánto queda atontado (segundos)
+const STALKER_HIDDEN_DAMAGE := 0.4
+const STALKER_CAUGHT_DAMAGE := 1.6
+const STALKER_CAUGHT_TIME := 2.6
+## Zarpazo por la espalda: desde qué distancia aparece y cuánto avisa (segundos); los que siguen avisan esta parte de eso
+const STALKER_LURK_REACH := 270.0
+const STALKER_LURK_TIME := 0.95
+const STALKER_LURK_HASTE := 0.85
+## Zarpazo por la espalda: cuánto recorre, en cuánto tiempo, daño y a cuánta distancia
+const STALKER_POUNCE_LENGTH := 580.0
+const STALKER_POUNCE_TIME := 0.24
+const STALKER_POUNCE_DAMAGE := 24.0
+const STALKER_POUNCE_WIDTH := 54.0
 ## Desde la segunda visita, saltos seguidos aunque no esté furioso
 const STALKER_RANK_LEAPS := 2
 ## Desde la segunda visita, zarpazos que revientan alrededor de donde cayó: cuántos
@@ -1212,7 +1280,7 @@ const STALKER_SPLIT_WIDTH := 48.0
 # ---------- JEFE - EL CHATARRERO (SCRAPPER)
 
 ## Salud del Chatarrero
-const SCRAPPER_BOSS_HEALTH := 4200.0
+const SCRAPPER_BOSS_HEALTH := 5000.0
 ## Velocidad del Chatarrero (baja)
 const SCRAPPER_BOSS_SPEED := 54.0
 ## Tamaño del Chatarrero
@@ -1228,7 +1296,7 @@ const SCRAPPER_AIM_TIME := 0.75
 ## Cada cuánto tira (segundos)
 const SCRAPPER_THROW_COOLDOWN := 2.4
 ## Cuánto queda quieto después de tirar (segundos)
-const SCRAPPER_TIRED_TIME := 0.8
+const SCRAPPER_TIRED_TIME := 0.5
 ## Pedazos de cada abanico
 const SCRAPPER_FAN_SHOTS := 5
 ## Qué tan abierto es el abanico (grados)
@@ -1247,6 +1315,34 @@ const SCRAPPER_SHOT_TIME := 3.0
 const XP_SCRAPPER_BOSS := 900
 ## Primera oleada en la que aparece el Chatarrero
 const SCRAPPER_BOSS_WAVE := 13
+## Chatarra tirada: cuánto queda clavada en el piso esperando el imán (segundos)
+const SCRAPPER_SCRAP_TIME := 12.0
+## Imán que la hace volver: cada cuánto lo prende (segundos), y cuántos pedazos tiene que haber
+const SCRAPPER_RECALL_COOLDOWN := 7.0
+const SCRAPPER_RECALL_MIN := 5
+## Imán que la hace volver: cuánto avisa y cuánto se queda plantado mientras vuelve (segundos)
+const SCRAPPER_RECALL_AIM := 1.0
+const SCRAPPER_RECALL_TIME := 1.3
+## Chatarra que vuelve: velocidad y daño
+const SCRAPPER_RECALL_SPEED := 560.0
+const SCRAPPER_RECALL_DAMAGE := 11.0
+## Torretas: cada cuánto arma una por camioneta (segundos)
+const SCRAPPER_BUILD_COOLDOWN := 11.0
+## Torretas: cuántas puede tener. Suma una por cada compañero y una más furioso, hasta cinco
+const SCRAPPER_TURRETS := 2
+## Torretas: a qué distancia de la camioneta caen, cuánto avisan (segundos) y a cuánta distancia lastiman al caer
+const SCRAPPER_TURRET_GAP := 250.0
+const SCRAPPER_TURRET_FUSE := 0.9
+const SCRAPPER_TURRET_REACH := 58.0
+## Torretas: cuánto aguantan, como parte de la vida entera del Chatarrero, tamaño y daño por tocarlas
+const SCRAPPER_TURRET_HEALTH := 0.03
+const SCRAPPER_TURRET_SIZE := 56
+const SCRAPPER_TURRET_CONTACT_DAMAGE := 8.0
+## Torretas: cada cuánto tira cada una, cuánto avisa con la mira (segundos), velocidad y alcance de lo que tira
+const SCRAPPER_TURRET_COOLDOWN := 2.8
+const SCRAPPER_TURRET_AIM := 0.75
+const SCRAPPER_TURRET_SHOT_SPEED := 460.0
+const SCRAPPER_TURRET_RANGE := 640.0
 ## Desde la segunda visita, una de cada cuántas tandas es una espiral
 const SCRAPPER_SPIRAL_EVERY := 4
 ## Espiral: brazos
@@ -1291,8 +1387,10 @@ const COOP_MAX_ENEMIES := 225
 const COOP_ARRIVAL_GAP := 70.0
 ## Más lejos que esto de todas las camionetas, un zombi que nadie ve vuelve a entrar por un lugar más cercano (píxeles)
 const COOP_RECALL_DISTANCE := 950.0
-## Vida de más de los jefes por cada compañero (1.0 = con dos camionetas, el doble)
+## Vida de más del Sereno por cada compañero (1.0 = con dos camionetas, el doble)
 const COOP_BOSS_HEALTH := 0.8
+## Vida de más de los jefes de ronda por cada compañero (1.5 = con dos camionetas, dos veces y media)
+const COOP_ROUND_BOSS_HEALTH := 1.5
 ## Desde qué distancia se levanta a un compañero caído
 const COOP_REPAIR_REACH := 150.0
 ## Cuánto hay que quedarse cerca para levantarlo (segundos)

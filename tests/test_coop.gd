@@ -1222,7 +1222,7 @@ func test_bosses_travel() -> void:
 				bombs = maxi(bombs, mirror.pools.size())
 			elif mirror is StalkerBoss:
 				states[mirror.state] = true
-				if manager.boss != null:
+				if manager.boss != null and mirror.state == manager.boss.state and mirror._mark == manager.boss._mark:
 					check(mirror.landing.distance_to(manager.boss.landing) < 700.0, "salta al mismo lugar")
 			elif mirror is ScrapperBoss:
 				bombs = maxi(bombs, mirror.shots.size())
@@ -1256,6 +1256,132 @@ func test_bosses_travel() -> void:
 			_sessions[slot].free()
 		_games.clear()
 		_sessions.clear()
+
+
+## Un jefe en su primera visita contra dos camionetas quietas y sin armas, con mensajes que se pierden.
+func _meet_boss(wave: int, gap: Vector2) -> Boss:
+	_connect_crew(2, 0.06, 0.2)
+	_run(1.5)
+	_immortal()
+	for game in _games:
+		for truck in game.trucks:
+			truck.weapons.weapons.clear()
+			truck.player.xp_to_next_level = 1 << 40
+	_games[0].trucks[1].player.position = _games[0].trucks[0].player.position + Vector2(420, 60)
+	var manager := _games[0].enemies
+	manager.spawn_enabled = false
+	manager.clear_all()
+	manager.current_wave = wave
+	manager.boss = Boss.create(wave, Vector2.ZERO, manager.boss_toughness)
+	manager.boss.position = _games[0].trucks[0].player.position + gap
+	manager.add_enemy(manager.boss)
+	_run(0.5)
+	return manager.boss
+
+
+## Las grietas y los autos del Aplastador: los mismos quiebres y el mismo lugar en las dos computadoras, a la vez.
+func test_bruiser_tricks_travel() -> void:
+	var boss: BruiserBoss = _meet_boss(GameConfig.BRUISER_BOSS_WAVE, Vector2(-300, 0))
+	check_near(boss.max_health, GameConfig.BRUISER_BOSS_HEALTH * (1.0 + GameConfig.COOP_ROUND_BOSS_HEALTH), 1.0, "aguanta por los dos")
+	var mirror: BruiserBoss = _games[1].enemies.boss
+	var seen_rifts := 0
+	var seen_cars := 0
+	for i in 160:
+		_run(0.05)
+		if not mirror.rifts.is_empty() and mirror.rifts.size() == boss.rifts.size():
+			seen_rifts += 1
+			for j in mirror.rifts.size():
+				check_equal(mirror.rifts[j].points, boss.rifts[j].points, "la misma grieta")
+				check(absf(mirror.rifts[j].time - boss.rifts[j].time) < 0.15, "a la vez")
+		if not mirror.cars.is_empty() and mirror.cars.size() == boss.cars.size():
+			seen_cars += 1
+			check(mirror.cars[0].landing.distance_to(boss.cars[0].landing) < 1.0, "el auto cae en el mismo lugar")
+			check(absf(mirror.cars[0].time - boss.cars[0].time) < 0.15, "a la vez")
+	check(seen_rifts > 20 and seen_cars > 10, "el invitado ve grietas y autos: %d y %d" % [seen_rifts, seen_cars])
+
+
+## La cacería del Acechador: a quién marcó, por dónde aparece y que lo descubrieron.
+func test_stalker_hunt_travels() -> void:
+	var boss: StalkerBoss = _meet_boss(GameConfig.STALKER_BOSS_WAVE, Vector2(-300, 0))
+	var mirror: StalkerBoss = _games[1].enemies.boss
+	var seen := {}
+	for i in 140:
+		_run(0.05)
+		if mirror.state != boss.state or mirror.state < StalkerBoss.State.HUNTING:
+			continue
+		seen[mirror.state] = true
+		check(mirror.airborne, "las armas del invitado tampoco lo ven")
+		if mirror._mark == boss._mark and mirror.state != StalkerBoss.State.HUNTING:
+			check(mirror._takeoff.distance_to(boss._takeoff) < 80.0, "sale del mismo lugar: %.0f" % mirror._takeoff.distance_to(boss._takeoff))
+	check(seen.size() == 3, "se esconde, aparece y cruza: %s" % [seen])
+	boss._hunt_cooldown = 0.0
+	boss._enter(StalkerBoss.State.WALKING, 0.0)
+	_run(1.2)
+	check_equal(boss.state, StalkerBoss.State.HUNTING, "caza otra vez")
+	check(mirror.marked() != null and mirror._mark == boss._mark, "la misma presa")
+	_games[0].trucks[0].player.position = boss.position + Vector2(50, 0)
+	_run(0.4)
+	check(boss._is_caught and mirror._is_caught and not mirror.airborne, "el invitado ve que lo descubrieron")
+
+
+## El contagio y los capullos del Infectador.
+func test_infector_tricks_travel() -> void:
+	var boss: InfectorBoss = _meet_boss(GameConfig.INFECTOR_BOSS_WAVE, Vector2(0, 350))
+	var mirror: InfectorBoss = _games[1].enemies.boss
+	var carried := 0
+	var spores := 0
+	var gap := 0.0
+	for i in 200:
+		_run(0.05)
+		if boss._carriers != 0 and mirror._carriers == boss._carriers:
+			carried += 1
+			check(absf(mirror._fever - boss._fever) < 0.25, "madura a la vez")
+		for blast in mirror.blasts:
+			for original in boss.blasts:
+				if original.kind == blast.kind and original.position.distance_to(blast.position) < 100.0:
+					spores += int(blast.kind == Boss.Blast.Kind.SPORE)
+					gap = maxf(gap, original.position.distance_to(blast.position))
+	check(carried > 40, "el invitado ve quién lo lleva: %d" % carried)
+	check(spores > 8 and gap < 2.0, "y dónde va a reventar: %d, a %.1f" % [spores, gap])
+	boss._cocoon_cooldown = 0.0
+	boss._contagion_cooldown = 99.0
+	_run(2.5)
+	var cocoons := _games[0].enemies.enemies.filter(func(enemy: Enemy) -> bool: return enemy is Cocoon)
+	check(cocoons.size() >= GameConfig.INFECTOR_COCOONS + 1, "uno más por el compañero: %d" % cocoons.size())
+	for cocoon: Cocoon in cocoons:
+		var twin := _mirror_of(cocoon)
+		check(twin is Cocoon and twin.position.distance_to(cocoon.position) < 3.0, "el mismo capullo en el mismo lugar: %s" % (twin.position.distance_to(cocoon.position) if twin != null else INF))
+	cocoons[0].take_damage(1e9)
+	_run(0.5)
+	check_equal(_games[1].enemies.enemies.filter(func(enemy: Enemy) -> bool: return enemy is Cocoon).size(), cocoons.size() - 1, "roto, también para el invitado")
+
+
+## Las torretas del Chatarrero, sus tiros y la chatarra que vuelve.
+func test_scrapper_tricks_travel() -> void:
+	var boss: ScrapperBoss = _meet_boss(GameConfig.SCRAPPER_BOSS_WAVE, Vector2(100, 420))
+	var mirror: ScrapperBoss = _games[1].enemies.boss
+	var aimed := 0
+	var recalled := 0
+	var turrets := 0
+	var landed := 0
+	for i in 320:
+		_run(0.05)
+		for turret in boss.turrets:
+			var twin := _mirror_of(turret) if is_instance_valid(turret) else null
+			if twin != null:
+				turrets += 1
+				check(twin is ScrapTurret and twin.position.distance_to(turret.position) < 3.0, "la misma torreta en el mismo lugar")
+		landed = maxi(landed, mirror.count_landed())
+		for shot in mirror.shots:
+			recalled += int(shot.back)
+			if not shot.is_fired or shot.time > 0.0:
+				continue
+			aimed += int(boss.shots.any(func(original: ScrapperBoss.ScrapShot) -> bool:
+				return original.is_fired and original.position.distance_to(shot.position) < 3.0 \
+						and absf(original.velocity.angle_to(shot.velocity)) < 0.001 and absf(original.time - shot.time) < 0.15))
+	check(turrets > 40, "el invitado ve las torretas: %d" % turrets)
+	check(aimed > 10, "y a dónde apuntan: %d" % aimed)
+	check(landed >= GameConfig.SCRAPPER_RECALL_MIN - 2 and recalled > 10, "y la chatarra que vuelve: %d y %d" % [landed, recalled])
 
 
 ## El invitado ve la transformación y cada último ataque en el mismo lugar, y no se lastima por su cuenta.

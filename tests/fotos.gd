@@ -31,13 +31,15 @@ func _ready() -> void:
 		"escopeta": _weapon.bind(Weapon.Type.SHOTGUN, 5, 140), "francotirador": _weapon.bind(Weapon.Type.SNIPER_RAILGUN, 12, 230),
 		"granada": _weapon.bind(Weapon.Type.GRENADE_LAUNCHER, 42, 190), "lanzallamas": _weapon.bind(Weapon.Type.FLAMETHROWER, 60, 125),
 		"sierra": _weapon.bind(Weapon.Type.SAW_LAUNCHER, 30, 170), "minas": _weapon.bind(Weapon.Type.SCRAP_MINES, 188, 120),
-		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "replica": _aftershock, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "esporas": _spores, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "transformacion": _unleashing, "desatado": _bouncing, "desatado_corre": _bouncing_run, "dividido": _splitting, "dividido_delatado": _split_told, "desbordado": _arms, "desbordado_aviso": _arms_warning, "imantado": _magnet, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "sereno_llega": _guard_arrives,
+		"jefes": _bosses, "embestida": _charge, "terremoto": _earthquake, "infectador": _infector, "grietas": _crack_trail, "zarpazos": _claws, "sombras": _shadows, "cerco": _bomb_ring, "espiral": _spiral, "chapas": _new_plates, "furia_jefe": _guard, "transformacion": _unleashing, "desatado": _bouncing, "desatado_corre": _bouncing_run, "dividido": _splitting, "dividido_delatado": _split_told, "desbordado": _arms, "desbordado_aviso": _arms_warning, "imantado": _magnet, "reventon": _infector_death, "mejoras": _upgrades, "especiales": _specials, "pausa": _pause, "sin_combustible": _no_fuel, "derrota": _defeat, "revancha": _rematch, "victoria": _victory, "sereno_llega": _guard_arrives,
 		"sereno_linterna": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.BEAM, 2.0), "sereno_barrera": _guard_fight.bind(NightGuard.Phase.ROUND, NightGuard.Attack.RING, 1.7),
 		"sereno_generadores": _guard_generators, "sereno_descarga": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.1), "sereno_rayo": _guard_fight.bind(NightGuard.Phase.POWER, NightGuard.Attack.BANDS, 1.58),
 		"sereno_apagon": _guard_fight.bind(NightGuard.Phase.BLACKOUT, NightGuard.Attack.SCREAM, 2.2), "sereno_alambrado": _guard_fight.bind(NightGuard.Phase.LAST, NightGuard.Attack.CROSS, 2.3), "sereno_cae": _guard_falls,
 		"cadenas": _chains.bind(NOON), "cadenas_noche": _chains.bind(NIGHT),
 		"reliquias": _relic_cards.bind([UpgradeOption.Type.RELIC_DRONE, UpgradeOption.Type.RELIC_ALL_IN, UpgradeOption.Type.RELIC_STORM]), "reliquias_2": _relic_cards.bind([UpgradeOption.Type.RELIC_CHAIN, UpgradeOption.Type.RELIC_ICE, UpgradeOption.Type.RELIC_WIND]), "reliquias_3": _relic_cards.bind([UpgradeOption.Type.RELIC_BALLS, UpgradeOption.Type.RELIC_BLOOD, UpgradeOption.Type.RELIC_REFINERY]), "reliquias_4": _relic_cards.bind([UpgradeOption.Type.RELIC_BOND, UpgradeOption.Type.RELIC_CREW, UpgradeOption.Type.PRIZE_RAGE]), "topes": _last_cards, "reliquias_puestas": _relics_on, "reliquia_tormenta": _relic_fires.bind(UpgradeOption.Type.RELIC_STORM, 20), "reliquia_cadena": _relic_fires.bind(UpgradeOption.Type.RELIC_CHAIN, 13), "reliquia_hielo": _relic_fires.bind(UpgradeOption.Type.RELIC_ICE, 12), "reliquia_aliento": _relic_fires.bind(UpgradeOption.Type.RELIC_WIND, 14), "reliquias_equipo": _team_relics, "reliquias_pausa": _relic_pause, "furia_nivel": _prize,
 		"bruja_onda": _witch_wave, "bruja_muere": _witch_falls, "invocadora_tumbas": _tombs.bind(false, 130), "invocadora_tanda": _tombs.bind(false, 187), "mayor_tanda": _tombs.bind(true, 246), "mayor_protege": _tombs.bind(true, 330), "invocadora_muere": _summoner_falls, "aquelarre": _great_coven, "maldita": _elite_strikes.bind(Enemy.Type.BUFFER, Vector2(420, 40), 120),
+		"jefe_grietas": _boss_rifts, "jefe_levanta_auto": _boss_car.bind(0.75), "jefe_auto_vuela": _boss_car.bind(1.45), "jefe_auto_rueda": _boss_car.bind(2.0), "jefe_caza": _boss_hunt.bind(2.2), "jefe_acecha": _boss_hunt.bind(3.95), "jefe_zarpazo": _boss_hunt.bind(4.27), "jefe_descubierto": _boss_unmasked,
+		"jefe_contagio": _boss_contagion.bind(3.4), "jefe_contagiados": _boss_contagion.bind(4.6, 120.0), "jefe_parasito": _boss_contagion.bind(6.5), "jefe_capullos": _boss_cocoons, "jefe_torretas": _boss_turrets, "jefe_imana": _boss_recall.bind(0.75), "jefe_vuelve": _boss_recall.bind(1.5),
 		"completo": _all_done, "mapa": _map, "arena": _arena, "equipo": _crew,
 	}
 	if args.size() > 1 and args[1] == "lista":
@@ -788,8 +790,10 @@ func _charge() -> Game:
 
 func _earthquake() -> Game:
 	var game := _game(NOON, 5)
-	_add(game, Enemy.Type.BOSS_BRUISER, CENTER + Vector2(-120, 20))._charge_cooldown = 9.0
-	_run(game, 26)
+	var boss := _add(game, Enemy.Type.BOSS_BRUISER, CENTER + Vector2(-160, 20))
+	boss._charge_cooldown = 9.0
+	boss._earthquake_cooldown = 0.0
+	_run(game, 36)
 	return game
 
 
@@ -810,10 +814,108 @@ func _veteran(moment: float, first_wave: int, rank: int, center: Vector2) -> Gam
 	return game
 
 
-func _aftershock() -> Game:
-	var game := _veteran(NOON, GameConfig.BRUISER_BOSS_WAVE, 1, CENTER + Vector2(-110, 20))
-	game.enemies.boss._charge_cooldown = 9.0
-	_run(game, 64)
+## Una pelea de a dos contra un jefe en su primera visita, sin que nadie se lastime.
+func _boss_duel(moment: float, first_wave: int, center: Vector2, mate: Vector2) -> Game:
+	var game := _veteran(moment, first_wave, 0, center)
+	game.enemies.boss.toughen(60.0, 1.0)
+	game.player.xp_to_next_level = 100000000
+	var partner := Player.new()
+	partner.vehicle = Vehicle.of(Vehicle.Type.MOTORCYCLE)
+	partner.paint = Truck.PAINTS[1]
+	partner.position = CENTER + mate
+	partner.rotation = 1.1
+	partner.god_mode = true
+	game.player.get_parent().add_child(partner)
+	game._players.append(partner)
+	return game
+
+
+func _boss_rifts() -> Game:
+	var game := _boss_duel(NOON, GameConfig.BRUISER_BOSS_WAVE, CENTER + Vector2(-210, -40), Vector2(80, 210))
+	var boss: BruiserBoss = game.enemies.boss
+	boss._charge_cooldown = 9.0
+	boss._earthquake_cooldown = 0.0
+	_run(game, roundi((BruiserBoss.SLAM_TIME + 0.42) * 60.0))
+	return game
+
+
+func _boss_car(seconds: float) -> Game:
+	var game := _boss_duel(SUNSET, GameConfig.BRUISER_BOSS_WAVE, CENTER + Vector2(-330, -60), Vector2(60, 180))
+	var boss: BruiserBoss = game.enemies.boss
+	boss._charge_cooldown = 9.0
+	boss._earthquake_cooldown = 9.0
+	boss._throw_cooldown = 0.0
+	for i in 5:
+		_add(game, Enemy.Type.SLOW, CENTER + Vector2(170 + i * 45, 20 - i * 30))
+	_run(game, roundi(seconds * 60.0))
+	return game
+
+
+func _boss_hunt(seconds: float) -> Game:
+	var game := _boss_duel(NOON, GameConfig.STALKER_BOSS_WAVE, CENTER + Vector2(-300, 40), Vector2(230, 190))
+	game.enemies.boss._hunt_cooldown = 0.0
+	_run(game, 2)
+	_run(game, roundi(seconds * 60.0))
+	return game
+
+
+func _boss_unmasked() -> Game:
+	var game := _boss_hunt(1.4)
+	game._players[1].position = game.enemies.boss.position + Vector2(70, 20)
+	_run(game, 9)
+	return game
+
+
+func _boss_contagion(seconds: float, gap := 330.0) -> Game:
+	var game := _boss_duel(SUNSET, GameConfig.INFECTOR_BOSS_WAVE, CENTER + Vector2(-330, -120), Vector2(gap, 60))
+	var boss: InfectorBoss = game.enemies.boss
+	boss._contagion_cooldown = 0.0
+	boss._bomb_cooldown = 20.0
+	boss._cocoon_cooldown = 20.0
+	_run(game, roundi(seconds * 60.0))
+	return game
+
+
+func _boss_cocoons() -> Game:
+	var game := _boss_duel(NOON, GameConfig.INFECTOR_BOSS_WAVE, CENTER + Vector2(-60, -190), Vector2(300, 100))
+	var boss: InfectorBoss = game.enemies.boss
+	boss._contagion_cooldown = 20.0
+	boss._bomb_cooldown = 20.0
+	boss._cocoon_cooldown = 0.0
+	game.weapons.weapons.clear()
+	_run(game, 60 * 6)
+	boss._cocoon_cooldown = 0.0
+	_run(game, 34)
+	return game
+
+
+func _boss_turrets() -> Game:
+	var game := _boss_duel(NOON, GameConfig.SCRAPPER_BOSS_WAVE, CENTER + Vector2(-330, -100), Vector2(240, 160))
+	var boss: ScrapperBoss = game.enemies.boss
+	boss._build_cooldown = 0.0
+	game.weapons.weapons.clear()
+	_run(game, 150)
+	boss._build_cooldown = 0.0
+	boss.state = ScrapperBoss.State.WALKING
+	_run(game, 32)
+	while not boss.shots.any(func(shot: ScrapperBoss.ScrapShot) -> bool: return shot.is_fired and shot.time < -0.1 and shot.time > -0.3):
+		_run(game, 1)
+	return game
+
+
+func _boss_recall(seconds: float) -> Game:
+	var game := _boss_duel(SUNSET, GameConfig.SCRAPPER_BOSS_WAVE, CENTER + Vector2(-120, -60), Vector2(300, 150))
+	var boss: ScrapperBoss = game.enemies.boss
+	boss._build_cooldown = 30.0
+	boss._recall_cooldown = 30.0
+	for i in 2:
+		boss.add_volley(boss.position + Vector2(i * 90, i * 50), i * 0.3, ScrapperBoss.Pattern.RING)
+	for shot in boss.shots:
+		shot.life *= 0.45
+	_run(game, 90)
+	boss._recall_cooldown = 0.0
+	boss.state = ScrapperBoss.State.WALKING
+	_run(game, roundi(seconds * 60.0))
 	return game
 
 
@@ -847,13 +949,6 @@ func _bomb_ring() -> Game:
 	game.enemies.boss._throws = GameConfig.INFECTOR_RING_EVERY - 1
 	game.enemies.boss._bomb_cooldown = 0.0
 	_run(game, roundi(GameConfig.INFECTOR_BOMB_FUSE * 45.0))
-	return game
-
-
-func _spores() -> Game:
-	var game := _veteran(SUNSET, GameConfig.INFECTOR_BOSS_WAVE, 2, CENTER + Vector2(380, 0))
-	game.enemies.boss._spore_cooldown = 0.0
-	_run(game, 90)
 	return game
 
 

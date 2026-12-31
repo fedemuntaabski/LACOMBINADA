@@ -89,17 +89,27 @@ Fuentes: [An empirical comparison of first-person shooter information displays](
 | **Enrage** / **boss phase** | El jefe cambia y se pone más difícil con poca vida | Los cuatro se enfurecen a la mitad y se transforman en el último cuarto (`BOSS_LAST_HEALTH`) |
 | **Invulnerability window** | Un momento en que no se lo puede lastimar | Mientras se transforma (`BOSS_LAST_GUARD`) |
 | **Phase skip** | Bajarlo de un golpe y no ver una parte de la pelea | Ya no pasa: cada golpe frena en la fase que sigue |
-| **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, `INFECTOR_HELP_COUNT` |
+| **Adds** | Zombis que llama un jefe durante la pelea | `BOSS_FURY_HELP`, los capullos del Infectador (`INFECTOR_COCOON_...`) |
 | **Status effect** | Un efecto que queda un rato en el enemigo | Congelado y en llamas |
 | **Chain lightning** | Un rayo que salta de un enemigo a otro | Batería de alto voltaje |
 | **Flanking** | Llegar por los costados en vez de en fila | Cada zombi tiene su lado preferido (`FLANK`) |
 | **Weapon evolution** | Un arma que llega a cierto nivel, con cierto requisito, se convierte en otra mucho mejor (*Vampire Survivors*, *Megabonk*) | Nivel 10 más su especial (`EVOLUTION_WEAPON_LEVEL`). Ahí termina el arma |
 | **Side objective** / **bounty** | Un encargo corto, con premio, que no es obligatorio | Las misiones, `scripts/mission/` |
 | **Cooldown (CD)** | Lo que hay que esperar para volver a usar algo | Los ataques de los jefes |
-| **Elite** / **mini-boss** | Un enemigo común en versión más grande y fuerte, con más premio y sin barra de jefe | El blindado, la bruja, el portador y el saltador (`ELITE_...`) |
+| **Elite** / **mini-boss** | Un enemigo común en versión más grande y fuerte, con más premio y sin barra de jefe | El blindado, la bruja, el portador y el saltador (`ELITE_...`), y tres que solo existen así: carnicero, electricista y sepulturero (`solo_elite.gd`) |
 | **Summoner** | Un enemigo que trae a otros en vez de pelear él: hay que ir a buscarlo | La bruja invocadora (`SUMMONER_...`) y la mayor (`GREAT_SUMMONER_...`) |
 | **Backline** / **cover** | Los que pelean de atrás, tapados por los demás | Las brujas, `scripts/enemy/witch.gd` (`WITCH_...`) |
 | **Separation** | Que los de un mismo tipo se aparten entre ellos para no quedar encimados | Las brujas (`WITCH_GAP`) |
+| **Relic** / **artifact** | Una mejora única, rara, que cambia cómo se juega | Las reliquias: tarjetas doradas, 3 por jugador (`RELIC_...`, `relic_gear.gd`) |
+| **Catch-up reward** | Un premio en el acto cuando ya no queda nada para elegir | Los premios de nivel: vida, nafta o furia (`PRIZE_...`) |
+| **Wave timer** | La oleada siguiente llega aunque la anterior no haya terminado | `WAVE_TIME`, con un respiro de `WAVE_BREAK` |
+| **Swarm** / **horde** | Muchísimos enemigos flojos a la vez | Las avalanchas desde la oleada 9 (`HORDE_...`) |
+| **Contagion** | Un efecto que pasa de un jugador a otro si se juntan | El parásito del Infectador (`INFECTOR_CONTAGION_...`) |
+| **Stealth** / **reveal** | Un enemigo que se esconde, y queda expuesto si lo encuentran | La cacería del Acechador (`STALKER_HUNT_...`, `STALKER_CAUGHT_...`) |
+| **Deployable** | Algo que un enemigo deja armado y se puede romper | Las torretas del Chatarrero (`SCRAPPER_TURRET_...`) |
+| **Hook** / **pull** | Un ataque que te arrastra hasta el enemigo | El gancho del carnicero (`HOOK_...`) |
+| **Burrow** | Un enemigo que se mete bajo tierra y sale en otro lado | El sepulturero (`DIG_...`) |
+| **Frenzy** | Un momento en que los enemigos corren mucho más | Lo que deja la onda de la bruja (`BUFFER_FRENZY_...`) |
 | **Variant** | Un enemigo común que a veces sale con otro color y otros números | El rabioso, el coloso y el tóxico (`VARIANT_...`) |
 | **Random event** / **modifier** | Algo que cambia las reglas por un rato | Los eventos y la noche, `scripts/world/event_manager.gd` |
 | **Pacing** / **visual clutter** | El ritmo de la partida: alternar momentos fuertes con respiros / demasiadas cosas juntas en pantalla, hasta que no se entiende | Un jefe, un evento o una misión por vez (`CALM_TIME`) |

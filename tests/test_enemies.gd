@@ -275,23 +275,21 @@ func test_boss_grows_with_a_strong_player() -> void:
 	check_near(strong.xp_multiplier, usual.xp_multiplier, 0.001, "sin dar más experiencia")
 
 
-## Lo que marca en el piso solo pega ahí: el anillo no alcanza al que se quedó adentro.
+## Lo que marca en el piso solo pega ahí, y avisa antes.
 func test_boss_blasts_hit_only_where_they_warn() -> void:
 	for kind: int in Boss.Blast.Kind.values():
 		var boss := BruiserBoss.new(CENTER + Vector2(0, 900))
 		add_child(boss)
 		boss.add_blast(kind as Boss.Blast.Kind, CENTER, 0.5)
 		var blast := boss.blasts[0]
-		var middle := create_player(CENTER + Vector2((blast.inner + blast.radius) / 2.0, 0))
+		var middle := create_player(CENTER + Vector2(blast.radius / 2.0, 0))
 		var outside := create_player(CENTER + Vector2(blast.radius + 5.0, 0))
-		var inside := create_player(CENTER)
-		boss.players = [middle, outside, inside]
+		boss.players = [middle, outside]
 		boss._step_base(0.4)
 		check_equal(middle.health, middle.max_health, "todavía avisa")
 		boss._step_base(0.2)
 		check(middle.health < middle.max_health, "revienta")
 		check_equal(outside.health, outside.max_health, "afuera no pega")
-		check_equal(inside.health == inside.max_health, blast.inner > 0.0, "adentro del anillo no pega")
 		check(boss.blasts.is_empty(), "una sola vez")
 
 
@@ -452,17 +450,261 @@ func test_magnet_pulls_less_than_any_vehicle() -> void:
 		check(Vehicle.of(type).speed > GameConfig.SCRAPPER_MAGNET_PULL * 1.5, "%d se puede escapar" % type)
 
 
-## Furioso, el Infectador que vuelve por primera vez ya suelta esporas.
-func test_infector_spores_from_the_second_visit() -> void:
-	for visit in 2:
-		var boss := Boss.create(GameConfig.INFECTOR_BOSS_WAVE + visit * GameConfig.BOSS_REPEAT_WAVES, CENTER)
-		add_child(boss)
-		boss.take_damage(1e9)
-		var spores := [0]
-		boss.blast_set.connect(func(_kind: int, _center: Vector2, _fuse: float) -> void: spores[0] += 1)
-		for i in 400:
-			boss.step(FRAME, CENTER + Vector2(300, 0))
-		check_equal(spores[0] > 0, visit == 1, "esporas en la visita %d" % (visit + 1))
+## Dos camionetas contra un jefe en su primera visita, para mirar un solo ataque.
+func _duel(boss: Boss, first: Vector2, second: Vector2) -> Array[Player]:
+	add_child(boss)
+	var crew: Array[Player] = [create_player(first), create_player(second)]
+	boss.players = crew
+	boss.prey = crew
+	return crew
+
+
+## Las grietas del salto corren hacia cada camioneta: avisan, pegan una vez al que se queda, queman al que las cruza y se cierran.
+func test_bruiser_rifts_warn_hit_and_close() -> void:
+	var boss := BruiserBoss.new(CENTER)
+	var crew := _duel(boss, CENTER + Vector2(300, 0), CENTER + Vector2(0, 250))
+	boss.position = CENTER
+	boss._split_ground(crew[0].position)
+	check_equal(boss.rifts.size(), GameConfig.BRUISER_RIFTS, "grietas")
+	var walker := SlowZombie.new(CENTER + Vector2(200, 0))
+	walker.position = CENTER + Vector2(200, 0)
+	add_child(walker)
+	boss.allies = [walker]
+	var clear := CENTER + Vector2(300, 120)
+	check(boss.threatens(crew[0].position) and not boss.threatens(clear), "se ve por dónde va a pasar")
+	for i in roundi(BruiserBoss.SLAM_TIME * 60.0) - 1:
+		boss._step_thrown(FRAME)
+	check_equal(crew[0].health, crew[0].max_health, "todavía avisa")
+	for i in 45:
+		boss._step_thrown(FRAME)
+	for player in crew:
+		check_near(player.max_health - player.health, GameConfig.BRUISER_RIFT_DAMAGE * (1.0 - player.armor), 0.01, "le pega a cada una, una vez")
+	check(not walker.alive, "y se lleva puesto al zombi que estaba en el medio")
+	var health := crew[0].health
+	crew[0].position = clear
+	boss._cool_down(1.0)
+	for i in 30:
+		boss._step_thrown(FRAME)
+	check_equal(crew[0].health, health, "al que se corrió no le hace nada")
+	crew[0].position = boss.rifts[0].points[4]
+	boss._step_thrown(FRAME)
+	check_near(health - crew[0].health, GameConfig.BRUISER_RIFT_BURN * (1.0 - crew[0].armor), 0.01, "cruzarla quema")
+	for i in roundi(GameConfig.BRUISER_RIFT_TIME * 60.0):
+		boss._step_thrown(FRAME)
+	check(boss.rifts.is_empty(), "y se cierra")
+
+
+## El auto va para la camioneta más lejana. Sigue de largo rodando: hay que salir para el costado.
+func test_bruiser_throws_a_car_at_the_farthest() -> void:
+	for dodges: bool in [false, true]:
+		var boss := BruiserBoss.new(CENTER)
+		var crew := _duel(boss, CENTER + Vector2(0, 160), CENTER + Vector2(500, 0))
+		boss.position = CENTER
+		boss._start_lifting()
+		while boss.cars.is_empty():
+			boss._lift(FRAME, crew[0].position)
+		check(boss.cars[0].landing.distance_to(crew[1].position) < 6.0, "cae donde está la lejana")
+		check(boss.threatens(crew[1].position), "se ve dónde cae")
+		var warned := 0.0
+		while not boss.cars.is_empty():
+			if dodges:
+				crew[1].position.y -= GameConfig.PLAYER_SPEED * 0.8 * FRAME
+			boss._cool_down(FRAME)
+			boss._step_thrown(FRAME)
+			warned += FRAME if crew[1].health == crew[1].max_health else 0.0
+		check_near(crew[1].max_health - crew[1].health, 0.0 if dodges else GameConfig.BRUISER_CAR_DAMAGE * (1.0 - crew[1].armor), 0.01, "daño, esquiva: %s" % dodges)
+		check(warned > 0.5, "da tiempo: %.2f" % warned)
+		check_equal(crew[0].health, crew[0].max_health, "a la otra nada")
+
+
+## Marca a la que está más sola. Al que se le tira encima lo descubre, y queda quieto y más blando.
+func test_stalker_hunts_the_loneliest_and_can_be_found() -> void:
+	var boss := StalkerBoss.new(CENTER)
+	var crew := _duel(boss, CENTER + Vector2(300, 0), CENTER + Vector2(350, 60))
+	var far := create_player(CENTER + Vector2(-500, 0))
+	crew.append(far)
+	boss.position = CENTER
+	boss._hunt_cooldown = 0.0
+	boss.step(FRAME, far.position)
+	check_equal(boss.state, StalkerBoss.State.HUNTING, "empieza cazando")
+	check(boss.marked() == far, "a la que está sola")
+	var health := boss.health
+	boss.take_damage(100.0)
+	check_near(health - boss.health, 100.0 * GameConfig.STALKER_HIDDEN_DAMAGE, 0.01, "escondido le duele menos")
+	for i in 60:
+		boss.step(FRAME, far.position)
+	check_equal(boss.state, StalkerBoss.State.HUNTING, "sigue escondido")
+	crew[0].position = boss.position + Vector2(60, 0)
+	boss.step(FRAME, far.position)
+	check_equal(boss.state, StalkerBoss.State.TIRED, "una compañera lo descubre")
+	check(not boss.airborne and boss._state_timer > 2.0, "y queda atontado")
+	health = boss.health
+	boss.take_damage(100.0)
+	check_near(health - boss.health, 100.0 * GameConfig.STALKER_CAUGHT_DAMAGE, 0.01, "y más blando")
+
+
+## Si nadie lo encuentra, aparece por la espalda, avisa y cruza: una vez a cada una.
+func test_stalker_pounces_from_behind() -> void:
+	for dodges: bool in [false, true]:
+		var boss := StalkerBoss.new(CENTER)
+		var crew := _duel(boss, CENTER + Vector2(-350, 0), CENTER + Vector2(350, 0))
+		boss.position = CENTER
+		boss._hunt_cooldown = 0.0
+		var pounces := 0
+		var warned := 0.0
+		var before := boss.state
+		for i in 60 * 9:
+			if dodges and boss.state >= StalkerBoss.State.LURKING:
+				# Hacia el costado de la franja que se ve
+				var side := (boss.landing - boss._takeoff).orthogonal().normalized()
+				for player in crew:
+					player.position += side * GameConfig.PLAYER_SPEED * 0.8 * FRAME
+			boss.step(FRAME, crew[0].position)
+			warned += FRAME if boss.state == StalkerBoss.State.LURKING and pounces == 0 else 0.0
+			if boss.state == StalkerBoss.State.POUNCING and before != StalkerBoss.State.POUNCING:
+				pounces += 1
+			before = boss.state
+			if boss.state == StalkerBoss.State.TIRED:
+				break
+		check_equal(boss.state, StalkerBoss.State.TIRED, "termina")
+		check_equal(pounces, 2, "un zarpazo para cada una")
+		check(warned > 0.85, "avisa: %.2f" % warned)
+		for player in crew:
+			check_near(player.max_health - player.health, 0.0 if dodges else GameConfig.STALKER_POUNCE_DAMAGE * (1.0 - player.armor), 0.01, "daño, esquiva: %s" % dodges)
+
+
+## El parásito se contagia por cercanía. Cuando madura queda en el piso y revienta ahí: el que se va se salva.
+func test_infector_contagion() -> void:
+	for together: bool in [false, true]:
+		var boss := InfectorBoss.new(CENTER)
+		var crew := _duel(boss, CENTER + Vector2(400, 0), CENTER + Vector2(400, 100 if together else 420))
+		boss.position = CENTER
+		boss._infect()
+		check(boss.is_carrier(0) and not boss.is_carrier(1), "lo lleva una sola")
+		for i in 90:
+			boss._step_fever(FRAME)
+		check_equal(boss.is_carrier(1), together, "se contagia si están juntas")
+		check_equal(boss.blasts.size(), 0, "todavía no")
+		while boss._carriers != 0:
+			boss._step_fever(FRAME)
+		check_equal(boss.blasts.size(), 2 if together else 1, "se despega donde estaba cada una")
+		var walker := SlowZombie.new(CENTER)
+		add_child(walker)
+		walker.position = crew[0].position + Vector2(-90, 0)
+		boss.allies = [walker]
+		crew[1].position += Vector2(0, 400)
+		for i in roundi(GameConfig.INFECTOR_SPORE_FUSE * 60.0) - 2:
+			boss._step_base(FRAME)
+		check_equal(crew[0].health, crew[0].max_health, "avisa")
+		for i in 4:
+			boss._step_base(FRAME)
+		check(crew[0].health < crew[0].max_health, "le pega al que se quedó")
+		check_equal(crew[1].health, crew[1].max_health, "no al que se fue")
+		check(not walker.alive, "revienta también a los zombis")
+		check(boss.pools.size() > 0, "y deja un charco")
+
+
+## Los capullos aparecen repartidos. Rotos a tiempo no sale nadie; si no, nacen todos. Con el jefe, mueren.
+func test_infector_cocoons() -> void:
+	for breaks: bool in [false, true]:
+		var player := create_player(CENTER)
+		player.god_mode = true
+		var manager := create_manager(player)
+		manager.spawn_enabled = false
+		var boss := InfectorBoss.new(CENTER + Vector2(300, 0))
+		manager.boss = boss
+		manager.add_enemy(boss)
+		boss.position = CENTER + Vector2(300, 0)
+		boss._lay_cocoons()
+		check_equal(boss.blasts.size(), GameConfig.INFECTOR_COCOONS, "jugando solo")
+		var places := boss.blasts.map(func(blast: Boss.Blast) -> Vector2: return blast.position)
+		boss._cocoon_cooldown = 99.0
+		boss._contagion_cooldown = 99.0
+		boss._bomb_cooldown = 99.0
+		for i in 70:
+			manager.step(FRAME, player.position)
+		var cocoons := manager.enemies.filter(func(enemy: Enemy) -> bool: return enemy is Cocoon)
+		check_equal(cocoons.size(), GameConfig.INFECTOR_COCOONS, "capullos")
+		for cocoon: Cocoon in cocoons:
+			check(places.any(func(place: Vector2) -> bool: return place.distance_to(cocoon.position) < 2.0), "donde avisó, y no se mueve")
+			check_near(cocoon.max_health, boss.max_health * GameConfig.INFECTOR_COCOON_HEALTH, 0.01, "lo que aguanta")
+			if breaks:
+				cocoon.take_damage(1e9)
+		for i in roundi(GameConfig.INFECTOR_COCOON_TIME * 60.0) + 5:
+			manager.step(FRAME, player.position)
+		check_equal(manager.enemies.size() - 1, 0 if breaks else GameConfig.INFECTOR_COCOONS * GameConfig.INFECTOR_COCOON_BROOD, "nacidos, rotos: %s" % breaks)
+		manager.free()
+
+
+## Arma una torreta para cada camioneta. Avisan con la mira, y rota a tiempo el tiro no sale.
+func test_scrapper_turrets() -> void:
+	for breaks: bool in [false, true]:
+		var player := create_player(CENTER)
+		var manager := create_manager(player)
+		manager.spawn_enabled = false
+		var boss := ScrapperBoss.new(CENTER + Vector2(-600, 0))
+		manager.boss = boss
+		manager.add_enemy(boss)
+		boss.position = CENTER + Vector2(-600, 0)
+		boss._throw_cooldown = 99.0
+		boss._recall_cooldown = 99.0
+		boss._build(player.position)
+		check_equal(boss.blasts.size(), 1, "una para el que juega solo")
+		check(boss.blasts[0].position.distance_to(player.position) > boss.blasts[0].radius + 60.0, "no le cae encima")
+		for i in 60 * 5:
+			manager.step(FRAME, player.position)
+			boss.position = CENTER + Vector2(-600, 0)
+			if not boss.shots.is_empty():
+				break
+		check_equal(boss.turrets.size(), 1, "la arma")
+		check_equal(boss.shots.size(), 1, "y tira")
+		check(boss.shots[0].time < -0.7, "avisando antes")
+		if breaks:
+			boss.turrets[0].take_damage(1e9)
+		var health := player.health
+		for i in 85:
+			boss._update_shots(FRAME)
+		check_near(health - player.health, 0.0 if breaks else GameConfig.SCRAPPER_SHOT_DAMAGE * (1.0 - player.armor), 0.01, "daño, rota: %s" % breaks)
+		boss._die()
+		check(boss.turrets.all(func(turret: ScrapTurret) -> bool: return not turret.alive), "caen con él")
+		manager.free()
+
+
+## Lo que tiró queda clavado sin lastimar. Con el imán avisa y vuelve hacia él: pega el que está en el camino, y no el que se corrió.
+func test_scrapper_recalls_its_scrap() -> void:
+	var boss := ScrapperBoss.new(CENTER)
+	var crew := _duel(boss, CENTER + Vector2(-2000, 0), CENTER + Vector2(-2000, 300))
+	boss.position = CENTER
+	boss.add_volley(CENTER, 0.0, ScrapperBoss.Pattern.FAN)
+	for i in 60 * 4:
+		boss._update_shots(FRAME)
+	check_equal(boss.count_landed(), GameConfig.SCRAPPER_FAN_SHOTS, "quedan clavados")
+	var piece := boss.shots[GameConfig.SCRAPPER_FAN_SHOTS / 2].position
+	crew[0].position = piece
+	boss._update_shots(FRAME)
+	check_equal(crew[0].health, crew[0].max_health, "clavados no lastiman")
+	crew[0].position = piece.lerp(CENTER, 0.5)
+	crew[1].position = CENTER + Vector2(-200, 0)
+	boss.add_volley(CENTER, 0.0, ScrapperBoss.Pattern.RECALL)
+	check(boss.threatens(crew[0].position) and not boss.threatens(crew[1].position), "muestra por dónde vuelve")
+	for i in roundi(GameConfig.SCRAPPER_RECALL_AIM * 60.0) - 2:
+		boss._update_shots(FRAME)
+	check(crew[0].health == crew[0].max_health and boss.count_landed() > 0, "avisa")
+	for i in 60 * 3:
+		boss._update_shots(FRAME)
+	check(crew[0].health < crew[0].max_health, "le pega al que estaba en el medio")
+	check_equal(crew[1].health, crew[1].max_health, "no al otro")
+	check(boss.shots.is_empty(), "y no queda nada")
+
+
+## De a varios los jefes de ronda aguantan más que antes, sin cambiar al último.
+func test_round_bosses_grow_with_the_crew() -> void:
+	check(GameConfig.COOP_ROUND_BOSS_HEALTH > GameConfig.COOP_BOSS_HEALTH, "más que el Sereno")
+	var alone := Boss.create(GameConfig.BRUISER_BOSS_WAVE, CENTER)
+	var pair := Boss.create(GameConfig.BRUISER_BOSS_WAVE, CENTER, 1.0 + GameConfig.COOP_ROUND_BOSS_HEALTH)
+	add_child(alone)
+	add_child(pair)
+	check_near(pair.max_health / alone.max_health, 1.0 + GameConfig.COOP_ROUND_BOSS_HEALTH, 0.01, "de a dos")
 
 
 ## Las chapas nuevas aguantan los golpes por él, y rotas no vuelven.

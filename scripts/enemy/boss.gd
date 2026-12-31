@@ -4,7 +4,8 @@ extends Enemy
 ## tenían, y cada vez que vuelven son más fuertes y traen otros nuevos.
 ##
 ## El último ataque depende solo de dónde y hacia dónde empezó, y del reloj `special_time`: con eso cada invitado lo ve igual.
-## Lo que revienta con demora (anillos, grietas, sombras, esporas) es un `Blast`: avisa en el piso y después pega.
+## Lo que cae o revienta con demora en un lugar es un `Blast`: avisa en el piso y después pega. Lo que sale para un lado
+## (grietas, autos, chatarra) es una tanda: con el lugar, el ángulo y un número, cada computadora hace la misma cuenta.
 
 ## Pide zombis que lleguen desde los bordes.
 signal help_called(count: int)
@@ -12,15 +13,19 @@ signal help_called(count: int)
 signal kin_called(count: int)
 ## Marcó un lugar que va a reventar: la misma cuenta la sigue cada invitado.
 signal blast_set(kind: Blast.Kind, center: Vector2, fuse: float)
+## Largó algo desde ahí y para ese lado; cada jefe sabe qué quiere decir `pattern`, que viaja en un byte.
+signal volley_thrown(center: Vector2, angle: float, pattern: int)
+## Dejó algo suyo clavado en el piso: una torreta o un capullo, con esa vida.
+signal built(kind: Type, place: Vector2, toughness: float)
 ## Empezó su último ataque.
 signal special_started(center: Vector2, angle: float, kind: int)
 
 class Blast:
-	enum Kind { RING, CRACK, CLAW, SHADOW, SPORE, SHEET }
-	var kind := Kind.RING
+	enum Kind { CRACK, CLAW, SHADOW, SPORE, SHEET, TURRET, COCOON }
+	var kind := Kind.CRACK
 	var position: Vector2
-	## Adentro de esto no pega: solo el anillo lo usa.
-	var inner := 0.0
+	## Desde dónde lo tiró.
+	var from: Vector2
 	var radius := 0.0
 	var fuse := 0.0
 	var total := 1.0
@@ -81,6 +86,8 @@ var rank := 0
 var players: Array[Player] = []
 ## Las mismas, también en un invitado: hacia ellas va lo que persigue.
 var prey: Array[Player] = []
+## Los zombis que hay en el mapa: a ellos también los aplasta lo que él tira. En un invitado está vacía.
+var allies: Array[Enemy] = []
 var blasts: Array[Blast] = []
 ## Cuánto multiplica el daño de todos sus ataques.
 var _strength := 1.0
@@ -93,6 +100,8 @@ var _growth := 1.0
 var _aura_time := 0.0
 var _ember_wait := 0.0
 var _special_wait := 0.0
+## Lo que dibuja por encima de las camionetas: ver `_open_air`.
+var _air: Node2D
 ## De cada camioneta, cuánto falta para que `_graze` la pueda volver a alcanzar.
 var _graze_waits := PackedFloat32Array()
 
@@ -237,9 +246,13 @@ func _transform() -> void:
 		effects.elite_death(position, size, _aura)
 
 
+## Con él cae lo que dejó clavado en el piso.
 func _die() -> void:
 	super()
 	special_time = -1.0
+	for ally in allies:
+		if ally.is_rooted:
+			ally.alive = false
 
 
 ## Se está transformando o haciendo su último ataque: no camina ni hace otra cosa.
@@ -291,6 +304,8 @@ func _end_special() -> void:
 
 ## Un golpe de algo que sigue ahí: a la misma camioneta la vuelve a alcanzar recién después de `wait` segundos.
 func _graze(index: int, amount: float, wait: float) -> void:
+	while _graze_waits.size() <= index:
+		_graze_waits.append(0.0)
 	if _graze_waits[index] <= 0.0:
 		_graze_waits[index] = wait
 		players[index].damage(boosted(amount * _strength), NAMES[type])
@@ -303,15 +318,70 @@ static func distance_to_line(point: Vector2, from: Vector2, to: Vector2) -> floa
 	return point.distance_to(from + way * along)
 
 
-## Les pega a las camionetas que estén en ese círculo, menos a las que estén más cerca que `inner`. Devuelve si alcanzó a alguna.
-func _strike(amount: float, center: Vector2, radius: float, inner := 0.0) -> bool:
+## Les pega a las camionetas que estén en ese círculo. Devuelve si alcanzó a alguna.
+func _strike(amount: float, center: Vector2, radius: float) -> bool:
 	var hit := false
 	for player in players:
-		var distance := center.distance_to(player.position)
-		if player.alive and distance <= radius and distance >= inner:
+		if player.alive and center.distance_to(player.position) <= radius:
 			player.damage(boosted(amount * _strength), NAMES[type])
 			hit = true
 	return hit
+
+
+## Aplasta a los zombis de ese círculo: los comunes no la cuentan y los mini jefes pierden una parte.
+func _crush(center: Vector2, radius: float) -> void:
+	for ally in allies:
+		if ally.alive and not ally.is_boss and not ally.is_rooted and not ally.airborne and center.distance_squared_to(ally.position) < radius * radius:
+			ally.take_damage(ally.max_health * (GameConfig.BOSS_CRUSH_ELITE if ally.is_elite else 1.5))
+
+
+## Para los que tienen algo que vuela o que se les pega encima a las camionetas: lo pinta `_draw_air`, arriba de todo.
+func _open_air() -> void:
+	_air = Node2D.new()
+	_air.z_index = 1
+	_air.draw.connect(func() -> void: _draw_air(_air))
+	draw.connect(_air.queue_redraw)
+	add_child(_air)
+
+
+## Igual que `_draw`, con el centro en él.
+func _draw_air(_item: CanvasItem) -> void:
+	pass
+
+
+## La camioneta en pie a la que le toca en la vuelta número `turn`: así reparte sus ataques entre todas. Null si no hay.
+func _prey_for(turn: int) -> Player:
+	var standing := _count_prey()
+	if standing == 0:
+		return null
+	turn = posmod(turn, standing)
+	for player in prey:
+		if player.alive:
+			if turn == 0:
+				return player
+			turn -= 1
+	return null
+
+
+func _count_prey() -> int:
+	var count := 0
+	for player in prey:
+		count += int(player.alive)
+	return count
+
+
+## Larga algo para ese lado, en todas las computadoras.
+func _send_volley(center: Vector2, angle: float, pattern: int) -> void:
+	# Redondeado como viaja: así todos sacan exactamente las mismas cuentas
+	center = Packet.rounded_point(center)
+	angle = Packet.rounded_angle(angle)
+	add_volley(center, angle, pattern)
+	volley_thrown.emit(center, angle, pattern)
+
+
+## `late` es cuánto hace que salió, si la noticia tardó en llegar.
+func add_volley(_center: Vector2, _angle: float, _pattern: int, _late := 0.0) -> void:
+	pass
 
 
 ## Se enfureció en la computadora del anfitrión.
@@ -360,10 +430,6 @@ func _step_base(delta: float) -> void:
 	for i in range(blasts.size() - 1, -1, -1):
 		var blast := blasts[i]
 		blast.fuse -= delta
-		if blast.kind == Blast.Kind.SPORE and blast.fuse > GameConfig.INFECTOR_SPORE_LOCK:
-			var target := Player.closest(prey, blast.position)
-			if target != null:
-				blast.position = blast.position.move_toward(target.position, GameConfig.INFECTOR_SPORE_SPEED * delta)
 		if blast.fuse <= 0.0:
 			_burst(blast)
 			blasts.remove_at(i)
@@ -402,12 +468,10 @@ func add_blast(kind: Blast.Kind, center: Vector2, fuse: float) -> void:
 	var blast := Blast.new()
 	blast.kind = kind
 	blast.position = center
+	blast.from = position
 	blast.fuse = fuse
 	blast.total = maxf(fuse, 0.01)
 	match kind:
-		Blast.Kind.RING:
-			blast.inner = GameConfig.BRUISER_EARTHQUAKE_RADIUS
-			blast.radius = blast.inner * GameConfig.BRUISER_RING_FACTOR
 		Blast.Kind.CRACK:
 			blast.radius = GameConfig.BRUISER_CRACK_RADIUS
 		Blast.Kind.CLAW:
@@ -418,52 +482,54 @@ func add_blast(kind: Blast.Kind, center: Vector2, fuse: float) -> void:
 			blast.radius = GameConfig.INFECTOR_SPORE_RADIUS
 		Blast.Kind.SHEET:
 			blast.radius = GameConfig.SCRAPPER_DROP_RADIUS
+		Blast.Kind.TURRET:
+			blast.radius = GameConfig.SCRAPPER_TURRET_REACH
+		Blast.Kind.COCOON:
+			blast.radius = GameConfig.INFECTOR_COCOON_REACH
 	blasts.append(blast)
 
 
 func _burst(blast: Blast) -> void:
-	_strike(_blast_damage(blast.kind), blast.position, blast.radius, blast.inner)
-	if effects == null:
-		return
-	match blast.kind:
-		Blast.Kind.RING:
-			effects.ground_ring(blast.position, blast.inner, blast.radius)
-		Blast.Kind.SPORE:
-			effects.toxic_splash(blast.position, blast.radius)
-		_:
-			effects.ground_burst(blast.position, blast.radius)
+	_strike(_blast_damage(blast.kind), blast.position, blast.radius)
+	if effects != null:
+		_show_burst(blast)
+
+
+## Cómo revienta: cada jefe a su manera.
+func _show_burst(blast: Blast) -> void:
+	effects.ground_burst(blast.position, blast.radius)
 
 
 static func _blast_damage(kind: Blast.Kind) -> float:
 	match kind:
-		Blast.Kind.RING:
-			return GameConfig.BRUISER_RING_DAMAGE
 		Blast.Kind.CRACK:
 			return GameConfig.BRUISER_CRACK_DAMAGE
 		Blast.Kind.CLAW:
 			return GameConfig.STALKER_CLAW_DAMAGE
 		Blast.Kind.SHADOW:
 			return GameConfig.STALKER_SHADOW_DAMAGE
-		Blast.Kind.SHEET:
+		Blast.Kind.SHEET, Blast.Kind.TURRET:
 			return GameConfig.SCRAPPER_DROP_DAMAGE
+		Blast.Kind.COCOON:
+			return GameConfig.INFECTOR_COCOON_DAMAGE
 	return GameConfig.INFECTOR_SPORE_DAMAGE
 
 
 ## Los avisos de lo que está por reventar.
 func draw_ground(item: CanvasItem) -> void:
 	for blast in blasts:
-		var progress := 1.0 - blast.fuse / blast.total
-		if blast.kind == Blast.Kind.RING:
-			_draw_ring_warning(item, blast, progress)
-		else:
-			_draw_warning(item, blast.position, blast.radius, progress)
+		_draw_blast(item, blast, clampf(1.0 - blast.fuse / blast.total, 0.0, 1.0))
 
 
-func _draw_ring_warning(item: CanvasItem, blast: Blast, progress: float) -> void:
-	var width := blast.radius - blast.inner
-	item.draw_arc(blast.position, blast.inner + width / 2.0, 0.0, TAU, 56, Color(WARNING, 0.18), width)
-	var filled := width * clampf(progress, 0.01, 1.0)
-	item.draw_arc(blast.position, blast.inner + filled / 2.0, 0.0, TAU, 56, Color(WARNING, 0.24), filled)
+## El aviso de algo que va a caer o reventar: cada jefe tiene su forma y su color.
+func _draw_blast(item: CanvasItem, blast: Blast, progress: float) -> void:
+	_draw_warning(item, blast.position, blast.radius, progress)
+
+
+## Un trazo de `width` píxeles de ancho. No repone el dibujo a su lugar.
+static func _stroke(item: CanvasItem, from: Vector2, to: Vector2, width: float, color: Color) -> void:
+	item.draw_set_transform(from, from.angle_to_point(to))
+	DrawUtil.rect(item, Rect2(0, -width / 2.0, from.distance_to(to), width), color)
 
 
 ## Una franja por la que va a pasar algo, que se llena hasta que sale.

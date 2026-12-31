@@ -149,7 +149,7 @@ func _closest_prey(from: Vector2) -> Vector2:
 ## costado que tiene más cerca y de a poco: si cruzara de un lado al otro, temblaría en cada cuadro.
 func _keep_out(enemy: Enemy, delta: float) -> void:
 	var player := game.player
-	if not player.alive or not enemy.alive:
+	if not player.alive or not enemy.alive or enemy.is_rooted:
 		return
 	var radius := enemy.size / 2.0
 	var half := player.half_hitbox
@@ -209,15 +209,16 @@ func _read_event(packet: Packet) -> void:
 		Event.VOLLEY:
 			var center := packet.read_point()
 			var angle := packet.read_angle()
-			var pattern := mini(packet.read_byte(), ScrapperBoss.Pattern.SPIRAL) as ScrapperBoss.Pattern
-			if game.enemies.boss is ScrapperBoss and not packet.broken:
-				game.enemies.boss.add_volley(center, angle, pattern)
+			var pattern := packet.read_byte()
+			if game.enemies.boss != null and not packet.broken:
+				# Lo que tardó en llegar ya pasó
+				game.enemies.boss.add_volley(center, angle, pattern, session.link.delay(CoopSession.HOST))
 		Event.BLAST:
-			var kind := mini(packet.read_byte(), Boss.Blast.Kind.SHEET) as Boss.Blast.Kind
+			var kind := mini(packet.read_byte(), Boss.Blast.Kind.COCOON) as Boss.Blast.Kind
 			var center := packet.read_point()
 			var fuse := packet.read_ratio() * Boss.MAX_FUSE
 			if game.enemies.boss != null and not packet.broken:
-				game.enemies.boss.add_blast(kind, center, fuse)
+				game.enemies.boss.add_blast(kind, center, maxf(0.05, fuse - session.link.delay(CoopSession.HOST)))
 		Event.SPECIAL:
 			var center := packet.read_point()
 			var angle := packet.read_angle()

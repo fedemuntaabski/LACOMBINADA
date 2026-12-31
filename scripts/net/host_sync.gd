@@ -463,7 +463,7 @@ func _add_enemies(packet: Packet, to: Truck) -> void:
 		var local := point - corner
 		var is_visible := local.x >= 0.0 and local.y >= 0.0 and local.x < SCREEN_SIZE.x and local.y < SCREEN_SIZE.y
 		# El recién aparecido no espera a que le toque a su grupo, y los jefes y mini jefes atacan desde lejos
-		if _untold[told + id] == 0 and not enemy.is_boss and not enemy.is_elite:
+		if _untold[told + id] == 0 and not enemy.is_boss and not enemy.is_elite and not enemy.is_rooted:
 			if is_visible:
 				if is_crowded and (id + sent) & 1 and (absf(point.x - me.x) > CLOSE or absf(point.y - me.y) > CLOSE):
 					packet.add_bits(0, 1)
@@ -476,8 +476,9 @@ func _add_enemies(packet: Packet, to: Truck) -> void:
 		if _untold[told + id] > 0:
 			_untold[told + id] -= 1
 			tells_type = true
+		# Las torretas y los capullos también: son pocos, y el que no los ve no sabe qué hay que romper.
 		# Los que además cuentan qué están haciendo lo dicen siempre: el que lee tiene que saber qué sigue
-		tells_type = tells_type or enemy is Boss or enemy is ArmoredZombie
+		tells_type = tells_type or enemy is Boss or enemy is ArmoredZombie or enemy.is_rooted
 		var is_full := tells_type or not _is_plain(enemy)
 		# Todo junto en un solo número, que es más rápido que escribirlo por partes: viene, trae algo más, está en la pantalla
 		if is_visible:

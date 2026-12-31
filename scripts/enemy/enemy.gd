@@ -4,11 +4,12 @@ extends Node2D
 ##
 ## `position` es el centro. Cada tipo carga sus valores en `_init` y llama a `_spawn`.
 
-enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER, BOSS_NIGHT_GUARD, HUNTER, BUTCHER, ELECTRICIAN, DIGGER }
+enum Type { FAST, SLOW, EXPLOSIVE, SPITTER, BUFFER, BROOD_CARRIER, BOSS_BRUISER, BOSS_INFECTOR, LEAPER, ARMORED, BOSS_STALKER, BOSS_SCRAPPER, SUMMONER, BOSS_NIGHT_GUARD, HUNTER, BUTCHER, ELECTRICIAN, DIGGER,
+		SCRAP_TURRET, COCOON }
 
 ## En el orden de Type.
 const NAMES: Array[StringName] = [&"Rápido", &"Lento", &"Explosivo", &"Escupidor", &"Bruja", &"Portador", &"Aplastador", &"Infectador", &"Saltador", &"Blindado", &"Acechador", &"Chatarrero", &"Invocadora", &"Sereno",
-		&"Cazador", &"Carnicero", &"Electricista", &"Sepulturero"]
+		&"Cazador", &"Carnicero", &"Electricista", &"Sepulturero", &"Torreta", &"Capullo"]
 
 ## Los que tienen una versión mini jefe, y al final los que solo existen así. Todos los tipos juntos no pueden pasar de 32: así viajan por la red.
 const ELITES: Array[Type] = [Type.ARMORED, Type.BUFFER, Type.BROOD_CARRIER, Type.LEAPER, Type.BUTCHER, Type.ELECTRICIAN, Type.DIGGER]
@@ -70,6 +71,8 @@ var figure: Figure
 var marks_ground := false
 ## Está en el aire: ni choca ni lo empujan.
 var airborne := false
+## Está clavado en el piso (las torretas y los capullos de los jefes): nada lo mueve, y cae junto con su jefe.
+var is_rooted := false
 ## Las partículas del juego, o null.
 var effects: EffectLayer
 
@@ -360,7 +363,7 @@ func ignite(damage_per_second: float, duration: float) -> void:
 
 ## Empujón de un golpe. Los jefes no se mueven.
 func push(way: Vector2) -> void:
-	if not is_boss and not mirrored:
+	if not is_boss and not mirrored and not is_rooted:
 		position = clamped_to_world(position + (way * 0.3 if is_elite else way))
 
 

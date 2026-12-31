@@ -40,6 +40,8 @@ const SOFT_BULK := 0.4
 const LOOK_AHEAD: Array[float] = [0.35, 0.8]
 ## Más lejos que esto un zombi no cambia para dónde conviene ir.
 const HORIZON := 430.0
+## Cuánto se aparta de un compañero cuando uno de los dos lleva el parásito del Infectador.
+const CONTAGION_FEAR := 190.0
 ## Cada cuánto vuelve a pensar si va a levantar al caído (segundos).
 const HELP_TIME := 4.0
 ## Blancos inmóviles del campo de tiro: uno solo, o cinco amontonados.
@@ -522,6 +524,9 @@ func _acid_danger(manager: EnemyManager, next: Vector2, ahead: float) -> float:
 		for bullet: EnemyBullet in bullets:
 			if next.distance_to(bullet.position + bullet.velocity * ahead) < 45.0:
 				danger += 0.6
+	for enemy in manager.enemies:
+		if enemy.type == Enemy.Type.HUNTER and enemy.attack.threatens(next, 20.0):
+			danger += 0.5
 	for puddle in manager._acid_puddles:
 		if puddle.contains_point(next):
 			danger += 0.8
@@ -554,8 +559,7 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2, ahead: float) -> floa
 	if boss.has_method(&"threatens") and boss.call(&"threatens", next, ahead, 25.0):
 		danger += 1.0
 	for blast in boss.blasts:
-		var distance := next.distance_to(blast.position)
-		if distance < blast.radius + 25.0 and distance > blast.inner - 25.0:
+		if next.distance_to(blast.position) < blast.radius + 25.0:
 			danger += 0.8
 	if boss is BruiserBoss:
 		var way: Vector2 = boss.charge_direction()
@@ -566,6 +570,7 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2, ahead: float) -> floa
 	elif boss is InfectorBoss:
 		for pool in boss.pools:
 			danger += 0.6 if next.distance_to(pool.position) < InfectorBoss.POOL_RADIUS + 25.0 else 0.0
+		danger += _contagion_danger(boss, now, next)
 		if next.distance_to(boss.position) < GameConfig.INFECTOR_DEATH_EXPLOSION_RADIUS:
 			danger += 0.5
 	elif boss is StalkerBoss:
@@ -573,11 +578,31 @@ func _boss_danger(boss: Boss, now: Vector2, next: Vector2, ahead: float) -> floa
 			danger += 1.0
 	elif boss is ScrapperBoss:
 		for shot in boss.shots:
+			# Lo que quedó clavado no lastima. Por su nombre, como arriba
+			if shot.get(&"landed") == true:
+				continue
 			# Lo más cerca que va a pasar de ahí, si todavía viene
 			var gap: Vector2 = next - shot.position
 			var way: Vector2 = shot.velocity.normalized()
 			if gap.dot(way) > 0.0 and gap.dot(way) < 260.0:
 				danger += 0.7 * clampf(1.0 - absf(gap.cross(way)) / 75.0, 0.0, 1.0)
+	return danger
+
+
+## Con el parásito cerca: el que lo lleva se aparta de los demás, y los demás de él. Por su nombre, como arriba.
+func _contagion_danger(boss: InfectorBoss, now: Vector2, next: Vector2) -> float:
+	if not boss.has_method(&"is_carrier"):
+		return 0.0
+	var danger := 0.0
+	for i in boss.prey.size():
+		var mate := boss.prey[i]
+		if mate.position.distance_to(now) < 1.0:
+			continue
+		for j in boss.prey.size():
+			# Alguno de los dos lo lleva
+			if boss.prey[j].position.distance_to(now) < 1.0 and mate.alive and boss.call(&"is_carrier", i) != boss.call(&"is_carrier", j) \
+					and next.distance_to(mate.position) < CONTAGION_FEAR:
+				danger += 1.0
 	return danger
 
 

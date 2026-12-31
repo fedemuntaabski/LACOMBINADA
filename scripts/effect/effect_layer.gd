@@ -239,16 +239,6 @@ func ground_burst(center: Vector2, radius: float) -> void:
 	shake = maxf(shake, minf(shake + 1.2, MAX_EXPLOSION_SHAKE))
 
 
-## La réplica del terremoto: polvo en todo el anillo, y nada adentro.
-func ground_ring(center: Vector2, inner: float, radius: float) -> void:
-	for i in 2:
-		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(inner * 2.0, radius * 2.15), 0.3, Color(1.0, 0.65, 0.4, 0.75), 0.0, i * 0.07)
-	for i in 26:
-		var direction := Vector2.from_angle(i * TAU / 26.0 + randf_range(-0.1, 0.1))
-		_smoke(center + direction * randf_range(inner, radius), direction * randf_range(30, 90), Vector2(28, 80), randf_range(0.5, 0.9), DUST)
-	add_shake(5.0)
-
-
 ## El Acechador llama a los suyos.
 func howl(center: Vector2) -> void:
 	for i in 3:
@@ -743,3 +733,107 @@ func _mark(kind: ParticlePool.Kind, center: Vector2, size: float, color: Color, 
 func enemy_shot(muzzle: Vector2, angle: float) -> void:
 	_muzzle_flash(muzzle, angle, 46.0, 0.07)
 	_smoke(muzzle, Vector2.from_angle(angle) * 40.0, Vector2(10, 34), 0.45, Color(0.5, 0.48, 0.45, 0.35))
+
+
+## Se abre un tramo de una grieta del Aplastador: el piso salta para arriba. `way` es hacia dónde corre.
+func rift_burst(center: Vector2, way: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(130, 60), 0.28, Color(1.0, 0.5, 0.15, 0.8))
+	for i in 3:
+		var side := way.orthogonal() * (1.0 if i % 2 == 0 else -1.0)
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, side * randf_range(40, 150) + Vector2(0, -randf_range(90, 240)), Vector2(randf_range(14, 24), 9),
+				randf_range(0.4, 0.8), Color(0.36, 0.32, 0.29), randf() * TAU)
+		_fire(center, side * randf_range(10, 60) + Vector2(0, -randf_range(60, 170)), Vector2(34, 12), randf_range(0.25, 0.5))
+	_smoke(center, Vector2(randf_range(-40, 40), -60), Vector2(26, 80), randf_range(0.6, 1.0), DUST)
+	shake = maxf(shake, minf(shake + 0.9, MAX_EXPLOSION_SHAKE))
+
+
+## Cae un auto y sigue de largo.
+func car_crash(center: Vector2, way: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(40, 210), 0.3, Color(1.0, 0.75, 0.45, 0.85))
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(130, 180), 0.12, FLASH, randf() * TAU)
+	for i in 16:
+		var angle := way.angle() + randf_range(-1.1, 1.1)
+		_spark(center, angle, randf_range(260, 700), 28.0, randf_range(0.2, 0.45))
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(angle) * randf_range(120, 460), Vector2(randf_range(10, 22), 8), randf_range(0.5, 1.0),
+				Color(0.55, 0.3, 0.2) if i % 2 == 0 else Color(0.5, 0.52, 0.54), randf() * TAU)
+	for i in 8:
+		_smoke(center, Vector2.from_angle(i * TAU / 8.0) * randf_range(60, 190), Vector2(26, 84), randf_range(0.5, 1.0), DUST)
+	_mark(ParticlePool.Kind.SCORCH, center, 150.0, Color(0.04, 0.035, 0.03, 0.75), 12.0)
+	flash(center, 420.0, 1.2, 0.25)
+	add_shake(5.0)
+
+
+## El auto que da vuelcos va dejando chispas y pedazos.
+func car_scrape(center: Vector2, way: Vector2) -> void:
+	if randf() < 0.55:
+		_spark(center, way.angle() + randf_range(-0.7, 0.7), randf_range(180, 420), 20.0, 0.25)
+		_smoke(center, way * -40.0, Vector2(20, 56), randf_range(0.4, 0.7), DUST)
+
+
+## Se frena y se deshace en humo.
+func car_wreck(center: Vector2) -> void:
+	for i in 14:
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(randf() * TAU) * randf_range(80, 320), Vector2(randf_range(12, 30), 12), randf_range(0.5, 1.1),
+				Color(0.55, 0.3, 0.2) if i % 2 == 0 else Color(0.42, 0.44, 0.46), randf() * TAU)
+	for i in 6:
+		_smoke(center, Vector2.from_angle(randf() * TAU) * randf_range(20, 90), Vector2(40, 110), randf_range(0.8, 1.4), DARK_SMOKE)
+		_fire(center, Vector2.from_angle(randf() * TAU) * randf_range(20, 110), Vector2(50, 70), randf_range(0.3, 0.6))
+	add_shake(1.5)
+
+
+## Descubrieron al Acechador mientras cazaba.
+func unmasked(center: Vector2, size: float) -> void:
+	_pool.emit(ParticlePool.Kind.BURST, center, Vector2.ZERO, Vector2(size * 2.0, size * 3.6), 0.16, Color(1.0, 0.95, 0.7), randf() * TAU)
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(size, size * 5.0), 0.4, Color(1.0, 0.88, 0.45, 0.9), 0.0, i * 0.1)
+	for i in 16:
+		_spark(center, i * TAU / 16.0, randf_range(220, 480), 26.0, 0.35)
+	flash(center, 460.0, 1.3, 0.35)
+	add_shake(3.0)
+
+
+## Un zarpazo que cruza de punta a punta.
+func slash(from: Vector2, to: Vector2, color: Color) -> void:
+	var way := from.direction_to(to)
+	var length := from.distance_to(to)
+	for i: int in [-1, 0, 1]:
+		_pool.emit(ParticlePool.Kind.TRAIL, (from + to) / 2.0 + way.orthogonal() * i * 30.0, Vector2.ZERO, Vector2(length, length) * 1.5, 0.26,
+				Color(color.lightened(0.45), 0.9), way.angle())
+	for i in 9:
+		var place := from.lerp(to, i / 8.0)
+		_smoke(place, way.orthogonal() * randf_range(-70, 70), Vector2(20, 60), randf_range(0.3, 0.6), Color(color.darkened(0.5), 0.5))
+	add_shake(2.0)
+
+
+## Una camioneta se contagió.
+func infect(center: Vector2) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(260, 60), 0.3, Color(0.6, 1.0, 0.25, 0.9))
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(200, 90), 0.35, Color(0.5, 0.95, 0.2, 0.8))
+	for i in 9:
+		_pool.emit(ParticlePool.Kind.DROPS, center, Vector2.from_angle(i * TAU / 9.0) * randf_range(80, 220), Vector2(16, 34), 0.4, ACID, randf() * TAU)
+
+
+## Revienta el parásito. La onda termina en el borde del daño.
+func spore_burst(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.GLOW, center, Vector2.ZERO, Vector2(radius * 2.6, radius * 1.6), 0.26, Color(0.6, 1.0, 0.25))
+	for i in 2:
+		_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.32, Color(0.7, 1.0, 0.35, 0.9), 0.0, i * 0.07)
+	for i in 14:
+		var way := Vector2.from_angle(i * TAU / 14.0 + randf_range(-0.2, 0.2))
+		_pool.emit(ParticlePool.Kind.DROPS, center, way * randf_range(140, 430), Vector2(radius * 0.18, radius * 0.42), randf_range(0.35, 0.65), ACID, randf() * TAU)
+		if i % 2 == 0:
+			_smoke(center + way * radius * 0.3, way * randf_range(40, 150), Vector2(34, 110), randf_range(0.7, 1.3), FUMES)
+	flash(center, radius * 3.5, 1.0, 0.3)
+	add_shake(3.0)
+
+
+## Cae un montón de chatarra: chispas, chapas y polvo.
+func scrap_drop(center: Vector2, radius: float) -> void:
+	_pool.emit(ParticlePool.Kind.SHOCKWAVE, center, Vector2.ZERO, Vector2(radius * 0.3, radius * 2.15), 0.26, Color(0.55, 0.8, 1.0, 0.85))
+	for i in 9:
+		var angle := i * TAU / 9.0 + randf_range(-0.2, 0.2)
+		_spark(center, angle, randf_range(160, 380), 20.0, 0.28)
+		_pool.emit(ParticlePool.Kind.DEBRIS, center, Vector2.from_angle(angle) * randf_range(80, 240), Vector2(13, 8), randf_range(0.4, 0.8), Color(0.5, 0.29, 0.17), randf() * TAU)
+	for i in 4:
+		_smoke(center, Vector2.from_angle(randf() * TAU) * randf_range(40, 120), Vector2(20, 60), randf_range(0.4, 0.8), DUST)
+	shake = maxf(shake, minf(shake + 1.2, MAX_EXPLOSION_SHAKE))
