@@ -9,6 +9,8 @@ extends GameSync
 ## no pierde nada.
 
 const SNAPSHOT_TIME := 1.0 / 15.0
+## Al que la conexión no le da abasto le van menos: es preferible ver pocas y frescas que todas y viejas.
+const CLOGGED_TIME := 1.0 / 9.0
 ## Si alguna camioneta dobla, es lo que más se nota: entre dos fotos sale una chiquita, a lo sumo una cada tanto.
 const TURN_TIME := 0.04
 ## Con más zombis que estos en la pantalla, los que están más lejos que CLOSE de su camioneta van foto por medio: así
@@ -21,12 +23,22 @@ const REST_SNAPSHOTS := 6
 ## perdieron, una vez cada tantas vueltas.
 const TYPE_NOTICES := 3
 const TYPE_LAPS := 4
+## En cuántas partes tiene que bajar la vida de un zombi para contarlo de nuevo antes de tiempo.
+const HEALTH_STEPS := 60.0
+## Cuántos que no vienen en la foto se juntan, a lo sumo, antes de escribirlos.
+const MAX_SKIPPED := 4
 ## Con menos combustible que esta parte, el tanque viaja en todas las fotos: quedarse seco cambia cómo se maneja.
 const LOW_FUEL := 0.1
 ## Lo que no apura (un orbe, la chatarra) se junta este tiempo: cada mensaje suelto pesa más por el sobre que por lo que
-## lleva. Lo que hay que esquivar espera mucho menos.
+## lleva. Lo que hay que esquivar no espera: sale en el mismo cuadro, con todo lo que pasó en él.
 const EVENT_WAIT := 0.12
-const DANGER_WAIT := 0.03
+const DANGER_WAIT := 0.0
+## Al que pierde más que esta parte de los mensajes, las fotos le llevan una copia de los avisos de recién. Si el primero se
+## perdió, llega mucho antes que esperar a que el navegador se dé cuenta y lo mande de nuevo. Cada uno va en dos o tres.
+const COPY_LOSS := 0.02
+const COPY_TIME := 0.15
+const COPIES := 8
+const COPY_BYTES := 250
 ## Cuánto se espera a que todos armen la partida, y cuánto de más al que no eligió su mejora.
 const READY_WAIT := 12.0
 const CHOICE_GRACE := 4.0
@@ -49,8 +61,15 @@ var _sent := PackedInt32Array()
 var _told_wave := PackedInt32Array()
 ## En cuántas fotos falta decirle de qué tipo es cada zombi: primero todos los del lugar 0, después los del 1…
 var _untold := PackedByteArray()
+## Lo último que se le contó de las heridas y los efectos de cada zombi, en el mismo orden, y cuántos veía en su pantalla.
+var _told_states := PackedInt32Array()
+var _visible := PackedInt32Array()
 ## Cuánto falta para mandar lo que se juntó.
 var _event_wait := INF
+## Los avisos van numerados: así las copias no se cuentan dos veces. Los últimos que salieron, y cuándo.
+var _event_number := 0
+var _copies: Array[PackedByteArray] = []
+var _copy_times := PackedFloat32Array()
 var _missing: Array[int] = []
 var _wait := 0.0
 var _choice_time := 0.0
@@ -73,6 +92,8 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_by_id.resize(MAX_ID + 1)
 	_resting.resize(MAX_ID + 1)
 	_untold.resize((MAX_ID + 1) * CoopSession.MAX_CREW)
+	_told_states.resize((MAX_ID + 1) * CoopSession.MAX_CREW)
+	_visible.resize(CoopSession.MAX_CREW)
 	_next_snapshot.resize(CoopSession.MAX_CREW)
 	_sent.resize(CoopSession.MAX_CREW)
 	_told_wave.resize(CoopSession.MAX_CREW)
@@ -85,6 +106,9 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_times.fill(-1)
 	_lags.resize(CoopSession.MAX_CREW)
 	_lags.fill(-1.0)
+	_copies.resize(COPIES)
+	_copy_times.resize(COPIES)
+	_copy_times.fill(-1.0)
 	_missing.assign(session.crew.filter(func(who: int) -> bool: return who != CoopSession.HOST))
 	for truck in game.trucks:
 		_points[truck.slot] = truck.player.position
@@ -168,10 +192,13 @@ func after_step(delta: float) -> void:
 		if truck.slot == CoopSession.HOST:
 			continue
 		if _clock >= _next_snapshot[truck.slot]:
-			_next_snapshot[truck.slot] += SNAPSHOT_TIME * (1.0 + floorf((_clock - _next_snapshot[truck.slot]) / SNAPSHOT_TIME))
+			var wait := CLOGGED_TIME if session.link.is_clogged(truck.slot) else SNAPSHOT_TIME
+			_next_snapshot[truck.slot] += wait * (1.0 + floorf((_clock - _next_snapshot[truck.slot]) / wait))
 			_send_snapshot(truck)
 		elif tells_turn:
 			_send_trucks(truck.slot)
+	if _event_wait <= 0.0 and not _events.bytes.is_empty():
+		_flush()
 
 
 func receive(from: int, type: CoopSession.Message, packet: Packet) -> void:
@@ -379,23 +406,44 @@ func _hurry(seconds: float) -> void:
 func _flush() -> void:
 	_event_wait = INF
 	var packet := _message(CoopSession.Message.EVENTS)
+	packet.add_byte(_event_number)
+	_event_number = (_event_number + 1) & 0xff
 	packet.bytes.append_array(_events.bytes)
 	session.send(NetLink.EVERYONE, true, packet)
 	_events.clear()
+	var place := _event_number % COPIES
+	_copies[place] = packet.bytes
+	_copy_times[place] = _clock
 
 
-func _start_snapshot(flags: int) -> Packet:
+## Con buena conexión no viaja nada de más.
+func _start_snapshot(to: int, flags: int) -> Packet:
+	var copied := 0
+	if session.link.loss(to) > COPY_LOSS:
+		for place in COPIES:
+			if _copy_times[place] >= 0.0 and _clock - _copy_times[place] < COPY_TIME and _copies[place].size() < COPY_BYTES:
+				copied |= 1 << place
 	_snapshot.clear()
 	_snapshot.add_byte(CoopSession.Message.SNAPSHOT)
 	_snapshot.add_byte(_round)
 	_snapshot.add_short(int(_clock * 1000.0))
-	_snapshot.add_byte(flags | game.trucks.size() << 4)
+	_snapshot.add_byte(flags | (WITH_EVENTS if copied != 0 else 0) | game.trucks.size() << 4)
+	if copied != 0:
+		var room := COPY_BYTES
+		for i in COPIES:
+			# Del más viejo al más nuevo, que es el orden en que se leen
+			var place := (_event_number + 1 + i) % COPIES
+			if copied & 1 << place and _copies[place].size() <= room:
+				room -= _copies[place].size()
+				_snapshot.add_byte(_copies[place].size())
+				_snapshot.bytes.append_array(_copies[place])
+		_snapshot.add_byte(0)
 	return _snapshot
 
 
 ## La foto chiquita: hacia dónde van ahora las camionetas.
 func _send_trucks(to: int) -> void:
-	var packet := _start_snapshot(TRUCKS_ONLY)
+	var packet := _start_snapshot(to, TRUCKS_ONLY)
 	for truck in game.trucks:
 		_add_truck(packet, truck, false)
 	session.send(to, false, packet)
@@ -406,7 +454,7 @@ func _send_snapshot(to: Truck) -> void:
 	var group := _sent[slot] % GROUPS
 	# Los números del tablero cambian poco: van cada cuatro fotos, y apenas empieza otra oleada
 	var with_board := group == 0 or game.enemies.current_wave != _told_wave[slot]
-	var packet := _start_snapshot(WITH_BOARD if with_board else 0)
+	var packet := _start_snapshot(slot, WITH_BOARD if with_board else 0)
 	if with_board:
 		_told_wave[slot] = game.enemies.current_wave
 		_add_board(packet)
@@ -456,20 +504,29 @@ func _add_enemies(packet: Packet, to: Truck) -> void:
 	var told := to.slot * (MAX_ID + 1)
 	var me := Packet.rounded_point(to.player.position)
 	var corner := screen_corner(me)
-	var is_crowded := _count_visible(corner) > CROWDED
+	# Los que se veían en la foto anterior: contarlos aparte costaría otra vuelta
+	var is_crowded := _visible[to.slot] > CROWDED
+	var visible := 0
+	# Los "no" se juntan y se escriben con el próximo que viene: son muchos, y cada llamada cuesta
+	var skipped := 0
 	for id in _alive_ids:
+		if skipped == MAX_SKIPPED:
+			packet.add_bits(0, skipped)
+			skipped = 0
 		var enemy := _by_id[id]
 		var point := enemy.get_position()
 		var local := point - corner
 		var is_visible := local.x >= 0.0 and local.y >= 0.0 and local.x < SCREEN_SIZE.x and local.y < SCREEN_SIZE.y
+		if is_visible:
+			visible += 1
 		# El recién aparecido no espera a que le toque a su grupo, y los jefes y mini jefes atacan desde lejos
 		if _untold[told + id] == 0 and not enemy.is_boss and not enemy.is_elite and not enemy.is_rooted:
 			if is_visible:
 				if is_crowded and (id + sent) & 1 and (absf(point.x - me.x) > CLOSE or absf(point.y - me.y) > CLOSE):
-					packet.add_bits(0, 1)
+					skipped += 1
 					continue
 			elif id % GROUPS != group:
-				packet.add_bits(0, 1)
+				skipped += 1
 				continue
 		# De qué tipo es se dice en sus primeras fotos y, por si se perdieron, una vez cada tantas vueltas
 		var tells_type := id % GROUPS == group and (id / GROUPS + lap) % TYPE_LAPS == 0
@@ -478,33 +535,30 @@ func _add_enemies(packet: Packet, to: Truck) -> void:
 			tells_type = true
 		# Las torretas y los capullos también: son pocos, y el que no los ve no sabe qué hay que romper.
 		# Los que además cuentan qué están haciendo lo dicen siempre: el que lee tiene que saber qué sigue
-		tells_type = tells_type or enemy is Boss or enemy is ArmoredZombie or enemy.is_rooted
-		var is_full := tells_type or not _is_plain(enemy)
+		tells_type = tells_type or enemy.is_boss or enemy.type == Enemy.Type.ARMORED or enemy.is_rooted
+		# Las heridas y los efectos, solo cuando cambian y, por si se perdió, cuando le toca a su grupo
+		var state := 0
+		if enemy.health < enemy.max_health:
+			state = 1 + int(enemy.health / enemy.max_health * HEALTH_STEPS)
+		if enemy.timers_running:
+			state |= (256 if enemy.is_chilled() else 0) | (512 if enemy.is_burning() else 0)
+		if not enemy.alive:
+			state |= 1024
+		var is_full := tells_type or state != _told_states[told + id] or state != 0 and id % GROUPS == group
+		_told_states[told + id] = state
 		# Todo junto en un solo número, que es más rápido que escribirlo por partes: viene, trae algo más, está en la pantalla
 		if is_visible:
-			packet.add_bits(1 | (2 if is_full else 0) | 4 | roundi(local.x / SCREEN_SIZE.x * SCREEN_STEPS) << 3
-					| roundi(local.y / SCREEN_SIZE.y * SCREEN_STEPS) << 3 + SCREEN_BITS, 3 + SCREEN_BITS * 2)
+			packet.add_bits((1 | (2 if is_full else 0) | 4 | roundi(local.x / SCREEN_SIZE.x * SCREEN_STEPS) << 3
+					| roundi(local.y / SCREEN_SIZE.y * SCREEN_STEPS) << 3 + SCREEN_BITS) << skipped, skipped + 3 + SCREEN_BITS * 2)
 		else:
-			packet.add_bits(1 | (2 if is_full else 0) | clampi(roundi(point.x / Arena.size.x * Packet.POINT_STEPS), 0, 4095) << 3
-					| clampi(roundi(point.y / Arena.size.y * Packet.POINT_STEPS), 0, 4095) << 15, 27)
+			packet.add_bits((1 | (2 if is_full else 0) | clampi(roundi(point.x / Arena.size.x * Packet.POINT_STEPS), 0, 4095) << 3
+					| clampi(roundi(point.y / Arena.size.y * Packet.POINT_STEPS), 0, 4095) << 15) << skipped, skipped + 27)
+		skipped = 0
 		if is_full:
 			_add_extras(packet, enemy, tells_type)
+	packet.add_bits(0, skipped)
 	packet.align()
-
-
-## Cuántos se ven en esa pantalla.
-func _count_visible(corner: Vector2) -> int:
-	var area := Rect2(corner, SCREEN_SIZE)
-	var count := 0
-	for id in _alive_ids:
-		count += int(area.has_point(_by_id[id].get_position()))
-	return count
-
-
-## Si no hay nada para contar de este zombi, además de dónde está.
-func _is_plain(enemy: Enemy) -> bool:
-	return enemy.alive and enemy.health >= enemy.max_health and not (enemy is Boss or enemy is ArmoredZombie) \
-			and not (enemy.timers_running and (enemy.is_chilled() or enemy.is_burning()))
+	_visible[to.slot] = visible
 
 
 func _add_truck(packet: Packet, truck: Truck, with_extras: bool) -> void:

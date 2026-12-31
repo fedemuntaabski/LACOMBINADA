@@ -8,8 +8,13 @@ class Wire:
 	var lag := 0.0
 	## Qué parte se pierde de lo que no se manda como seguro.
 	var loss := 0.0
+	## El lugar que tiene la conexión tapada, o -1.
+	var clogged := -1
 	var links: Array[FakeLink] = []
 	var random := RandomNumberGenerator.new()
+	## Si lo seguro también se pierde, y llega más tarde porque hubo que mandarlo de nuevo: como en internet de verdad.
+	var resends := false
+	var _resend_random := RandomNumberGenerator.new()
 	## Bytes y mensajes que mandó el anfitrión a cada invitado, y el mensaje más grande.
 	var sent := 0
 	var messages := 0
@@ -17,10 +22,22 @@ class Wire:
 	var guest_sent := 0
 
 
+	func _init() -> void:
+		_resend_random.seed = 7
+
+
+	## Lo que se atrasa un mensaje seguro porque se perdió y hubo que mandarlo de nuevo.
+	func resend_time() -> float:
+		return lag * 2.0 + RESEND_TIME if resends and _resend_random.randf() < loss else 0.0
+
+
 class Letter:
 	var time := 0.0
 	var bytes := PackedByteArray()
 
+
+## Lo que tarda el navegador en darse cuenta de que algo seguro se perdió, además de la ida y la vuelta.
+const RESEND_TIME := 0.12
 
 var wire: Wire
 var slot := 0
@@ -59,13 +76,21 @@ func send(to: int, reliable: bool, bytes: PackedByteArray) -> void:
 			continue
 		var time := wire.now + wire.lag * wire.random.randf_range(0.8, 1.4)
 		if reliable:
-			time = maxf(time, link._last_reliable)
+			time = maxf(time + wire.resend_time(), link._last_reliable)
 			link._last_reliable = time
 		link.deliver(Kind.DATA, slot, bytes, time)
 
 
 func delay(_slot: int) -> float:
 	return wire.lag
+
+
+func loss(_slot: int) -> float:
+	return wire.loss
+
+
+func is_clogged(to: int) -> bool:
+	return to == wire.clogged
 
 
 func leave() -> void:

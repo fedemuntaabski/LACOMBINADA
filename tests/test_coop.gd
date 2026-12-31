@@ -100,6 +100,22 @@ func test_packet_round_trip() -> void:
 	check(copy.is_finished() and not copy.broken, "se leyó justo todo")
 	copy.read_short()
 	check(copy.broken, "leer de más se nota")
+	packet = Packet.new()
+	for count in [1, 7, 27, 3, 31, 5]:
+		packet.add_bits((1 << count) - 2, count)
+	packet.align()
+	packet.add_byte(77)
+	packet.add_bits(5, 3)
+	packet.align()
+	copy = Packet.from(packet.bytes)
+	for count in [1, 7, 27, 3, 31, 5]:
+		check_equal(copy.read_bits(count), (1 << count) - 2, "un número de %d bits" % count)
+	copy.align()
+	check_equal(copy.read_byte(), 77, "lo que sigue a los bits")
+	check_equal(copy.read_bits(3), 5, "y otra vez de a bits")
+	copy.align()
+	check(copy.is_finished() and not copy.broken, "también se leyó justo todo")
+	check(Packet.from(packet.bytes).read_part(500).bytes.size() == packet.bytes.size(), "una parte no se pasa del final")
 	check(Packet.is_newer(3, 65530), "el reloj da la vuelta")
 
 
@@ -1587,8 +1603,9 @@ func test_network_is_light() -> void:
 	var per_guest := _wire.sent / 3.0 / 5.0
 	print("    red: %d zombis, %.1f KB/s a cada invitado en %.0f mensajes/s, el más grande %d bytes; cada invitado manda %.2f KB/s" % [
 			most, per_guest / 1000.0, _wire.messages / 15.0, _wire.biggest, _wire.guest_sent / 3.0 / 5.0 / 1000.0])
-	check(per_guest < 10500.0, "bytes por segundo a cada invitado: %.0f" % per_guest)
-	check(_wire.biggest < 1100, "la foto entra en un solo paquete de internet: %d" % _wire.biggest)
+	check(per_guest < 9600.0, "bytes por segundo a cada invitado: %.0f" % per_guest)
+	check(_wire.messages / 15.0 < 40.0, "mensajes por segundo a cada invitado: %.0f" % (_wire.messages / 15.0))
+	check(_wire.biggest < 900, "la foto entra en un solo paquete de internet: %d" % _wire.biggest)
 	_run(5.0, func(slot: int, time: float) -> Vector2:
 		if slot == 0 and roundi(time / FRAME) % 15 == 0:
 			_add_errors(errors)
@@ -1599,8 +1616,103 @@ func test_network_is_light() -> void:
 	print("    reflejos: la mitad a menos de %.1f px, el 95 %% a menos de %.1f px; los compañeros, la mitad a menos de %.1f px" % [
 			errors[errors.size() / 2], errors[errors.size() * 95 / 100], mate_errors[mate_errors.size() / 2]])
 	# Con más de doscientos encima de cuatro camionetas que doblan todo el tiempo
-	check(errors[errors.size() * 95 / 100] < 42.0, "los invitados ven a los zombis donde están")
-	check(mate_errors[mate_errors.size() / 2] < 12.0, "y a los compañeros también: %.1f px" % mate_errors[mate_errors.size() / 2])
+	check(errors[errors.size() * 95 / 100] < 38.0, "los invitados ven a los zombis donde están")
+	check(mate_errors[mate_errors.size() / 2] < 10.0, "y a los compañeros también: %.1f px" % mate_errors[mate_errors.size() / 2])
+
+
+## Lo que lastima tiene que avisarse a tiempo aunque se pierdan mensajes: sin las copias, uno de cada diez llegaba medio
+## segundo tarde o más. Y cada aviso cuenta una sola vez, en orden.
+func test_danger_arrives_on_bad_internet() -> void:
+	for quality: Vector3 in [Vector3(0.06, 0.0, 0.12), Vector3(0.125, 0.08, 0.32), Vector3(0.2, 0.1, 0.45)]:
+		_connect_crew(3, quality.x, quality.y)
+		_run(1.0)
+		_immortal()
+		for game in _games:
+			game.enemies.spawn_enabled = false
+			game.events.is_held = true
+		_wire.resends = true
+		var sent := PackedFloat32Array()
+		var delays: Array[float] = []
+		var order: Array[int] = []
+		_games[1].events.strike_warned.connect(func(_kind: EventManager.Strike, place: Vector2, _delay: float) -> void:
+			var number := roundi(place.x / 10.0)
+			order.append(number)
+			delays.append(_wire.now - sent[number]))
+		_wire.sent = 0
+		for i in 80:
+			while _games[0].is_choosing():  # mientras eligen no pasa nada que lastime
+				_pick_everything()
+				_run(0.1)
+			sent.append(_wire.now)
+			_games[0].events.warn(EventManager.Strike.LIGHTNING, Vector2(i * 10.0, 40.0), 0.5)
+			_run(0.15, _circles)
+		_run(2.0)
+		check_equal(order, range(80), "con %d %% de pérdida llegan todos, una vez y en orden" % roundi(quality.y * 100.0))
+		delays.sort()
+		print("    avisos con %d ms y %d %% de pérdida: la mitad en %d ms, el 95 %% en menos de %d ms" % [
+				roundi(quality.x * 1000.0), roundi(quality.y * 100.0), roundi(delays[40] * 1000.0), roundi(delays[76] * 1000.0)])
+		check(delays[76] < quality.z, "el 95 %% de los avisos llega a tiempo: %.2f s" % delays[76])
+		_forget_crew()
+
+
+## Con internet mala se ve un poco corrido, pero nadie salta de un lado al otro.
+func test_bad_internet_is_smooth() -> void:
+	_connect_crew(3, 0.2, 0.08)
+	_wire.resends = true
+	_run(1.0)
+	_immortal()
+	_games[0].enemies.current_wave = 6
+	_run(4.0, _circles)
+	var guest := _games[1]
+	var mate := guest.truck_at(0).player
+	var last := [mate.position]
+	var longest := [0.0]
+	var errors: Array[float] = []
+	_run(8.0, func(slot: int, time: float) -> Vector2:
+		if slot == 1 and not guest.is_paused():
+			longest[0] = maxf(longest[0], mate.position.distance_to(last[0]))
+			last[0] = mate.position
+			if roundi(time / FRAME) % 15 == 0:
+				_add_errors(errors)
+		return _circles(slot, time))
+	errors.sort()
+	check(longest[0] < 30.0, "el compañero no salta: %.1f px en un cuadro" % longest[0])
+	check(not errors.is_empty() and errors[errors.size() / 2] < 25.0, "los zombis siguen casi en su lugar: %s" % (errors[errors.size() / 2] if not errors.is_empty() else -1.0))
+
+
+## Al que la conexión no le da abasto le van menos fotos, y a los demás las de siempre.
+func test_clogged_connection_gets_less() -> void:
+	_connect_crew(3)
+	_run(2.0)
+	_wire.clogged = 2
+	var host: HostSync = _games[0]._sync
+	var before := host._sent.duplicate()
+	_run(4.0)
+	check_near(host._sent[1] - before[1], 60.0, 2.0, "fotos al que anda bien")
+	check_near(host._sent[2] - before[2], 36.0, 2.0, "fotos al que no da abasto")
+
+
+## Se corta un rato la conexión: se avisa, y al volver sigue la misma partida.
+func test_cut_is_announced() -> void:
+	_connect_crew(2)
+	_run(1.0)
+	_sessions[1].link.deliver(NetLink.Kind.STATUS, 0, "reconectando".to_utf8_buffer(), _wire.now)
+	_run(0.1)
+	check(_sessions[1].is_cut and _sessions[1].state == CoopSession.State.PLAYING, "sigue en la partida mientras se rehace")
+	check(_games[1].hud._banner_text.contains("RECONECTANDO"), "y lo dice en pantalla")
+	_sessions[1].link.deliver(NetLink.Kind.STATUS, 0, "volvio".to_utf8_buffer(), _wire.now)
+	_run(0.1)
+	check(not _sessions[1].is_cut, "volvió")
+
+
+## Suelta a todos, para armar otro equipo en la misma prueba.
+func _forget_crew() -> void:
+	for game in _games:
+		game.free()
+	for session in _sessions:
+		session.free()
+	_games.clear()
+	_sessions.clear()
 
 
 ## Llegan aunque se pierdan mensajes, sanas o lastimadas, y las comunes siguen siendo comunes.

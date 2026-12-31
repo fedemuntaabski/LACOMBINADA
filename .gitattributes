@@ -11,6 +11,7 @@
 *.png   binary
 *.ico   binary
 *.zip   binary
+*.wasm  binary
 *.jpg   binary
 *.webp  binary
 *.ogg   binary

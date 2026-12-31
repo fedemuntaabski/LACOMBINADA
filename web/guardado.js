@@ -6,6 +6,9 @@
 //
 // Si algún día hay que sacarlo, no alcanza con borrar este archivo, porque los jugadores ya lo tienen. Hay que publicarlo con esto solo:
 //   self.addEventListener('activate', (e) => e.waitUntil(caches.delete('lacombinada').then(() => self.registration.unregister())));
+//
+// El motor y los recursos se guardan ya descomprimidos: la segunda vez abren más rápido.
+importScripts('descarga.js?v=HUELLA(descarga.js)');
 const CAJA = 'lacombinada'; // las otras páginas de la misma cuenta de GitHub comparten el lugar: no hay que tocar lo ajeno
 const PAGINA = self.registration.scope;
 
@@ -53,10 +56,17 @@ const guardar = async ({ version, archivos }) => {
 		quedan.add(direccion);
 		const conHuella = archivo.includes('?v=');
 		if (conHuella && await caja.match(direccion)) continue;
-		const respuesta = await fetch(direccion); // recién se bajó: sale de lo que guarda el navegador, no de internet
-		const bytes = await respuesta.arrayBuffer();
-		if (respuesta.ok && (await huella(bytes)).startsWith(esperada)) {
-			await caja.put(direccion, new Response(bytes, { headers: { 'Content-Type': respuesta.headers.get('Content-Type') ?? '' } }));
+		const viajaComprimido = /\.(wasm|pck)\?/.test(archivo);
+		// Recién se bajó: sale de lo que guarda el navegador, no de internet
+		const respuesta = await fetch(viajaComprimido ? direccion.replace('?', '.lzma?') : direccion);
+		if (!respuesta.ok) {
+			completo = false;
+			continue;
+		}
+		const bytes = await (viajaComprimido ? new Response(abrirLzma(respuesta.body)) : respuesta).arrayBuffer();
+		if ((await huella(bytes)).startsWith(esperada)) {
+			const tipo = archivo.startsWith('index.wasm') ? 'application/wasm' : respuesta.headers.get('Content-Type') ?? '';
+			await caja.put(direccion, new Response(bytes, { headers: { 'Content-Type': tipo } }));
 		} else completo = false;
 	}
 	// Lo viejo se borra al final: hasta acá, sin internet se podía seguir jugando con lo anterior

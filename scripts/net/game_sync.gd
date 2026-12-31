@@ -23,6 +23,8 @@ const GROUPS := 4
 ## En las fotos que solo traen camionetas, y en las que traen los números del tablero.
 const TRUCKS_ONLY := 1
 const WITH_BOARD := 2
+## En las que repiten los avisos de recién, para el que pierde mensajes.
+const WITH_EVENTS := 4
 ## Con más zombis que estos, los números de los vivos viajan como una lista de sí o no: 32 bytes para todos.
 const MAX_LISTED := 32
 const ALIVE_MASK_BYTES := 32

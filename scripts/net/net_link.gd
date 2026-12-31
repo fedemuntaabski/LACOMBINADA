@@ -23,6 +23,21 @@ func delay(_slot: int) -> float:
 	return 0.0
 
 
+## Qué parte de lo que se manda sin confirmar no llega hasta ese lugar, de 0 a 1.
+func loss(_slot: int) -> float:
+	return 0.0
+
+
+## Si la conexión con ese lugar no da abasto: lo que se manda se va juntando en el camino y llega cada vez más tarde.
+func is_clogged(_slot: int) -> bool:
+	return false
+
+
+## Se abrió la pantalla del equipo: lo que tarda en conectarse se puede ir adelantando.
+func prepare() -> void:
+	pass
+
+
 func search() -> void:
 	pass
 

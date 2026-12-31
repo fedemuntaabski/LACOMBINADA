@@ -29,16 +29,22 @@ Object.defineProperty(document, 'hidden', { configurable: true, get: () => tapad
 document.addEventListener('DOMContentLoaded', () => {
 	const leer = redCombinada.leer;
 	redCombinada.leer = () => {
-		const mensaje = leer();
-		if (!mensaje) return null;
-		const bytes = new Uint8Array(mensaje);
-		if (bytes[0] === 3) {
-			trafico.llega += bytes.length;
-			if (bytes[2] === 0) salas++;
-			if (bytes[2] === 1) arranques.push([...bytes.slice(5, 9)]);
+		const junto = leer();
+		if (!junto) return null;
+		// Vienen todos juntos, cada uno con su largo adelante
+		const todo = new Uint8Array(junto);
+		for (let en = 0; en < todo.length;) {
+			const largo = todo[en] | todo[en + 1] << 8;
+			const bytes = todo.slice(en + 2, en + 2 + largo);
+			en += 2 + largo;
+			if (bytes[0] === 3) {
+				trafico.llega += bytes.length;
+				if (bytes[2] === 0) salas++;
+				if (bytes[2] === 1) arranques.push([...bytes.slice(5, 9)]);
+			}
+			else if (bytes[0] < 3) avisos.push(bytes[0] === 0 ? new TextDecoder().decode(bytes.slice(2)) : ['', 'entro:', 'salio:'][bytes[0]] + bytes[1]);
 		}
-		else avisos.push(bytes[0] === 0 ? new TextDecoder().decode(bytes.slice(2)) : ['', 'entro:', 'salio:'][bytes[0]] + bytes[1]);
-		return mensaje;
+		return junto;
 	};
 });
 """

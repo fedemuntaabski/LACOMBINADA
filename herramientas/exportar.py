@@ -4,14 +4,16 @@ Uso: python herramientas/exportar.py [web] [windows] [medir]
 `medir` es la versión web con la prueba de rendimiento en vez del menú: la usa medir.py.
 Con GODOT se puede indicar dónde está el ejecutable de Godot 4.8.
 """
-import gzip
+import base64
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -56,25 +58,45 @@ def revisar_clases():
                                  "Usá otra clase, o sacala de web/perfil.json y recompilá el motor (cómo, en web/motor.py).")
 
 
+def comprimir(archivo):
+    """Ocupa un cuarto menos que gzip. Lo abre web/descarga.js."""
+    datos = archivo.read_bytes()
+    filtro = {"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "dict_size": 1 << 24, "nice_len": 273}
+    junto = lzma.compress(datos, format=lzma.FORMAT_ALONE, filters=[filtro])
+    # Python no anota cuánto mide al abrirlo, y hay que saberlo para reservar la memoria
+    archivo.with_name(archivo.name + ".lzma").write_bytes(junto[:5] + len(datos).to_bytes(8, "little") + junto[13:])
+
+
 def web(nombre="Web"):
     revisar_clases()
     carpeta = exportar(nombre, "index.html")
-    for archivo in ("index.wasm", "index.pck"):
-        (carpeta / f"{archivo}.gz").write_bytes(gzip.compress((carpeta / archivo).read_bytes(), 9, mtime=0))
-        (carpeta / archivo).unlink()
-    for archivo in ("red.js", "guardado.js"):
+    grandes = [carpeta / "index.wasm", carpeta / "index.pck"]
+    with ThreadPoolExecutor() as a_la_vez:
+        list(a_la_vez.map(comprimir, grandes))
+    for archivo in ("red.js", "guardado.js", "descarga.js"):
         shutil.copy(RAIZ / "web" / archivo, carpeta)
+    abridor = base64.b64encode((RAIZ / "web/descomprimir.wasm").read_bytes()).decode()
+    reemplazar(carpeta / "descarga.js", lambda texto: texto.replace("DESCOMPRIMIR_WASM", abridor))
     shutil.copytree(RAIZ / "music", carpeta / "music", ignore=shutil.ignore_patterns("*.import"))
     # Cada archivo lleva en su dirección la huella de su contenido: al actualizar el juego nadie se queda con uno viejo
     # guardado, y lo que no cambió no se vuelve a bajar. La versión junta todo: con ella se encuentran los del equipo.
     version = hashlib.sha256()
-    for archivo in ("index.js", "index.pck.gz", "index.wasm.gz", "red.js"):
+    for archivo in ("index.js", "index.pck", "index.wasm", "red.js"):
         version.update((carpeta / archivo).read_bytes())
-    pagina = carpeta / "index.html"
-    texto = pagina.read_text(encoding="utf-8").replace("VERSION_DEL_JUEGO", version.hexdigest()[:12])
-    texto = re.sub(r"HUELLA\(([\w.]+)\)", lambda m: hashlib.sha256((carpeta / m[1]).read_bytes()).hexdigest()[:12], texto)
-    pagina.write_text(texto, encoding="utf-8", newline="\n")
+
+    def huellas(texto):
+        texto = texto.replace("VERSION_DEL_JUEGO", version.hexdigest()[:12])
+        return re.sub(r"HUELLA\(([\w.]+)\)", lambda m: hashlib.sha256((carpeta / m[1]).read_bytes()).hexdigest()[:12], texto)
+
+    for archivo in ("index.html", "guardado.js"):
+        reemplazar(carpeta / archivo, huellas)
+    for archivo in grandes:
+        archivo.unlink()  # solo se publica el comprimido
     return carpeta
+
+
+def reemplazar(archivo, cambio):
+    archivo.write_text(cambio(archivo.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
 
 
 def main():

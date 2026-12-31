@@ -57,16 +57,24 @@ func add_int(value: int) -> void:
 func add_bits(value: int, count: int) -> void:
 	_bits |= value << _bit_count
 	_bit_count += count
-	while _bit_count >= 8:
-		bytes.append(_bits & 0xff)
-		_bits >>= 8
-		_bit_count -= 8
+	# De a cuatro bytes: es bastante más rápido que de a uno
+	if _bit_count >= 32:
+		var end := bytes.size()
+		bytes.resize(end + 4)
+		bytes.encode_u32(end, _bits & 0xffffffff)
+		_bits >>= 32
+		_bit_count -= 32
 
 
 ## Completa el byte empezado: lo que sigue va de a bytes enteros. Al leer se llama en el mismo lugar.
 func align() -> void:
-	if _bit_count > 0 and _at == 0:
-		bytes.append(_bits & 0xff)
+	if _at > 0:
+		_at -= _bit_count >> 3  # los bytes enteros que se habían adelantado
+	else:
+		while _bit_count > 0:
+			bytes.append(_bits & 0xff)
+			_bits >>= 8
+			_bit_count -= 8
 	_bits = 0
 	_bit_count = 0
 
@@ -100,13 +108,19 @@ static func rounded_point(point: Vector2) -> Vector2:
 
 
 func read_bits(count: int) -> int:
-	while _bit_count < count:
-		if _at >= bytes.size():
-			broken = true
-			return 0
-		_bits |= bytes[_at] << _bit_count
-		_at += 1
-		_bit_count += 8
+	if _bit_count < count:
+		if _at + 4 <= bytes.size():
+			_bits |= bytes.decode_u32(_at) << _bit_count
+			_at += 4
+			_bit_count += 32
+		else:
+			while _bit_count < count:
+				if _at >= bytes.size():
+					broken = true
+					return 0
+				_bits |= bytes[_at] << _bit_count
+				_at += 1
+				_bit_count += 8
 	var value := _bits & (1 << count) - 1
 	_bits >>= count
 	_bit_count -= count
@@ -119,6 +133,14 @@ func read_byte() -> int:
 		return 0
 	_at += 1
 	return bytes[_at - 1]
+
+
+## Los `size` bytes que siguen, como un mensaje aparte.
+func read_part(size: int) -> Packet:
+	var part := Packet.from(bytes.slice(_at, _at + size))
+	broken = broken or _at + size > bytes.size()
+	_at += size
+	return part
 
 
 func read_short() -> int:

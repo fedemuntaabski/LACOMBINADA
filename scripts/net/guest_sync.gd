@@ -8,6 +8,11 @@ extends GameSync
 ## Cada cuánto avisa dónde está, andando y quieto. Si cambia de dirección avisa en el acto.
 const DRIVE_TIME := 1.0 / 10.0
 const STILL_TIME := 1.0 / 4.0
+## Si se pierden mensajes, el que cuenta que dobló se repite enseguida: es el que más se nota si falta.
+const REPEAT_TIME := 0.035
+const REPEATS := 2
+## Cuántos avisos adelantados se guardan, a la espera del que falta en el medio.
+const MAX_EARLY := 32
 ## Qué tan rápido se corrige un reflejo (partes por segundo).
 const BLEND := 14.0
 ## Lo mismo para las camionetas de los demás: más suave, porque se las mira de cerca.
@@ -38,8 +43,9 @@ var _ids := PackedByteArray()
 var _is_alive := PackedByteArray()
 ## A los que van caminando a la camioneta más cercana se los hace doblar con ella, en vez de seguir derecho.
 var _follows := PackedByteArray()
-## Dónde está cada camioneta en pie.
-var _prey := PackedVector2Array()
+## A cuál camioneta persigue cada uno, y dónde se ve cada una, por lugar (en el infinito, la que no está en pie).
+var _preys := PackedByteArray()
+var _truck_places := PackedVector2Array()
 var _time := -1
 ## Segundos desde la última foto.
 var _age := 0.0
@@ -48,6 +54,11 @@ var _truck_points := PackedVector2Array()
 var _play_clock := 0.0
 var _lags := PackedFloat32Array([-1.0])
 var _drive_timer := 0.0
+var _repeats := 0
+## El número del aviso que sigue, y los que llegaron antes de que les toque.
+var _next_event := 0
+var _early := {}
+var _was_cut := false
 var _clock := 0.0
 var _last_direction := Vector2.ZERO
 
@@ -60,9 +71,12 @@ func _init(game_: Game, session_: CoopSession) -> void:
 	_when.resize(HostSync.MAX_ID + 1)
 	_is_alive.resize(HostSync.MAX_ID + 1)
 	_follows.resize(HostSync.MAX_ID + 1)
+	_preys.resize(HostSync.MAX_ID + 1)
 	_truck_points.resize(CoopSession.MAX_CREW)
+	_truck_places.resize(CoopSession.MAX_CREW)
 	for truck in game.trucks:
 		_truck_points[truck.slot] = truck.player.position
+		_truck_places[truck.slot] = truck.player.position
 		truck.gear.mirrored = true
 		truck.relics.mirrored = true
 	game.waiting = true
@@ -79,7 +93,14 @@ func process(delta: float) -> void:
 	_drive_timer += delta
 	var direction := game.player_direction
 	var wait := STILL_TIME if direction == Vector2.ZERO else DRIVE_TIME
-	if _drive_timer < wait and direction == _last_direction:
+	if session.is_cut != _was_cut:
+		_was_cut = session.is_cut
+		game.hud.announce("SE CORTÓ: RECONECTANDO" if _was_cut else "CONEXIÓN RECUPERADA", "", true)
+	if direction != _last_direction:
+		_repeats = REPEATS if session.link.loss(CoopSession.HOST) > HostSync.COPY_LOSS else 0
+	elif _repeats > 0 and _drive_timer >= REPEAT_TIME:
+		_repeats -= 1
+	elif _drive_timer < wait:
 		return
 	_drive_timer = 0.0
 	_last_direction = direction
@@ -106,6 +127,7 @@ func step(delta: float) -> void:
 			var speed := truck.player.current_speed()
 			truck.player.follow(delta, _truck_points[truck.slot] + truck.direction * speed * truck_guess, truck.direction, truck_blend)
 	var me := game.player.position
+	var pace := game.enemies.pace
 	_find_prey()
 	for enemy in game.enemies.enemies:
 		var id := enemy.net_id
@@ -114,34 +136,38 @@ func step(delta: float) -> void:
 		var ahead := minf(guess + late, MAX_GUESS)
 		var point := _points[id]
 		if _follows[id] == 1 and Enemy.view.has_point(point):
-			var prey := _closest_prey(point)
-			ahead = minf(ahead * enemy.speed * game.enemies.pace, maxf(0.0, point.distance_to(prey) - TOUCHING))
+			var prey := _truck_places[_preys[id]]
+			if prey == Vector2.INF:  # recién cayó: va por otra
+				_preys[id] = _closest_prey(point)
+				prey = _truck_places[_preys[id]] if _truck_places[_preys[id]] != Vector2.INF else point
+			ahead = minf(ahead * enemy.speed * pace, maxf(0.0, point.distance_to(prey) - TOUCHING))
 			point += enemy.heading(point, prey) * ahead
 		else:
 			point += _speeds[id] * ahead
 		# Con el ritmo que les marca el evento, igual que en el anfitrión: si no, los ataques se desfasan
-		enemy.follow(delta * game.enemies.pace, enemy.clamped_to_world(point), blend)
+		enemy.follow(delta * pace, enemy.clamped_to_world(point), blend)
 		if absf(enemy.position.x - me.x) < NEAR_ME and absf(enemy.position.y - me.y) < NEAR_ME:
 			_keep_out(enemy, delta)
 	game.enemies.step_mirror(delta)
 
 
 func _find_prey() -> void:
-	_prey.clear()
+	for slot in CoopSession.MAX_CREW:
+		_truck_places[slot] = Vector2.INF
 	for truck in game.trucks:
 		if truck.player.alive:
-			_prey.append(truck.player.position)
+			_truck_places[truck.slot] = truck.player.position
 
 
-## La camioneta en pie más cercana, como en el anfitrión.
-func _closest_prey(from: Vector2) -> Vector2:
-	var best := from
+## El lugar de la camioneta en pie más cercana, como en el anfitrión.
+func _closest_prey(from: Vector2) -> int:
+	var best := 0
 	var best_gap := INF
-	for prey in _prey:
-		var gap := from.distance_squared_to(prey)
+	for slot in CoopSession.MAX_CREW:
+		var gap := from.distance_squared_to(_truck_places[slot])
 		if gap < best_gap:
 			best_gap = gap
-			best = prey
+			best = slot
 	return best
 
 
@@ -173,8 +199,32 @@ func receive(from: int, type: CoopSession.Message, packet: Packet) -> void:
 	if type == CoopSession.Message.SNAPSHOT:
 		_read_snapshot(packet)
 	elif type == CoopSession.Message.EVENTS:
-		while not packet.is_finished():
-			_read_event(packet)
+		_read_events(packet)
+
+
+## Los avisos que vienen repetidos en una foto: cada uno con su largo adelante, hasta un cero.
+func _read_copies(packet: Packet) -> void:
+	for i in HostSync.COPIES + 1:
+		var size := packet.read_byte()
+		if size == 0:
+			return
+		var copy := packet.read_part(size)
+		if copy.read_byte() == CoopSession.Message.EVENTS and copy.read_byte() == _round:
+			_read_events(copy)
+
+
+## Todos los avisos se leen una sola vez y en orden, lleguen por donde lleguen.
+func _read_events(packet: Packet) -> void:
+	var number := packet.read_byte()
+	if packet.broken or number - _next_event & 0xff >= MAX_EARLY:
+		return
+	_early[number] = packet
+	while _early.has(_next_event):
+		var next: Packet = _early[_next_event]
+		_early.erase(_next_event)
+		_next_event = (_next_event + 1) & 0xff
+		while not next.is_finished():
+			_read_event(next)
 
 
 func on_picked(slot: int, option: UpgradeOption) -> void:
@@ -315,11 +365,13 @@ func _on_acid_spat(id: int, center: Vector2, angle: float) -> void:
 
 func _read_snapshot(packet: Packet) -> void:
 	var time := packet.read_short()
-	if _time >= 0 and not Packet.is_newer(time, _time):
+	var header := packet.read_byte()
+	if header & WITH_EVENTS:
+		_read_copies(packet)
+	if packet.broken or _time >= 0 and not Packet.is_newer(time, _time):
 		return
 	_time = time
 	_age = _lateness(_lags, 0, time, _play_clock)
-	var header := packet.read_byte()
 	if header & WITH_BOARD:
 		_read_board(packet)
 	for i in mini(header >> 4, CoopSession.MAX_CREW):
@@ -434,7 +486,7 @@ func _read_truck(packet: Packet) -> void:
 		player.position = point
 
 
-## Si no trae nada más que el lugar, está sano, sin efectos y es del mismo tipo que antes.
+## Si no trae nada más que el lugar, sigue como estaba: del mismo tipo, con la misma vida y los mismos efectos.
 func _read_enemy(packet: Packet, id: int, point: Vector2, is_full: bool) -> void:
 	var known := _enemies[id]
 	var flags := packet.read_bits(FLAG_BITS) if is_full else 0
@@ -460,11 +512,15 @@ func _read_enemy(packet: Packet, id: int, point: Vector2, is_full: bool) -> void
 		var top := MAX_SPEED if enemy.is_boss or enemy.airborne or enemy.rushing else enemy.speed * game.enemies.pace * PUSHED
 		_speeds[id] = ((point - _points[id]) / elapsed).limit_length(top)
 		if enemy.is_walker:
-			_follows[id] = int(_speeds[id].dot(enemy.heading(point, _closest_prey(point))) > enemy.speed * game.enemies.pace * FOLLOWS)
+			var prey := _closest_prey(point)
+			_preys[id] = prey
+			_follows[id] = int(_truck_places[prey] != Vector2.INF and _speeds[id].dot(enemy.heading(point, _truck_places[prey])) > enemy.speed * game.enemies.pace * FOLLOWS)
 	_points[id] = point
 	_when[id] = _time
 	if enemy.position.distance_to(point) > JUMP:
 		enemy.position = point
+	if not is_full:
+		return
 	if enemy.health != ratio * enemy.max_health:
 		enemy.health = ratio * enemy.max_health
 		enemy.queue_redraw()

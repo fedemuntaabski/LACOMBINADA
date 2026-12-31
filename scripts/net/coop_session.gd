@@ -56,6 +56,8 @@ var code := ""
 ## Segundos para empezar, o -1 si no hay cuenta.
 var countdown := -1.0
 var problem := ""
+## Se cortó la conexión con el anfitrión y se está rehaciendo: la partida sigue apenas vuelva.
+var is_cut := false
 var round_number := 0
 ## Recibe los mensajes de la partida en curso.
 var sync: GameSync:
@@ -70,6 +72,10 @@ var _backlog_slots: Array[int] = []
 
 func _init(net_link: NetLink) -> void:
 	link = net_link
+
+
+func _ready() -> void:
+	link.prepare()
 
 
 func is_host() -> bool:
@@ -272,6 +278,7 @@ func _reset(new_state: State) -> void:
 	countdown = -1.0
 	ready_mask = 0
 	problem = ""
+	is_cut = false
 	vehicles.fill(0)
 	vehicles[HOST] = Settings.vehicle
 	chat.clear()
@@ -313,6 +320,10 @@ func _on_status(status: String) -> void:
 			crew = [HOST, slot]
 			vehicles[HOST] = 0
 			pick_vehicle(Settings.vehicle)
+		"reconectando":
+			is_cut = true
+		"volvio":
+			is_cut = false
 		"error":
 			_close(value)
 			return
