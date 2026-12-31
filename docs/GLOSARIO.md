@@ -185,8 +185,8 @@ Fuentes: [Duration & easing](https://m1.material.io/motion/duration-easing.html)
 | **Object pool** | Reutilizar objetos en vez de crearlos y borrarlos | Partículas, nubes y charcos |
 | **Spatial partition** | Repartir los objetos en casilleros para no comparar todos con todos | No hace falta con 140 zombis como máximo |
 | **Shader compilation stutter** | Tirón la primera vez que se dibuja algo | Los efectos se preparan en el menú |
-| **WebAssembly (wasm)** | El formato en que corre el motor dentro del navegador | `index.wasm.lzma` |
-| **LZMA** | Compresión que ocupa un cuarto menos que la común (gzip) | El motor y los recursos; los abre `web/descarga.js` |
+| **WebAssembly (wasm)** | El formato en que corre el motor dentro del navegador | `index.wasm.gz` |
+| **LZMA** | Compresión que ocupa un cuarto menos que la común (gzip) | Se probó y se sacó: tardaba 0,4 s más en abrirse |
 | **Build profile** | La lista de clases que se sacan al compilar el motor | `web/perfil.json` |
 | **Single-threaded export** | La versión web sin hilos. Es la que anda en cualquier hosting | La que usamos |
 | **DPR** (*device pixel ratio*) | Cuántos píxeles reales hay por cada píxel de la página | Tiene tope, para que una pantalla 4K no dibuje de más |

@@ -4,10 +4,9 @@ Uso: python herramientas/exportar.py [web] [windows] [medir]
 `medir` es la versión web con la prueba de rendimiento en vez del menú: la usa medir.py.
 Con GODOT se puede indicar dónde está el ejecutable de Godot 4.8.
 """
-import base64
+import gzip
 import hashlib
 import json
-import lzma
 import os
 import re
 import shutil
@@ -59,12 +58,8 @@ def revisar_clases():
 
 
 def comprimir(archivo):
-    """Ocupa un cuarto menos que gzip. Lo abre web/descarga.js."""
-    datos = archivo.read_bytes()
-    filtro = {"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "dict_size": 1 << 24, "nice_len": 273}
-    junto = lzma.compress(datos, format=lzma.FORMAT_ALONE, filters=[filtro])
-    # Python no anota cuánto mide al abrirlo, y hay que saberlo para reservar la memoria
-    archivo.with_name(archivo.name + ".lzma").write_bytes(junto[:5] + len(datos).to_bytes(8, "little") + junto[13:])
+    """En gzip, que el navegador abre solo. LZMA pesa un cuarto menos, pero tarda 0,4 s más en abrirse."""
+    archivo.with_name(archivo.name + ".gz").write_bytes(gzip.compress(archivo.read_bytes(), 9, mtime=0))
 
 
 def web(nombre="Web"):
@@ -73,10 +68,8 @@ def web(nombre="Web"):
     grandes = [carpeta / "index.wasm", carpeta / "index.pck"]
     with ThreadPoolExecutor() as a_la_vez:
         list(a_la_vez.map(comprimir, grandes))
-    for archivo in ("red.js", "guardado.js", "descarga.js"):
+    for archivo in ("red.js", "guardado.js"):
         shutil.copy(RAIZ / "web" / archivo, carpeta)
-    abridor = base64.b64encode((RAIZ / "web/descomprimir.wasm").read_bytes()).decode()
-    reemplazar(carpeta / "descarga.js", lambda texto: texto.replace("DESCOMPRIMIR_WASM", abridor))
     shutil.copytree(RAIZ / "music", carpeta / "music", ignore=shutil.ignore_patterns("*.import"))
     # Cada archivo lleva en su dirección la huella de su contenido: al actualizar el juego nadie se queda con uno viejo
     # guardado, y lo que no cambió no se vuelve a bajar. La versión junta todo: con ella se encuentran los del equipo.
